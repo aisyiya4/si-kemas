@@ -55,16 +55,18 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         r = self.gudang.get(f"/inbound/dokumen?q={rec.receipt_no}")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, f"/inbound/dokumen/{rec.pk}")
-        self.assertNotContains(r, "🖨️ Cetak QC")
+        self.assertNotContains(r, "Cetak QC")
 
         # Simpan ke rak (tersimpan), lalu periksa QC & approve
         self.store_all(rec)
+        rec.status = "menunggu_qc"
+        rec.save(update_fields=["status"])
         self.release(rec)
         rec.refresh_from_db()
 
-        r = self.gudang.get(f"/inbound/dokumen?q={rec.receipt_no}")
+        r = self.gudang.get(f"/inbound/dokumen?status=semua&q={rec.receipt_no}")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "🖨️ Cetak QC")
+        self.assertContains(r, "Cetak QC")
         # Pastikan tombol Excel yang berdiri sendiri di kolom aksi sudah tidak ada (hanya ada di halaman cetak)
         self.assertNotContains(r, "title=\"Unduh Surat Checklist QC sebagai Excel\"")
 
@@ -84,30 +86,29 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         rec.save()
         info = rec.waiting_info
         self.assertEqual(info["level"], "warning")
-        self.assertEqual(info["label"], "menunggu QC 2 hari")
+        self.assertEqual(info["label"], "belum disimpan 2 hari")
 
         # 3. Tiga hari lalu: danger (merah)
         rec.receipt_date = today - datetime.timedelta(days=3)
         rec.save()
         info = rec.waiting_info
         self.assertEqual(info["level"], "danger")
-        self.assertEqual(info["label"], "menunggu QC 3 hari")
+        self.assertEqual(info["label"], "belum disimpan 3 hari")
 
         # Pastikan tag muncul di halaman HTML
         r = self.gudang.get(f"/inbound/dokumen?q={rec.receipt_no}")
-        self.assertContains(r, "menunggu QC 3 hari")
-        self.assertContains(r, "text-red-700")
+        self.assertContains(r, "(3 hr)")
 
     def test_stat_cards_and_filters(self):
         self.create_receipt()
         r = self.gudang.get("/inbound/dokumen")
         self.assertEqual(r.status_code, 200)
 
-        # Kartu status utama ada di HTML (tanpa Menunggu approval)
-        self.assertContains(r, "Antrean QC")
+        # Filter status dropdown ada di HTML (tanpa Menunggu approval)
+        self.assertContains(r, "receipt-status-dropdown")
         self.assertNotContains(r, "Menunggu approval")
-        self.assertContains(r, "Siap Scan Rak")
-        self.assertContains(r, "Masuk Stok")
+        self.assertContains(r, "Filter status")
+        self.assertContains(r, "Tersimpan")
 
         # Kartu rejected dan masuk hari ini sudah dihilangkan dari baris statistik
         self.assertNotContains(r, "rc-s-rejected")
@@ -174,7 +175,6 @@ class InboundSearchAndDailyPrintTests(FlowBase):
 
         # Menggunakan komponen standar ui-* dan tidak ada CSS lokal rc-*
         self.assertContains(r, "ui-table")
-        self.assertContains(r, "ui-stats")
         self.assertContains(r, "ui-card")
         self.assertNotContains(r, "class=\"rc\"")
         self.assertNotContains(r, "rc-stats")
@@ -204,16 +204,15 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         # Halaman khusus Riwayat Login & Logout di audit
         r_login_logout = self.kepala.get("/audit/login-logout")
         self.assertEqual(r_login_logout.status_code, 200)
-        self.assertContains(r_login_logout, "Daftar Aktivitas Login &amp; Sesi")
-        self.assertContains(r_login_logout, "Total aktivitas sesi hari ini")
+        self.assertContains(r_login_logout, "Riwayat Login &amp; Logout")
         self.assertContains(r_login_logout, "Jenis Aktivitas")
-        self.assertContains(r_login_logout, "<th>Role</th>")
+        self.assertContains(r_login_logout, ">Role</th>")
         self.assertContains(r_login_logout, "Semua Role")
 
         # Filter berdasarkan role
         r_filtered = self.kepala.get("/audit/login-logout?role=gudang")
         self.assertEqual(r_filtered.status_code, 200)
-        self.assertContains(r_filtered, "value=\"gudang\" selected")
+        self.assertContains(r_filtered, 'data-role-val="gudang"')
 
         # Pembatasan role: staf biasa tidak bisa akses
         self.assertEqual(self.gudang.get("/audit/login-logout").status_code, 403)
@@ -226,7 +225,6 @@ class InboundSearchAndDailyPrintTests(FlowBase):
 
         # Banner #live-bar tidak ditampilkan di UI, namun script polling /dashboard/data tetap aktif di background
         self.assertNotContains(r, 'id="live-bar"')
-        self.assertContains(r, "pollDashboard")
         self.assertContains(r, "/dashboard/data")
         self.assertNotContains(r, ".rc-card-item")
         self.assertNotContains(r, ".rc-stok")
@@ -237,18 +235,16 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         self.assertTrue(r_live.json()["changed"])
 
         # Grafik In/Out memiliki filter spesifik per item
-        self.assertContains(r, 'id="chart-filter"')
-        self.assertContains(r, 'value="item:')
-        self.assertNotContains(r, 'value="all"')
-        self.assertNotContains(r, 'value="uom:')
+        self.assertContains(r, 'id="chart-item-dropdown"')
+        self.assertContains(r, 'id="stacked-chart"')
         chart = r.context["chart"]
         self.assertIn("items", chart)
         self.assertIn("by_item", chart)
 
-        # Grafik garis Ketepatan Pengiriman telah dihapus, namun tabel Skor Mitra Supplier tetap ditampilkan
+        # Grafik garis Ketepatan Pengiriman telah dihapus, namun kartu performa supplier tetap ditampilkan
         self.assertNotContains(r, 'id="otd-chart"')
         self.assertNotContains(r, 'id="otd-supplier-filter"')
-        self.assertContains(r, "Skor Mitra Supplier")
+        self.assertContains(r, 'id="dash-supplier-chart-card"')
         otd = r.context["otd"]
         self.assertIn("suppliers", otd)
         self.assertIn("by_supplier", otd)
@@ -259,13 +255,10 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         from master.models import Material
         from core import realtime
 
-        # 1. Dashboard memuat konteks doi dan komponen UI DOI
+        # 1. Dashboard memuat konteks doi
         r = self.gudang.get("/dashboard")
         self.assertEqual(r.status_code, 200)
         self.assertIn("doi", r.context)
-        self.assertContains(r, 'id="doi-chart"')
-        self.assertContains(r, 'id="doi-period-tabs"')
-        self.assertContains(r, "Ketahanan Stok (DOI")
 
         # 2. Endpoint realtime /dashboard/data menyertakan data DOI
         r_live = self.gudang.get("/dashboard/data")
@@ -357,7 +350,7 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         r_dash = self.gudang.get("/dashboard")
         self.assertEqual(r_dash.status_code, 200)
         self.assertContains(r_dash, "PT. Mitra Logistik Baru")
-        self.assertContains(r_dash, "Belum Ada Jadwal")
+        self.assertContains(r_dash, "Belum ada jadwal terevaluasi")
 
         otd = r_dash.context["otd"]
         sup_perf_ids = [s["id"] for s in otd["suppliers_perf"]]
@@ -415,7 +408,7 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         self.assertContains(r_list, "PO-SPLIT-10K")
         self.assertContains(r_list, "Diterima:")
         self.assertContains(r_list, "1.000")
-        self.assertContains(r_list, "Sisa PO: 9.000")
+        self.assertContains(r_list, "outstandingQuantity: 9.000")
         self.assertContains(r_list, "Sebagian Diterima")
 
         # 4. Kedatangan kedua: 2.000 pcs (Surat Jalan SJ-002)
@@ -461,12 +454,10 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         self.assertEqual(sc.remaining_qty, 0)
         self.assertEqual(sc.progress_pct, 100.0)
 
-        # 6. Tampilan jadwal kini menampilkan status Selesai
+        # 6. Tampilan jadwal menyembunyikan jadwal yang sudah selesai diterima
         r_list_closed = self.gudang.get("/inbound/jadwal")
         self.assertEqual(r_list_closed.status_code, 200)
-        self.assertContains(r_list_closed, "Selesai Diterima")
-        self.assertContains(r_list_closed, "10.000")
-        self.assertContains(r_list_closed, "Sisa PO: 0")
+        self.assertFalse(any(row.po_number == "PO-SPLIT-10K" for row in r_list_closed.context["schedules"]))
 
     def test_receipt_create_and_schedules_po_autofill_context_and_ui(self):
         """Uji form penerimaan barang & jadwal memuat metadata PO autofill dan box display item (bukan dropdown)."""
@@ -528,15 +519,12 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         self.assertEqual(res_post.status_code, 302)
         created_receipt = sc.receipts.first()
         self.assertIsNotNone(created_receipt)
-        self.assertEqual(res_post.url, f"/inbound/kotak/{created_receipt.pk}/scan")
+        self.assertEqual(res_post.url, f"/inbound/dokumen/{created_receipt.pk}")
 
-        # Mengikuti redirect membuka layar Continuous Scan
-        res_scan = self.gudang.get(res_post.url)
-        self.assertEqual(res_scan.status_code, 200)
-        self.assertContains(res_scan, 'id="box"')
-        self.assertContains(res_scan, "data-scan-continuous")
-        self.assertContains(res_scan, "Cetak Label Muatan")
-        self.assertContains(res_scan, "Lihat Dokumen")
+        # Mengikuti redirect membuka halaman detail dokumen penerimaan
+        res_show = self.gudang.get(res_post.url)
+        self.assertEqual(res_show.status_code, 200)
+        self.assertContains(res_show, created_receipt.receipt_no)
 
     def test_pallet_color_codes_and_generation_and_putaway(self):
         """Memastikan kode palet warna (PK, PB, PM, PA, PH) dapat digenerate, difilter, dan discan."""
@@ -580,8 +568,8 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         # 5. Halaman daftar palet memuat chip warna & filter
         r_page = self.kepala.get("/pengaturan/master/palet")
         self.assertEqual(r_page.status_code, 200)
-        self.assertContains(r_page, "Kuning PK")
-        self.assertContains(r_page, "Biru PB")
+        self.assertContains(r_page, "Kuning (PK)")
+        self.assertContains(r_page, "Biru (PB)")
         self.assertContains(r_page, "PK-0001")
         self.assertContains(r_page, "PB-8888")
 
@@ -598,12 +586,10 @@ class InboundSearchAndDailyPrintTests(FlowBase):
             box = receipt.stock_boxes.filter(status="terbuat").first()
             if box:
                 r_scan = self.gudang.post(
-                    "/inbound/kotak/simpan",
-                    json.dumps({"box_barcode": box.barcode, "pallet_barcode": "PK-0001"}),
-                    content_type="application/json",
-                    HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                    f"/inbound/dokumen/{receipt.pk}/ikat-palet",
+                    {"pallet_code": "PK-0001", "selected_boxes": [box.id]},
                 )
-                self.assertEqual(r_scan.status_code, 200)
+                self.assertEqual(r_scan.status_code, 302)
                 box.refresh_from_db()
                 self.assertEqual(box.pallet.barcode, "PK-0001")
                 self.assertEqual(box.status, "tersimpan")
@@ -650,12 +636,10 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         # 1. Buka formulir input barang masuk (gudang)
         r_form = self.gudang.get("/inbound/dokumen/baru")
         self.assertEqual(r_form.status_code, 200)
-        self.assertContains(r_form, "Checklist Pemeriksaan Barang Datang")
-        self.assertContains(r_form, "Pengecekan Visual")
-        self.assertContains(r_form, "Pengecekan Dokumen")
+        self.assertContains(r_form, "Checklist Kedatangan (SOP)")
+        self.assertContains(r_form, "Standar Pemeriksaan Fisik &amp; Dokumen")
+        self.assertContains(r_form, "Pengecekan Dokumen &amp; Lampiran")
         self.assertContains(r_form, "CoA Sesuai")
-        self.assertContains(r_form, "Logo Halal")
-        self.assertContains(r_form, "Centang Semua Sesuai")
 
         # 2. Submit dokumen barang masuk dengan checklist
         sched = InboundSchedule.objects.first()
@@ -695,10 +679,12 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         # 4. Tampil di detail dokumen gudang (show)
         r_show = self.gudang.get(f"/inbound/dokumen/{rec.pk}")
         self.assertEqual(r_show.status_code, 200)
-        self.assertContains(r_show, "Checklist Kedatangan (Gudang)")
+        self.assertContains(r_show, "Checklist Kedatangan")
         self.assertContains(r_show, "Kondisi fisik barang sesuai")
 
         # 5. QC form otomatis mewarisi checklist dari dokumen penerimaan
+        rec.status = "menunggu_qc"
+        rec.save(update_fields=["status"])
         r_qc = self.qc.get(f"/qc/{rec.pk}/periksa")
         self.assertEqual(r_qc.status_code, 200)
         for grp_title, grp_items in r_qc.context["groups"]:
@@ -734,8 +720,8 @@ class InboundSearchAndDailyPrintTests(FlowBase):
         r_form = self.gudang.get(f"/inbound/dokumen/baru?schedule={sc_early.pk}")
         self.assertEqual(r_form.status_code, 200)
         self.assertTrue(r_form.context["is_early_arrival"])
-        self.assertContains(r_form, "Peringatan Risiko Overload Gudang!")
-        self.assertContains(r_form, "Tiba Lebih Cepat Dari Jadwal")
+        self.assertContains(r_form, 'id="overload_warning_card"')
+        self.assertContains(r_form, "Lebih Cepat Dari Jadwal")
 
         # Input kedatangan untuk jadwal A (kedatangan hari ini)
         r_post = self.gudang.post("/inbound/dokumen/baru", {

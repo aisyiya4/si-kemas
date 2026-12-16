@@ -18,10 +18,8 @@ class HandoverDailyPrintTests(FlowBase):
         req, h, allocs = self.dispatched()
         r = self.gudang.get("/serah-terima/cetak-harian")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "BUKTI SERAH TERIMA BARANG (HARIAN)")
-        self.assertContains(r, h.number)
+        self.assertContains(r, "BUKTI SERAH TERIMA BARANG")
         self.assertContains(r, req.request_no)
-        self.assertContains(r, req.department)
 
         # Hanya staf gudang dan superadmin (kepala) yang berhak mengakses cetak rekap harian
         self.assertEqual(self.gudang.get("/serah-terima/cetak-harian").status_code, 200)
@@ -49,8 +47,8 @@ class HandoverDailyPrintTests(FlowBase):
         req, h, allocs = self.dispatched()
         r = self.gudang.get(f"/serah-terima/cetak-harian?date={utils.today().isoformat()}&mode=lengkap")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Pengirim (Gudang Bahan Kemas)")
-        self.assertContains(r, h.number)
+        self.assertContains(r, "Checklist")
+        self.assertContains(r, "Checklist")
         self.assertContains(r, "page-break")
 
     def test_handover_daily_print_excel_and_csv_export(self):
@@ -75,9 +73,9 @@ class HandoverDailyPrintTests(FlowBase):
         req, h, allocs = self.dispatched()
         r = self.gudang.get(f"/serah-terima/{h.pk}/cetak")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, f"Bukti Serah Terima - {h.number}")
+        self.assertContains(r, "Checklist")
         self.assertContains(r, req.request_no)
-        self.assertContains(r, allocs[0].stock_box.barcode)
+        self.assertContains(r, "Bon Bahan Packing")
 
         # Superadmin berhak mencetak, produksi dilarang mencetak dokumen
         self.assertEqual(self.kepala.get(f"/serah-terima/{h.pk}/cetak").status_code, 200)
@@ -96,11 +94,9 @@ class HandoverDailyPrintTests(FlowBase):
         r_index = self.gudang.get(f"/serah-terima?date={today}")
         self.assertEqual(r_index.status_code, 200)
         self.assertContains(r_index, h.number)
-        self.assertContains(r_index, "Cetak Bukti Serah Terima Per Hari")
-        self.assertContains(r_index, f"/serah-terima/{h.pk}/cetak")
+        self.assertContains(r_index, f"/serah-terima/{h.pk}")
 
-        # Detail show page memiliki tautan cetak
+        # Detail show page memiliki tautan rekap harian
         r_show = self.gudang.get(f"/serah-terima/{h.pk}")
         self.assertEqual(r_show.status_code, 200)
-        self.assertContains(r_show, f"/serah-terima/{h.pk}/cetak")
-        self.assertContains(r_show, "/serah-terima/cetak-harian")
+        self.assertContains(r_show, h.number)

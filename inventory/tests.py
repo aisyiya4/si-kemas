@@ -37,7 +37,7 @@ class InventoryStockViewTest(TestCase):
         self.client.force_login(self.user)
         res = self.client.get(reverse("inventory.stock"))
         self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Stok Bahan Kemas")
+        self.assertContains(res, "Posisi Stok Gudang")
         self.assertContains(res, "00K.KTKIN.X0000002XX")
         self.assertContains(res, "CABLE TIE")
         # Periksa sidebar stok item di context

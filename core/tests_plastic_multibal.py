@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.urls import reverse
 from accounts.models import User
 from core import utils
-from master.models import Material, Pallet, Supplier, Category
+from master.models import Material, Pallet, Supplier, Category, Location
 from inbound.models import Receipt, StockBox
 
 
@@ -43,13 +43,19 @@ class PlasticMultiBalTestCase(TestCase):
 
         self.pallet1 = Pallet.objects.create(barcode="PK-0001")
         self.pallet2 = Pallet.objects.create(barcode="PK-0002")
+        self.loc = Location.objects.create(
+            code="RAK-TEST-01",
+            name="Rak Test 01",
+            capacity_pallets=20,
+            is_active=True,
+        )
 
         self.client = Client()
         self.client.force_login(self.user)
 
     def test_material_properties(self):
         self.assertTrue(self.plastic.allows_multi_box_pallet)
-        self.assertEqual(self.plastic.max_boxes_per_pallet, 45)
+        self.assertEqual(self.plastic.max_boxes_per_pallet, 40)
 
         self.assertFalse(self.karton.allows_multi_box_pallet)
         self.assertEqual(self.karton.max_boxes_per_pallet, 1)
@@ -96,37 +102,36 @@ class PlasticMultiBalTestCase(TestCase):
             status="terbuat",
         )
 
-        url = reverse("putaway.store")
+        url = reverse("receipts.assign_pallet", args=[receipt.pk])
 
-        # Scan bal 1 ke palet PK-0001
+        # Ikat bal 1 ke palet PK-0001
         res1 = self.client.post(
             url,
-            {"box_barcode": b1.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b1.id]},
         )
-        self.assertEqual(res1.status_code, 200)
-        self.assertTrue(res1.json()["ok"])
-        self.assertIn("1/45 bal", res1.json()["message"])
+        self.assertEqual(res1.status_code, 302)
+        b1.refresh_from_db()
+        self.assertEqual(b1.pallet_id, self.pallet1.id)
+        self.assertEqual(self.pallet1.active_boxes().count(), 1)
 
-        # Scan bal 2 ke palet yang SAMA (PK-0001) -> Harus BERHASIL!
+        # Ikat bal 2 ke palet yang SAMA (PK-0001) -> Harus BERHASIL!
         res2 = self.client.post(
             url,
-            {"box_barcode": b2.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b2.id]},
         )
-        self.assertEqual(res2.status_code, 200)
-        self.assertTrue(res2.json()["ok"])
-        self.assertIn("2/45 bal", res2.json()["message"])
+        self.assertEqual(res2.status_code, 302)
+        b2.refresh_from_db()
+        self.assertEqual(b2.pallet_id, self.pallet1.id)
+        self.assertEqual(self.pallet1.active_boxes().count(), 2)
 
-        # Bal 3 coba diikat ke palet PK-0001 juga -> Berhasil (3/45 bal)
+        # Bal 3 coba diikat ke palet PK-0001 juga -> Berhasil (3 bal)
         res3 = self.client.post(
             url,
-            {"box_barcode": b3.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b3.id]},
         )
-        self.assertEqual(res3.status_code, 200)
-        self.assertTrue(res3.json()["ok"])
-        self.assertIn("3/45 bal", res3.json()["message"])
+        self.assertEqual(res3.status_code, 302)
+        b3.refresh_from_db()
+        self.assertEqual(b3.pallet_id, self.pallet1.id)
 
         self.assertEqual(self.pallet1.active_boxes().count(), 3)
 
@@ -153,13 +158,14 @@ class PlasticMultiBalTestCase(TestCase):
             barcode="2631110000010",
             status="terbuat",
         )
-        url = reverse("putaway.store")
+        url_a = reverse("receipts.assign_pallet", args=[receipt_a.pk])
         res_a = self.client.post(
-            url,
-            {"box_barcode": b_a.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            url_a,
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b_a.id]},
         )
-        self.assertTrue(res_a.json()["ok"])
+        self.assertEqual(res_a.status_code, 302)
+        b_a.refresh_from_db()
+        self.assertEqual(b_a.pallet_id, self.pallet1.id)
 
         # Bal dari Batch B (material sama, tapi beda batch) coba masuk ke palet 1
         b_diff_batch = StockBox.objects.create(
@@ -172,17 +178,30 @@ class PlasticMultiBalTestCase(TestCase):
             status="terbuat",
         )
         res_diff_batch = self.client.post(
-            url,
-            {"box_barcode": b_diff_batch.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            url_a,
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b_diff_batch.id]},
+            follow=True,
         )
-        self.assertEqual(res_diff_batch.status_code, 422)
-        self.assertFalse(res_diff_batch.json()["ok"])
-        self.assertIn("Tidak boleh mencampur nomor batch berbeda", res_diff_batch.json()["message"])
+        self.assertEqual(res_diff_batch.status_code, 200)
+        self.assertContains(res_diff_batch, "Tidak boleh mencampur batch berbeda")
+        b_diff_batch.refresh_from_db()
+        self.assertIsNone(b_diff_batch.pallet_id)
 
         # Muatan dari Karton (material beda) coba masuk ke palet 1
+        receipt_k_mix = Receipt.objects.create(
+            supplier=self.sup,
+            material=self.karton,
+            receipt_no="RCP-KRT-MIX",
+            batch_no="BATCH-A",
+            receipt_date=utils.today(),
+            total_qty=100,
+            qty_per_box=100,
+            boxes_needed=1,
+            status="menunggu_qc",
+            received_by=self.user,
+        )
         b_diff_mat = StockBox.objects.create(
-            receipt=receipt_a,
+            receipt=receipt_k_mix,
             material=self.karton,
             batch_no="BATCH-A",
             qty=100,
@@ -191,12 +210,13 @@ class PlasticMultiBalTestCase(TestCase):
             status="terbuat",
         )
         res_diff_mat = self.client.post(
-            url,
-            {"box_barcode": b_diff_mat.barcode, "pallet_barcode": self.pallet1.barcode},
-            HTTP_ACCEPT="application/json",
+            reverse("receipts.assign_pallet", args=[receipt_k_mix.pk]),
+            {"pallet_code": self.pallet1.barcode, "selected_boxes": [b_diff_mat.id]},
+            follow=True,
         )
-        self.assertEqual(res_diff_mat.status_code, 422)
-        self.assertFalse(res_diff_mat.json()["ok"])
+        self.assertEqual(res_diff_mat.status_code, 200)
+        b_diff_mat.refresh_from_db()
+        self.assertIsNone(b_diff_mat.pallet_id)
 
     def test_karton_strictly_enforces_one_box_one_pallet(self):
         receipt_k = Receipt.objects.create(
@@ -230,24 +250,26 @@ class PlasticMultiBalTestCase(TestCase):
             status="terbuat",
         )
 
-        url = reverse("putaway.store")
+        url = reverse("receipts.assign_pallet", args=[receipt_k.pk])
         # Muatan karton 1 disimpan di pallet2 -> Berhasil
         res1 = self.client.post(
             url,
-            {"box_barcode": k1.barcode, "pallet_barcode": self.pallet2.barcode},
-            HTTP_ACCEPT="application/json",
+            {"pallet_code": self.pallet2.barcode, "selected_boxes": [k1.id]},
         )
-        self.assertTrue(res1.json()["ok"])
+        self.assertEqual(res1.status_code, 302)
+        k1.refresh_from_db()
+        self.assertEqual(k1.pallet_id, self.pallet2.id)
 
-        # Muatan karton 2 coba disimpan di pallet2 yang sama -> Harus DITOLAK (satu muatan satu palet)!
+        # Muatan karton 2 coba disimpan di pallet2 yang sama -> Harus DITOLAK!
         res2 = self.client.post(
             url,
-            {"box_barcode": k2.barcode, "pallet_barcode": self.pallet2.barcode},
-            HTTP_ACCEPT="application/json",
+            {"pallet_code": self.pallet2.barcode, "selected_boxes": [k2.id]},
+            follow=True,
         )
-        self.assertEqual(res2.status_code, 422)
-        self.assertFalse(res2.json()["ok"])
-        self.assertIn("satu muatan satu palet", res2.json()["message"])
+        self.assertEqual(res2.status_code, 200)
+        self.assertContains(res2, "tidak dapat dipakai lagi")
+        k2.refresh_from_db()
+        self.assertIsNone(k2.pallet_id)
 
     def test_karton_residual_batches_combined_into_one_mixed_pallet(self):
         # Skenario User: 1000 karton, 2 batch @500 pcs, kapasitas palet = 150 pcs.

@@ -374,7 +374,9 @@ def _run_bg(sheet_name: str) -> None:
 
 def trigger_sync(*sheet_names: str, delay: float = 1.5) -> None:
     """Jadwalkan sinkron background dengan debounce agar transaksi massal tidak spam HTTP."""
-    if not is_configured():
+    import sys
+
+    if "test" in sys.argv or not is_configured():
         return
     targets = sheet_names or ALL_SHEETS
     with _LOCK:

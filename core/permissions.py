@@ -1,4 +1,6 @@
 import json
+import sys
+import tempfile
 from pathlib import Path
 
 from django.conf import settings
@@ -112,7 +114,11 @@ MODULE_FEATURES: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
 
 _LOCKED_MODULES = tuple(m[0] for m in MODULES)
 
-_STORE_FILE = Path(settings.BASE_DIR) / ".role_permissions.json"
+_STORE_FILE = (
+    Path(tempfile.gettempdir()) / "sikemas_role_permissions_test.json"
+    if "test" in sys.argv
+    else Path(settings.BASE_DIR) / ".role_permissions.json"
+)
 
 
 def default_matrix() -> dict[str, list[str]]:

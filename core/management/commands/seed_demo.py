@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from accounts.models import User
-from core import shifts, utils
+from core import utils
 from inbound.models import InboundSchedule, Receipt, StockBox
 from inventory.models import StockMovement
 from master.models import Category, Material, Pallet, Supplier
@@ -24,9 +24,9 @@ USERS = [
     ("Tim Produksi Shift 1", "@produksi", "produksi", "1"),
     ("Tim Produksi Shift 2", "@produksi2", "produksi", "2"),
     ("Tim Produksi Shift 3", "@produksi3", "produksi", "3"),
-    ("Petugas QC", "@qc", "qc", shifts.ANY),
+    ("Petugas QC", "@qc", "qc", "semua"),
     # Superadmin: peran "kepala" (akses penuh, termasuk koreksi kuantiti bila gudang salah input).
-    ("Superadmin", "@superadmin", "kepala", shifts.ANY),
+    ("Superadmin", "@superadmin", "kepala", "semua"),
 ]
 
 
@@ -98,7 +98,7 @@ class Command(BaseCommand):
                 receipt_no=sj_no, supplier=suppliers[si], material=m,
                 po_number=f"PO-2610-{n + 1}", delivery_note_no=sj_no, batch_no=f"19283{74 + n}",
                 vehicle_plate="N 1234 AB", receipt_date=today - datetime.timedelta(days=3),
-                expiry_date=today + datetime.timedelta(days=expiry_days), total_qty=total, qty_per_box=per,
+                total_qty=total, qty_per_box=per,
                 boxes_needed=needed, status="tersimpan", received_by=gudang,
             )
             QcInspection.objects.create(
@@ -114,7 +114,7 @@ class Command(BaseCommand):
                 pallet_idx += 1
                 box = StockBox.objects.create(
                     receipt=receipt, material=m, barcode=StockBox.make_barcode(receipt.receipt_no, index), batch_no=receipt.batch_no,
-                    qty=qty, received_date=receipt.receipt_date, expiry_date=receipt.expiry_date, status="tersimpan", stored_at=utils.now(), pallet=p,
+                    qty=qty, received_date=receipt.receipt_date, status="tersimpan", stored_at=utils.now(), pallet=p,
                 )
                 StockMovement.objects.create(type="inbound", material=m, stock_box=box, qty=qty, reference=receipt.receipt_no, user=gudang)
 
@@ -124,5 +124,4 @@ class Command(BaseCommand):
             expected_date=today + datetime.timedelta(days=1), created_by=gudang,
         )
         say(self.style.SUCCESS("Data contoh dibuat. Password semua akun: password"))
-        say("Gudang/Produksi hanya bisa login pada jam shift-nya: " + ", ".join(f"{s.label} -> @gudang{'' if s.code == '1' else s.code} / @produksi{'' if s.code == '1' else s.code}" for s in shifts.all_shifts()))
-        say("QC (@qc) dan Supervisor (@superadmin) tidak terikat shift.")
+        say("Akun demo: @gudang, @produksi, @qc, @superadmin (password: password).")
