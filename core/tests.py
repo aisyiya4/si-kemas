@@ -12,7 +12,7 @@ from django.db import connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from accounts.models import User
-from core import integrity, shifts, stock, utils
+from core import integrity, stock, utils
 from core.exceptions import Locked
 from core.models import ActivityLog, Notification
 from inbound.models import InboundSchedule, Receipt, StockBox
@@ -44,22 +44,8 @@ def png_signature(valid=True, seed=7):
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def current_shift_code():
-    return shifts.current()[0].code
-
-
-def other_shift_code():
-    """Shift yang bukan sedang berjalan dan belum masuk jendela masuk-dini (= shift sebelumnya)."""
-    codes = [s.code for s in shifts.all_shifts()]
-    return codes[codes.index(current_shift_code()) - 1]
-
-
 def login(username, password="password"):
-    """Login lewat form sungguhan (sesi shift terpasang). Tim gudang/produksi dipindah ke shift yang sedang berjalan."""
-    user = User.objects.get(username=username)
-    if user.shift_bound and user.shift != current_shift_code():
-        user.shift = current_shift_code()
-        user.save()
+    """Login lewat form sungguhan."""
     c = Client()
     r = c.post("/login", {"username": username, "password": password})
     assert r.status_code == 302, (username, r.status_code)

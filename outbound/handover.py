@@ -114,7 +114,7 @@ def _execute_auto_dispatch(req, user, request=None):
         handover.expected_boxes = len(allocs)
         handover.expected_qty = sum(a.qty for a in allocs)
         handover.sender, handover.sender_name = user, user.name
-        handover.sender_shift = request.session.get("shift_code", "") if request else ""
+        handover.sender_shift = ""
         sender_sig = ""
         if getattr(user, "signature", None):
             try:
@@ -267,7 +267,7 @@ def receive_scan(request, pk):
             now = utils.now()
             handover.counted_boxes, handover.counted_qty = len(got), sum(l.qty for l in got)
             handover.receiver, handover.receiver_name = request.user, request.user.name
-            handover.receiver_shift = request.session.get("shift_code", "")
+            handover.receiver_shift = ""
             handover.receiver_signed_at = now
             handover.receiver_ip = utils.client_ip(request)
             handover.status = "selesai"

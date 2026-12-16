@@ -68,10 +68,6 @@ class WmsContextMiddleware:
             return JsonResponse({"ok": False, "message": msg, "redirect": "/akun/ubah-password"}, status=403)
         return redirect("password.change")
 
-    @staticmethod
-    def _shift_violation(request):
-        return None
-
 
 class AbortMiddleware:
     """Mengubah core.exceptions.Abort menjadi halaman/JSON error (seperti abort() Laravel)."""

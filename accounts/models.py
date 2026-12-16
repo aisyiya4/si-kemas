@@ -42,12 +42,5 @@ class User(AbstractUser):
         }
         return badges.get(self.role, "bg-gray-100 text-gray-700 border-gray-200")
 
-    @property
-    def shift_bound(self) -> bool:
-        return False
-
-    def shift_label(self) -> str:
-        return ""
-
     def __str__(self):
         return self.name or self.username

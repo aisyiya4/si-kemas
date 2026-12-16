@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from . import shifts, utils
+from . import utils
 from .decorators import roles
 from .models import Notification
 from .utils import back
@@ -124,21 +124,14 @@ def inbox_read_all(request):
 
 @roles()
 def inbox_poll(request):
-    """Dipanggil berkala oleh header: jumlah belum dibaca, pesan terbaru, jam server, dan sisa waktu shift."""
+    """Dipanggil berkala oleh header: jumlah belum dibaca, pesan terbaru, dan jam server."""
     mine = Notification.objects.filter(user=request.user)
     latest = list(mine.order_by("-id")[:6])
     now = utils.now()
-    snap = shifts.snapshot(now)
-    if request.user.shift_bound:
-        end = request.session.get("shift_end")
-        if end:  # tampilkan batas shift sesi (bukan sekadar shift yang kebetulan berjalan)
-            left = max(0, int((datetime.datetime.fromisoformat(end) - now).total_seconds()))
-            snap["seconds_left"] = left
     return JsonResponse({
         "ok": True,
         "unread": mine.filter(read_at__isnull=True).count(),
         "latest_id": latest[0].id if latest else 0,
         "items": [_item(n) for n in latest],
         "server_time": now.isoformat(),
-        "shift": snap,
     })

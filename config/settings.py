@@ -137,14 +137,6 @@ WMS_DASHBOARD_CACHE_SECONDS = int(os.environ.get("WMS_DASHBOARD_CACHE_SECONDS", 
 WMS_OTD_TARGET = float(os.environ.get("WMS_OTD_TARGET", "95"))  # target On Time Delivery (persen)
 
 # ---------------------------------------------------------------- Shift kerja & keamanan
-# Tim Gudang & Produksi hanya bisa login pada jam shift-nya; sesi berakhir otomatis saat shift selesai.
-# (kode, nama, mulai, selesai) — shift yang selesainya <= mulai berarti melewati tengah malam.
-WMS_SHIFTS = [
-    ("1", "Shift 1", "07:00", "15:00"),
-    ("2", "Shift 2", "15:00", "23:00"),
-    ("3", "Shift 3", "23:00", "07:00"),
-]
-WMS_SHIFT_EARLY_MIN = int(os.environ.get("WMS_SHIFT_EARLY_MIN", "10"))  # boleh login N menit sebelum shift mulai
 # Kunci HMAC untuk segel audit & berita acara. Simpan rahasia & JANGAN diganti setelah ada data
 # (mengganti kunci membuat segel lama gagal diverifikasi). Kosong = memakai DJANGO_SECRET_KEY.
 WMS_INTEGRITY_KEY = os.environ.get("WMS_INTEGRITY_KEY", "")
