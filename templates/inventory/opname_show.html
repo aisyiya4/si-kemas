@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ opname.code }}{% endblock %}
+{% block heading %}Opname {{ opname.code }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <a href="{% url 'opname.index' %}" class="inline-flex items-center gap-1.5 rounded-full bg-utama/10 hover:bg-utama/18 px-3.5 py-1.5 text-xs font-bold text-utama transition active:scale-95">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        <span>Kembali ke Stock Opname</span>
+    </a>
+</div>
+
+<div class="ui-card mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 !rounded-3xl !p-4 sm:!p-5 shadow-xs">
+    <div class="text-sm">Dibekukan <b class="text-gray-800">{{ opname.frozen_at|date:"d-m-Y H:i" }}</b> · {{ items|length }} muatan
+        {% if not reveal %}<span class="mt-1 sm:mt-0 sm:ml-2 inline-block rounded-full bg-[#F8A91F] text-[#3B2A22] px-2.5 py-0.5 text-xs font-bold shadow-2xs">Hitung buta: jumlah sistem disembunyikan</span>{% endif %}</div>
+    <div class="flex items-center gap-3">{% url 'opname.export' opname.pk as url_opname %}{% include "partials/export_buttons.html" with url=url_opname label="hasil opname" %}
+        {% badge opname.status %}
+    </div>
+</div>
+
+<form method="POST" action="{% url 'opname.count' opname.pk %}" id="countForm">{% csrf_token %}
+<div class="capsule-card rounded-[28px] bg-white p-6 shadow-sm border border-gray-200/80">
+    <div class="overflow-x-auto">
+        <table class="capsule-table w-full text-xs border-collapse">
+        <thead class="text-left text-xs">
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-xs font-semibold shadow-xs" style="background-color: var(--utama);">
+                <th class="py-3.5 pl-4 rounded-l-2xl">Muatan</th>
+                <th class="py-3.5 px-3">Barang / batch</th>
+                {% if reveal %}<th class="py-3.5 px-3 text-right">Sistem</th>{% endif %}
+                <th class="py-3.5 px-3 text-right {% if not show_variance %}rounded-r-2xl pr-4{% endif %}">Fisik</th>
+                {% if show_variance %}<th class="py-3.5 px-3 text-right">Selisih</th><th class="py-3.5 pr-4 rounded-r-2xl">Alasan</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+        {% for it in items %}
+            {% with sp=it.stock_box %}
+            <tr class="border-b border-gray-100 {% if it.variance %}bg-red-50{% endif %}">
+                <td class="px-3 py-2 font-medium">{{ sp.barcode|default:"—" }}</td>
+                <td class="px-3 py-2 text-xs">{{ sp.material.name }} · {{ sp.batch_no }}</td>
+                {% if reveal %}<td class="px-3 py-2 text-right">{{ it.system_qty|idnum }}</td>{% endif %}
+                <td class="px-3 py-2 text-right">
+                    {% if opname.status == 'freeze' %}
+                        <div class="ui-stepper justify-end">
+                            <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                            <input type="number" min="0" name="counts[{{ it.id }}]" value="{{ it.counted_qty|default_if_none:'' }}" class="stepper-input w-24 text-xs font-bold">
+                            <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                        </div>
+                    {% else %}{{ it.counted_qty|default_if_none:"" }}{% endif %}
+                </td>
+                {% if show_variance %}
+                    <td class="px-3 py-2 text-right font-semibold {% if it.variance %}text-red-600{% endif %}">{% if it.variance is not None %}{{ it.variance|signed }}{% endif %}</td>
+                    <td class="px-3 py-2 text-xs">
+                        {% if opname.status == 'freeze' and it.variance %}
+                            <input form="reconForm" name="reasons[{{ it.id }}]" value="{{ it.reason|default_if_none:'' }}" placeholder="Alasan selisih" class="w-full rounded border border-gray-300 px-2 py-1 text-xs">
+                        {% else %}{{ it.reason|default_if_none:"" }}{% endif %}
+                    </td>
+                {% endif %}
+            </tr>
+            {% endwith %}
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if opname.status == 'freeze' %}
+        <div class="mt-4 flex gap-2">
+            <button class="rounded-full bg-utama px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer">Simpan hasil hitung</button>
+        </div>
+    {% endif %}
+</div>
+</form>
+
+{% if opname.status == 'freeze' %}
+    <div class="ui-card mt-4 flex flex-wrap gap-2 !rounded-2xl !p-5 shadow-sm">
+        <form method="POST" action="{% url 'opname.reconcile' opname.pk %}" id="reconForm">{% csrf_token %}
+            <button class="rounded-full bg-utama px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer">Rekonsiliasi &amp; ajukan approval</button>
+        </form>
+        <form method="POST" action="{% url 'opname.cancel' opname.pk %}">{% csrf_token %}
+            <button type="button"
+                    data-wms-confirm="Batalkan sesi stock opname ini?"
+                    data-wms-confirm-sub="Pembekuan stok akan dibuka kembali dan sesi opname ini akan dibatalkan."
+                    data-wms-confirm-ok="Ya, Batalkan"
+                    data-wms-confirm-level="warn"
+                    class="rounded-full bg-[#FDE3CF] text-[#EC6426] ring-1 ring-[#EC6426]/40 hover:bg-[#EC6426] hover:text-white px-5 py-2 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">Batalkan opname</button>
+        </form>
+        <p class="basis-full text-[11px] text-gray-500">Simpan hasil hitung dulu, lalu rekonsiliasi. Jika ada selisih, isi alasan (hasil hitung ulang / telusur riwayat) di kolom Alasan.</p>
+    </div>
+{% endif %}
+
+{% if opname.status == 'menunggu_approval' and user.role == 'kepala' %}
+    <form method="POST" action="{% url 'opname.approve' opname.pk %}" class="ui-card mt-4 flex gap-2 !rounded-2xl !p-5 shadow-sm">{% csrf_token %}
+        <button name="decision" value="setuju" class="rounded-full bg-utama px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer">Setujui penyesuaian stok</button>
+        <button name="decision" value="tolak" class="rounded-full bg-[#FDE3CF] text-[#EC6426] ring-1 ring-[#EC6426]/40 hover:bg-[#EC6426] hover:text-white px-5 py-2 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">Tolak (hitung ulang)</button>
+    </form>
+{% elif opname.status == 'menunggu_approval' %}
+    <div class="mt-4 rounded-2xl border {% if user.role == 'gudang' %}border-[#A4C639]/60 bg-[#A4C639]/25 text-[#33401A]{% else %}border-utama/25 bg-utama/10 text-gray-900{% endif %} p-4 text-xs sm:text-sm font-semibold">Menunggu approval Supervisor untuk penyesuaian stok.</div>
+{% endif %}
+{% endblock %}

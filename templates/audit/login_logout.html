@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Riwayat Login &amp; Logout — Audit &amp; Integritas{% endblock %}
+{% block heading %}Audit &amp; Integritas{% endblock %}
+
+{% block content %}
+<style>
+.login-drp-wrapper .v-drp-trigger { height: 36px; padding-top: 0; padding-bottom: 0; }
+</style>
+
+{# Sub-navigasi Modul Audit & Integritas #}
+<nav class="ui-card mb-5 inline-flex flex-wrap gap-1.5 !rounded-full !p-1.5 shadow-sm" aria-label="Menu Audit dan Integritas">
+    <a href="{% url 'audit.index' %}"
+       class="aud-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+              {% if active_tab == 'integritas' %}on bg-utama text-white shadow-md shadow-utama/30
+              {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span>Integritas &amp; Audit Trail</span>
+    </a>
+    <a href="{% url 'audit.login_logout' %}"
+       class="aud-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+              {% if active_tab == 'login_logout' %}on bg-utama text-white shadow-md shadow-utama/30
+              {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+        <span>Riwayat Login &amp; Logout</span>
+    </a>
+</nav>
+
+<div class="ui-card !rounded-3xl !p-0 shadow-xs overflow-hidden">
+    {# Toolbar Pencarian, Rentang Tanggal & Filter Terpadu #}
+    <div class="px-4 sm:px-5 py-4 border-b border-utama/15 bg-utama/[0.06] flex flex-wrap items-center justify-between gap-3">
+        <div>
+            {% if is_filtered %}
+                <a href="{% url 'audit.login_logout' %}" class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-3.5 py-1.5 text-xs text-white hover:opacity-90 font-semibold shadow-2xs cursor-pointer transition">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <span>Reset Filter</span>
+                </a>
+            {% endif %}
+        </div>
+
+        {# Form Pencarian, Rentang Tanggal & Dropdown Filter #}
+        <form method="get" action="{% url 'audit.login_logout' %}" id="login-filter-form" class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+            <input type="hidden" name="action" id="filter-input-action" value="{{ action }}">
+            <input type="hidden" name="role" id="filter-input-role" value="{{ role }}">
+
+            {# Kolom Pencarian Kapsul #}
+            <div class="relative flex-1 sm:w-64 sm:flex-initial">
+                <input type="text" name="q" id="login-search-input" value="{{ q }}" placeholder="Nama pengguna, username, IP address, aktivitas…" autocomplete="off"
+                       class="h-9 w-full rounded-full border border-utama/25 bg-white/90 pl-4 pr-10 text-xs font-medium text-gray-800 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                <button type="submit" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-utama hover:opacity-80 transition cursor-pointer" title="Cari">
+                    <svg class="h-4 w-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                </button>
+                {% if q %}
+                    <button type="button" id="login-search-clear" class="absolute right-9 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer" title="Hapus pencarian">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                {% endif %}
+            </div>
+
+            {# Date Range Picker (36px high sejajar h-9) #}
+            <div class="shrink-0 login-drp-wrapper">
+                {% include "partials/date_range_picker.html" with from_val=date_from to_val=date_to hide_label=True placeholder="Rentang Tanggal" %}
+            </div>
+
+            {# Dropdown Filter Gaya Card (Persis Daftar Pengguna) #}
+            <div class="relative shrink-0" id="login-filter-dropdown">
+                <button type="button" id="login-filter-trigger" title="Filter Riwayat Sesi"
+                        class="relative h-9 w-9 inline-flex items-center justify-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                        {% if action or role %}border-utama bg-utama/10 text-utama hover:bg-utama/20
+                        {% else %}border-gray-300 bg-white text-gray-600 hover:border-gray-400 hover:bg-gray-50{% endif %}">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    {% if action or role %}
+                        <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-utama ring-2 ring-white"></span>
+                    {% endif %}
+                </button>
+
+                {# Popover Card Filter (Persis seperti Daftar Pengguna) #}
+                <div id="login-filter-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                        <button type="button" id="login-filter-close"
+                                class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                title="Tutup" aria-label="Tutup">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="rounded-2xl border border-gray-100 divide-y divide-gray-100">
+                        {# Section 1: Jenis Aktivitas #}
+                        <div class="p-3.5">
+                            <div class="mb-2.5 text-xs font-semibold text-gray-500">Jenis Aktivitas</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" data-action-val=""
+                                        class="login-action-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if not action %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Semua Aktivitas
+                                </button>
+                                <button type="button" data-action-val="login"
+                                        class="login-action-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if action == 'login' %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Login
+                                </button>
+                                <button type="button" data-action-val="logout"
+                                        class="login-action-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if action == 'logout' %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Logout
+                                </button>
+                                <button type="button" data-action-val="sesi"
+                                        class="login-action-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if action == 'sesi' %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Sesi Berakhir Otomatis
+                                </button>
+                                <button type="button" data-action-val="sandi"
+                                        class="login-action-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if action == 'sandi' %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Ganti Sandi / Kunci Akun
+                                </button>
+                            </div>
+                        </div>
+
+                        {# Section 2: Role #}
+                        <div class="p-3.5">
+                            <div class="mb-2.5 text-xs font-semibold text-gray-500">Role</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" data-role-val=""
+                                        class="login-role-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if not role %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    Semua Role
+                                </button>
+                                {% for r_key, r_label in roles_list %}
+                                    <button type="button" data-role-val="{{ r_key }}"
+                                            class="login-role-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer {% if role == r_key %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                        {{ r_label }}
+                                    </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {# Tabel Riwayat Sesi #}
+    <div class="overflow-x-auto p-4 sm:p-5">
+        <table class="capsule-table w-full text-xs border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="rounded-l-2xl py-3.5 pl-4 font-semibold text-left">Waktu</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">Pengguna</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">Role</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">Aktivitas</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">Keterangan</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">IP Address</th>
+                    <th class="rounded-r-2xl py-3.5 pr-4 font-semibold text-left">Hash Log</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for log in logs %}
+                <tr style="--d:{{ forloop.counter0 }}">
+                    <td class="whitespace-nowrap font-mono text-xs text-gray-600">
+                        {{ log.created_at|date:"d/m/Y H:i:s" }}
+                    </td>
+                    <td class="whitespace-nowrap">
+                        <span class="font-medium text-gray-900">{{ log.user.name|default:log.actor }}</span>
+                        {% if log.user %}
+                            <span class="text-xs text-gray-400">({{ log.user.username }})</span>
+                        {% endif %}
+                    </td>
+                    <td class="whitespace-nowrap">
+                        {% if log.user %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold shadow-2xs badge-role-{{ log.user.role }}">
+                                <span class="inline-block h-1.5 w-1.5 rounded-full role-dot-{{ log.user.role }}"></span>
+                                {{ log.user.role_label }}
+                            </span>
+                        {% else %}
+                            <span class="text-xs text-gray-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="whitespace-nowrap">
+                        {% if "Login" in log.description %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[11px] font-bold text-[#33401A] shadow-2xs">
+                                <i class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></i> Login
+                            </span>
+                        {% elif "Logout" in log.description %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#64748B] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                                <i class="h-1.5 w-1.5 rounded-full bg-white/80"></i> Logout
+                            </span>
+                        {% elif "password" in log.description|lower or "sandi" in log.description|lower %}
+                            {% if "dikunci" in log.description|lower %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                                    <i class="h-1.5 w-1.5 rounded-full bg-white/90"></i> Akun Dikunci
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[11px] font-bold text-[#F0F7FB] shadow-2xs">
+                                    <i class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></i> Ganti Sandi
+                                </span>
+                            {% endif %}
+                        {% else %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">
+                                <i class="h-1.5 w-1.5 rounded-full bg-[#3B2A22]"></i> Sesi Berakhir
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-xs font-medium text-gray-700">
+                        {{ log.description }}
+                    </td>
+                    <td class="whitespace-nowrap font-mono text-xs text-gray-600">
+                        {{ log.ip|default:"—" }}
+                    </td>
+                    <td class="whitespace-nowrap">
+                        <span class="inline-flex items-center rounded-full bg-utama/10 px-2 py-0.5 font-mono text-[10px] font-bold text-utama">{{ log.hash|slice:":10" }}</span>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="px-3 py-10 text-center text-gray-400">
+                        {% if is_filtered %}Tidak ada riwayat login/logout yang cocok dengan filter pencarian.{% else %}Belum ada riwayat aktivitas login dan logout yang tercatat.{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="px-4 pb-4 sm:px-5 sm:pb-5">
+        {% include "partials/pagination.html" %}
+    </div>
+</div>
+
+<script>
+(function() {
+    const dropdown = document.getElementById('login-filter-dropdown');
+    const trigger = document.getElementById('login-filter-trigger');
+    const menu = document.getElementById('login-filter-menu');
+    const closeBtn = document.getElementById('login-filter-close');
+    const form = document.getElementById('login-filter-form');
+    const actionInput = document.getElementById('filter-input-action');
+    const roleInput = document.getElementById('filter-input-role');
+    const searchClear = document.getElementById('login-search-clear');
+    const searchInput = document.getElementById('login-search-input');
+
+    function toggleMenu(show) {
+        if (!menu) return;
+        const willShow = show !== undefined ? show : menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !willShow);
+    }
+
+    if (trigger) {
+        trigger.addEventListener('click', function(e) {
+            e.stopPropagation();
+            toggleMenu();
+        });
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            toggleMenu(false);
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        if (dropdown && !dropdown.contains(e.target)) {
+            toggleMenu(false);
+        }
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') toggleMenu(false);
+    });
+
+    // Pilihan Jenis Aktivitas
+    document.querySelectorAll('.login-action-opt').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (actionInput) actionInput.value = this.dataset.actionVal || '';
+            if (form) form.submit();
+        });
+    });
+
+    // Pilihan Role
+    document.querySelectorAll('.login-role-opt').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (roleInput) roleInput.value = this.dataset.roleVal || '';
+            if (form) form.submit();
+        });
+    });
+
+    // Clear search
+    if (searchClear && searchInput) {
+        searchClear.addEventListener('click', function() {
+            searchInput.value = '';
+            if (form) form.submit();
+        });
+    }
+})();
+</script>
+{% endblock %}
+

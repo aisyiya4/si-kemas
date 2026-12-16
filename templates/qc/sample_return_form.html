@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Pengembalian Sampel QC{% endblock %}
+{% block heading %}Pengembalian Sampel QC ke Gudang{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl space-y-6">
+    {# Form Pengajuan Pengembalian Sampel #}
+    <div class="ui-card capsule-card rounded-[28px]">
+        <div class="mb-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <div><div class="text-gray-500">Barang</div><b class="text-sm text-gray-900">{{ receipt.material.name }}</b></div>
+            <div><div class="text-gray-500">Supplier</div><b class="text-sm text-gray-900">{{ receipt.supplier.name }}</b></div>
+            <div><div class="text-gray-500">Tim QC</div><b class="text-sm text-gray-900">{{ user.name|default:user.username }}</b></div>
+        </div>
+
+        <form method="post" action="{% url 'qc.sample.return.create' receipt.pk %}">
+            {% csrf_token %}
+            <div class="overflow-x-auto">
+                <table class="capsule-table w-full text-sm border-collapse">
+                    <thead>
+                        <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                            <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">Batch</th>
+                            <th class="py-3.5 px-3 font-semibold text-right">Stok Diterima</th>
+                            <th class="py-3.5 px-3 font-semibold text-right">Sampel Diambil</th>
+                            <th class="py-3.5 px-3 font-semibold text-right" style="width: 140px;">Jumlah Dikembalikan</th>
+                            <th class="py-3.5 pr-4 font-semibold rounded-r-2xl">Catatan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for b in batch_returns %}
+                        <tr>
+                            <td class="font-medium font-mono">{{ b.batch_no }}</td>
+                            <td class="text-right text-gray-500">{{ b.batch_qty|idnum }}</td>
+                            <td class="text-right font-semibold text-gray-700">{{ b.taken_qty|idnum }}</td>
+                            <td class="text-right">
+                                <input type="number" name="batch_{{ b.batch_no }}_qty" min="0" max="{{ b.available_qty }}"
+                                       value="{% if b.available_qty > 0 %}{{ b.available_qty }}{% else %}0{% endif %}" class="w-24 rounded-lg border border-gray-300 px-2 py-1 text-right font-bold text-utama text-sm focus:border-utama focus:ring-1 focus:ring-utama"
+                                       {% if b.available_qty <= 0 %}disabled{% endif %}>
+                            </td>
+                            <td>
+                                <input type="text" name="batch_{{ b.batch_no }}_note" placeholder="Ket..." 
+                                       class="w-full rounded-lg border border-gray-300 px-2 py-1 text-xs"
+                                       {% if b.available_qty <= 0 %}disabled{% endif %}>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-center text-gray-500 py-3">Tidak ada data batch.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4 text-xs font-semibold text-gray-700">
+                <label class="block">Catatan Tambahan
+                    <input type="text" name="notes" placeholder="Opsional (misal: kondisi fisik sampel)..."
+                           class="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm font-normal uppercase">
+                </label>
+            </div>
+
+            <div class="mt-4 flex items-center gap-3">
+                <button type="submit" class="ui-btn" {% if total_available_return <= 0 %}disabled{% endif %}>
+                    Ajukan Pengembalian Sampel ke Gudang
+                </button>
+                <a href="{% url 'qc.queue' %}" class="ui-btn ghost">Batal</a>
+            </div>
+        </form>
+    </div>
+
+    {# Riwayat Pengembalian Sampel #}
+    {% if returns_history %}
+    <div class="ui-card capsule-card rounded-[28px]">
+        <h3 class="ui-title text-sm mb-3">Riwayat Pengembalian Sampel</h3>
+        <div class="overflow-x-auto">
+            <table class="capsule-table w-full text-xs border-collapse">
+                <thead>
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">No. Dokumen</th>
+                        <th class="py-3.5 px-3 font-semibold">Waktu Diajukan</th>
+                        <th class="py-3.5 px-3 font-semibold">Diajukan Oleh</th>
+                        <th class="py-3.5 px-3 font-semibold text-right">Jumlah Kembali</th>
+                        <th class="py-3.5 px-3 font-semibold">Status</th>
+                        <th class="py-3.5 px-3 font-semibold">Persetujuan Gudang</th>
+                        <th class="py-3.5 pr-4 font-semibold rounded-r-2xl text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in returns_history %}
+                    <tr>
+                        <td class="font-mono font-bold text-utama">{{ r.number }}</td>
+                        <td>{{ r.created_at|date:"d-m-Y H:i" }}</td>
+                        <td>{{ r.returner_name|default:"—" }}</td>
+                        <td class="text-right font-bold text-gray-800">{{ r.return_qty|idnum }} {{ uom }}</td>
+                        <td>
+                            {% if r.status == 'disetujui' %}
+                                <span class="rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">Disetujui</span>
+                            {% elif r.status == 'menunggu' %}
+                                <span class="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800">Menunggu Persetujuan Gudang</span>
+                            {% elif r.status == 'ditolak' %}
+                                <span class="rounded-md bg-rose-100 px-2 py-0.5 font-bold text-rose-800">Ditolak</span>
+                            {% else %}
+                                <span class="rounded-md bg-gray-100 px-2 py-0.5 font-medium text-gray-700">{{ r.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.approved_by %}
+                                <b>{{ r.approver_name|default:"—" }}</b>
+                                <div class="text-[10px] text-gray-500">{{ r.approved_at|date:"d-m-Y H:i" }}</div>
+                            {% else %}
+                                <span class="text-gray-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            {% if r.status == 'menunggu' and user.role in 'gudang,kepala,spv' %}
+                                <form method="post" action="{% url 'qc.sample.return.approve' r.pk %}" class="inline-block" onsubmit="return confirm('Setujui pengembalian sampel ini? Stok muatan gudang akan otomatis bertambah.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700 transition">
+                                        ✓ Setujui
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'qc.sample.return.reject' r.pk %}" class="inline-block ml-1" onsubmit="return confirm('Tolak pengembalian sampel ini?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-rose-700 transition">
+                                        ✕ Tolak
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="text-gray-400 text-xs">Selesai</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

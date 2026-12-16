@@ -1,0 +1,5 @@
+Django>=5.2,<5.3
+mysqlclient>=2.2        # driver MySQL resmi. Alternatif tanpa compiler: PyMySQL (lihat README)
+Pillow>=10.0            # validasi/unggah foto bukti QC
+python-dotenv>=1.0
+gunicorn>=22.0          # opsional, untuk produksi

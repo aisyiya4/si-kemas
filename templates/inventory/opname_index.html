@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Stock Opname{% endblock %}
+{% block heading %}Stock Opname{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+{% if active %}
+    <div class="rounded-2xl border {% if user.role == 'gudang' %}border-[#A4C639]/60 bg-[#A4C639]/25 text-[#33401A]{% else %}border-utama/25 bg-utama/10 text-gray-900{% endif %} px-4 py-3.5 text-xs sm:text-sm shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span><b>Stok sedang dibekukan</b> oleh <span class="font-mono font-bold">{{ active.code }}</span> ({{ active.status|status_label|lower }}). Transaksi masuk/keluar dijeda.</span>
+        </div>
+        <a href="{% url 'opname.show' active.pk %}" class="inline-flex items-center gap-1 rounded-full bg-utama px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:brightness-110 transition active:scale-95 shrink-0">
+            <span>Buka Sesi</span>
+            <span>→</span>
+        </a>
+    </div>
+{% else %}
+    <form method="POST" action="{% url 'opname.index' %}" class="ui-card flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 !rounded-2xl !p-3.5 sm:!p-4 shadow-xs">{% csrf_token %}
+        <input type="text" name="notes" placeholder="Catatan opname (opsional), misal: Audit rutin akhir bulan..."
+               class="h-10 w-full sm:flex-1 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-utama focus:ring-2 focus:ring-utama/15 outline-none transition">
+        <button type="button"
+                data-wms-confirm="Bekukan stok dan mulai stock opname?"
+                data-wms-confirm-sub="Selama sesi opname berlangsung, seluruh transaksi masuk dan keluar akan dijeda sementara."
+                data-wms-confirm-ok="Ya, Mulai Opname"
+                data-wms-confirm-level="warn"
+                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-utama px-5 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer shrink-0">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Mulai Opname</span>
+        </button>
+    </form>
+{% endif %}
+
+<div class="capsule-card rounded-2xl bg-white p-4 sm:p-5 shadow-sm border border-gray-200/80">
+    <div class="mb-4 flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+        <div class="flex items-center gap-2.5">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            </span>
+            <h3 class="text-sm font-bold text-gray-900">Riwayat Stock Opname</h3>
+            <span class="rounded-full bg-utama/10 px-2.5 py-0.5 text-[11px] font-bold text-utama">{{ page_obj.paginator.count }}</span>
+        </div>
+    </div>
+
+    <!-- Desktop Table View (>= md / 768px) -->
+    <div class="hidden md:block overflow-x-auto">
+        <table class="capsule-table w-full text-xs border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] uppercase tracking-wider font-semibold" style="background-color: var(--utama);">
+                    <th class="py-3 pl-4 text-left font-bold rounded-l-xl">Kode</th>
+                    <th class="py-3 px-3 text-left font-bold">Mulai</th>
+                    <th class="py-3 px-3 text-left font-bold">Oleh</th>
+                    <th class="py-3 px-3 text-right font-bold">Muatan</th>
+                    <th class="py-3 px-3 text-center font-bold">Status</th>
+                    <th class="py-3 pr-4 text-right font-bold rounded-r-xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100/90">
+            {% for o in opnames %}
+                <tr class="transition-colors duration-150 hover:bg-utama/[0.03]">
+                    <td class="px-4 py-3 font-mono font-bold text-utama">
+                        <a href="{% url 'opname.show' o.pk %}" class="hover:underline">{{ o.code }}</a>
+                        {% if o.notes %}
+                            <div class="mt-0.5 font-sans text-[11px] font-normal text-gray-400 truncate max-w-[260px]">{{ o.notes }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-3 py-3 font-mono text-[11px] text-gray-500 whitespace-nowrap tabular-nums">{{ o.frozen_at|date:"d-m-Y H:i" }}</td>
+                    <td class="px-3 py-3 font-medium text-gray-800">{{ o.started_by.name }}</td>
+                    <td class="px-3 py-3 text-right font-mono font-semibold text-gray-900 tabular-nums">{{ o.items_count|idnum }} <span class="font-sans text-[11px] font-normal text-gray-400">Box</span></td>
+                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                        {% if user.role == 'gudang' %}
+                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold {% if o.status == 'dibatalkan' %}bg-[#33401A] text-[#A4C639]{% elif o.status == 'selesai' %}bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25{% else %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60{% endif %}">{{ o.status|status_label }}</span>
+                        {% else %}
+                            {% badge o.status %}
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <a href="{% url 'opname.show' o.pk %}" class="group/btn inline-flex items-center gap-1 rounded-full bg-utama px-3.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-110 transition-all active:scale-95">
+                            <span>Buka</span>
+                            <span class="transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
+                        </a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="py-10 text-center text-gray-400">Belum ada sesi stock opname.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Card View (< md / 768px) -->
+    <div class="md:hidden space-y-2.5">
+        {% for o in opnames %}
+            <div class="rounded-2xl border border-gray-200/80 bg-white p-3.5 shadow-2xs space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="{% url 'opname.show' o.pk %}" class="font-mono font-bold text-xs text-utama hover:underline truncate">
+                        {{ o.code }}
+                    </a>
+                    <div class="shrink-0">
+                        {% if user.role == 'gudang' %}
+                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-bold {% if o.status == 'dibatalkan' %}bg-[#33401A] text-[#A4C639]{% elif o.status == 'selesai' %}bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25{% else %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60{% endif %}">{{ o.status|status_label }}</span>
+                        {% else %}
+                            {% badge o.status %}
+                        {% endif %}
+                    </div>
+                </div>
+                {% if o.notes %}
+                    <div class="text-xs text-gray-600 line-clamp-2">{{ o.notes }}</div>
+                {% endif %}
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100">
+                    <div class="text-[11px] text-gray-500 min-w-0 truncate">
+                        <span class="font-mono tabular-nums">{{ o.frozen_at|date:"d-m-Y H:i" }}</span>
+                        <span>·</span>
+                        <span class="font-medium text-gray-700">{{ o.started_by.name }}</span>
+                        <span>·</span>
+                        <span class="font-mono font-semibold text-gray-800">{{ o.items_count|idnum }} Box</span>
+                    </div>
+                    <a href="{% url 'opname.show' o.pk %}"
+                       class="shrink-0 inline-flex items-center gap-1 rounded-full bg-utama px-3.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-110 transition active:scale-95">
+                        Buka →
+                    </a>
+                </div>
+            </div>
+        {% empty %}
+            <div class="py-8 text-center text-xs text-gray-400">
+                Belum ada sesi stock opname.
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+        <div class="mt-4 pt-3 border-t border-gray-100">{% paginate page_obj %}</div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

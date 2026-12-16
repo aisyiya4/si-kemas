@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Form Pengambilan Sampling QC{% endblock %}
+{% block heading %}Form Pengambilan Sampling (QC){% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-end gap-2">
+    <div class="flex items-center gap-2">
+        <a href="{% url 'qc.queue' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-xs hover:bg-gray-50 transition active:scale-95">
+            <span>Daftar Siap Sampling →</span>
+        </a>
+        <span class="rounded-xl bg-utama/10 px-3 py-1.5 text-xs font-semibold text-utama border border-utama/20 flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full bg-utama animate-pulse"></span>
+            Mode Pengurangan Stok Otomatis
+        </span>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+    <!-- Kolom Kiri: Input Scan & Card Ambil -->
+    <div class="xl:col-span-2 space-y-4">
+        <div class="ui-card">
+            <h2 class="ui-title mb-1 flex items-center gap-2">
+                <span class="ico">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                </span>
+                Scan Barcode Muatan
+            </h2>
+            <p class="mb-4 text-xs text-gray-500">Scan label barcode muatan dengan scanner fisik atau kamera. Kuantiti dan batch muatan akan muncul otomatis untuk diambil sampelnya.</p>
+
+            <div class="space-y-2">
+                <label for="barcode-input" class="text-xs font-semibold text-gray-700">Barcode Muatan (K... / 2026.00003-01)</label>
+                <div class="flex gap-2">
+                    <input id="barcode-input" type="text" autofocus autocomplete="off" value="{{ initial_code }}"
+                           placeholder="Scan atau ketik barcode muatan..."
+                           class="flex-1 rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm font-mono uppercase focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/15 shadow-xs">
+                    <button type="button" id="btn-camera" class="h-10 pl-1.5 pr-3.5 shrink-0 inline-flex items-center gap-2 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer" title="Scan QR" aria-label="Scan QR">
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                            </svg>
+                        </span>
+                        <span class="tracking-tight">Scan QR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pesan status lookup -->
+            <div id="lookup-status" class="mt-2 text-xs font-medium"></div>
+
+            <!-- Card Detail Muatan & Aksi Ambil -->
+            <div id="box-card" class="mt-4 hidden rounded-2xl border-2 border-utama/30 bg-utama/5 p-4 transition-all duration-200">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-utama/15 pb-3">
+                    <div>
+                        <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Item Barang</span>
+                        <div id="card-material" class="text-sm font-bold text-gray-900">-</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Status</span>
+                        <div id="card-status" class="text-xs font-bold text-utama uppercase">-</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-4">
+                    <div class="rounded-xl bg-white p-3 shadow-2xs">
+                        <span class="text-[11px] text-gray-500 block">Barcode Muatan</span>
+                        <b id="card-barcode" class="text-xs font-mono font-bold text-gray-800">-</b>
+                    </div>
+                    <div class="rounded-xl bg-white p-3 shadow-2xs">
+                        <span class="text-[11px] text-gray-500 block">Nomor Batch</span>
+                        <b id="card-batch" class="text-sm font-bold text-utama">-</b>
+                    </div>
+                    <div class="rounded-xl bg-white p-3 shadow-2xs">
+                        <span class="text-[11px] text-gray-500 block">Stok Saat Ini</span>
+                        <b id="card-qty" class="text-base font-extrabold text-utama">-</b>
+                    </div>
+                    <div class="rounded-xl bg-white p-3 shadow-2xs">
+                        <span class="text-[11px] text-gray-500 block">Lokasi Palet</span>
+                        <b id="card-pallet" class="text-xs font-semibold text-gray-700">-</b>
+                    </div>
+                </div>
+
+                <!-- Kontrol Ambil Sampel -->
+                <div class="rounded-xl bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="take-qty" class="text-xs font-bold text-gray-800">Jumlah Ambil:</label>
+                        <div class="ui-stepper">
+                            <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                            <input id="take-qty" type="number" min="1" value="1"
+                                   class="stepper-input w-20 text-sm font-bold text-utama">
+                            <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                        </div>
+                        <span id="card-uom" class="text-xs font-semibold text-gray-600">Pcs</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-take" class="rounded-xl bg-utama px-6 py-2.5 text-xs font-bold {% if role_dark_text %}text-gray-950{% else %}text-white{% endif %} shadow-xs hover:bg-utama/90 active:scale-95 transition flex items-center gap-1.5 cursor-pointer">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            Ambil
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feedback & Notifikasi Hasil -->
+        <div id="alert-box" class="hidden rounded-xl p-3.5 text-xs font-semibold"></div>
+    </div>
+
+    <!-- Kolom Kanan: Riwayat Sampel yang Diambil Sesi Ini -->
+    <div class="ui-card capsule-card rounded-[28px] h-fit">
+        <div class="mb-3 flex items-center justify-between">
+            <h2 class="ui-title text-sm">Riwayat Pengambilan Sampel</h2>
+            <span id="session-count" class="rounded-full bg-utama/10 px-2 py-0.5 text-[11px] font-bold text-utama">0x</span>
+        </div>
+        <p class="mb-3 text-[11px] text-gray-500">Daftar muatan yang stoknya telah otomatis berkurang pada sesi ini.</p>
+
+        <div class="overflow-x-auto">
+            <table class="capsule-table w-full text-xs border-collapse" id="session-table">
+                <thead>
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">Muatan</th>
+                        <th class="py-3.5 px-3 font-semibold">Batch</th>
+                        <th class="py-3.5 px-3 font-semibold text-right">Diambil</th>
+                        <th class="py-3.5 pr-4 font-semibold rounded-r-2xl text-right">Sisa</th>
+                    </tr>
+                </thead>
+                <tbody id="session-tbody">
+                    <tr id="empty-row"><td colspan="4" class="text-center text-gray-400 py-4">Belum ada muatan yang diambil sampelnya.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include "partials/scanner.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const input = document.getElementById('barcode-input');
+    const btnCamera = document.getElementById('btn-camera');
+    const statusMsg = document.getElementById('lookup-status');
+    const boxCard = document.getElementById('box-card');
+    const alertBox = document.getElementById('alert-box');
+
+    const cardMaterial = document.getElementById('card-material');
+    const cardStatus = document.getElementById('card-status');
+    const cardBarcode = document.getElementById('card-barcode');
+    const cardBatch = document.getElementById('card-batch');
+    const cardQty = document.getElementById('card-qty');
+    const cardPallet = document.getElementById('card-pallet');
+    const cardUom = document.getElementById('card-uom');
+    const takeQty = document.getElementById('take-qty');
+    const btnTake = document.getElementById('btn-take');
+
+    const sessionTbody = document.getElementById('session-tbody');
+    const sessionCount = document.getElementById('session-count');
+    const emptyRow = document.getElementById('empty-row');
+    let takenCount = 0;
+    let currentBox = null;
+
+    function showAlert(type, msg) {
+        alertBox.className = 'rounded-xl p-3.5 text-xs font-semibold ' + 
+            (type === 'ok' ? 'bg-utama/10 text-utama border border-utama/20' : 'bg-red-50 text-red-800 border border-red-200');
+        alertBox.textContent = msg;
+        alertBox.classList.remove('hidden');
+    }
+
+    async function doLookup(code) {
+        if (!code) return;
+        statusMsg.textContent = 'Mencari muatan ' + code + '...';
+        statusMsg.className = 'mt-2 text-xs text-gray-500 font-medium';
+        alertBox.classList.add('hidden');
+
+        try {
+            const res = await fetch('/lookup/box?code=' + encodeURIComponent(code), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            const data = await res.json();
+            if (data.ok) {
+                currentBox = data;
+                cardMaterial.textContent = data.material_name || '-';
+                cardStatus.textContent = data.status || '-';
+                cardBarcode.textContent = data.barcode;
+                cardBatch.textContent = data.batch_no || '-';
+                cardQty.textContent = (data.raw_qty || data.qty_fmt || 0).toLocaleString('id-ID') + ' ' + (data.uom || '');
+                cardPallet.textContent = data.pallet_barcode ? 'Palet ' + data.pallet_barcode : 'Tanpa Palet';
+                cardUom.textContent = data.uom || 'Pcs';
+                takeQty.value = 1;
+                takeQty.max = data.raw_qty || 999999;
+                
+                statusMsg.textContent = '✓ Muatan ' + data.barcode + ' ditemukan.';
+                statusMsg.className = 'mt-2 text-xs text-utama font-medium';
+                boxCard.classList.remove('hidden');
+                takeQty.focus();
+                takeQty.select();
+            } else {
+                currentBox = null;
+                boxCard.classList.add('hidden');
+                statusMsg.textContent = '✗ ' + (data.message || 'Muatan tidak ditemukan.');
+                statusMsg.className = 'mt-2 text-xs text-red-600 font-medium';
+            }
+        } catch (e) {
+            statusMsg.textContent = '✗ Gagal menghubungi server.';
+            statusMsg.className = 'mt-2 text-xs text-red-600 font-medium';
+        }
+    }
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            doLookup(this.value.trim());
+        }
+    });
+
+    btnCamera.addEventListener('click', function () {
+        if (window.openScanner) {
+            window.openScanner(text => {
+                input.value = text;
+                doLookup(text);
+            });
+        }
+    });
+
+    btnTake.addEventListener('click', async function () {
+        if (!currentBox) return;
+        const qtyVal = parseInt(takeQty.value, 10) || 0;
+        if (qtyVal <= 0) {
+            alert('Jumlah ambil harus lebih dari 0.');
+            takeQty.focus();
+            return;
+        }
+
+        btnTake.disabled = true;
+        btnTake.classList.add('busy');
+
+        try {
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                              document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
+
+            const res = await fetch('{% url "qc.sample.take" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRFToken': csrfToken,
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    barcode: currentBox.barcode,
+                    qty: qtyVal
+                })
+            });
+            const result = await res.json();
+
+            if (result.ok) {
+                showAlert('ok', '✓ ' + result.message);
+                cardQty.textContent = (result.new_qty || 0).toLocaleString('id-ID') + ' ' + (result.uom || '');
+                currentBox.raw_qty = result.new_qty;
+                takeQty.max = result.new_qty;
+
+                // Tambahkan ke riwayat tabel sesi
+                if (emptyRow) emptyRow.remove();
+                takenCount++;
+                sessionCount.textContent = takenCount + 'x';
+
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-gray-100 animate-fade-in';
+                tr.innerHTML = `
+                    <td class="font-mono text-gray-800">${result.barcode}</td>
+                    <td class="font-bold text-utama">${result.batch_no}</td>
+                    <td class="text-right font-extrabold text-red-600">-${result.taken_qty.toLocaleString('id-ID')}</td>
+                    <td class="text-right font-bold text-gray-700">${result.new_qty.toLocaleString('id-ID')}</td>
+                `;
+                sessionTbody.prepend(tr);
+
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'ok', title: result.message });
+                }
+
+                input.value = '';
+                input.focus();
+            } else {
+                showAlert('err', '✗ ' + (result.message || 'Gagal mengambil sampel.'));
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'danger', title: result.message });
+                }
+            }
+        } catch (err) {
+            showAlert('err', '✗ Terjadi kesalahan server.');
+        } finally {
+            btnTake.disabled = false;
+            btnTake.classList.remove('busy');
+        }
+    });
+
+    takeQty.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            btnTake.click();
+        }
+    });
+
+    if (input.value.trim()) {
+        doLookup(input.value.trim());
+    }
+})();
+</script>
+{% endblock %}
+

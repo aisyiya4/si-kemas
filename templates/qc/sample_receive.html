@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static wms %}
+{% block title %}Serah Terima Sampel{% endblock %}
+{% block heading %}Serah Terima Sampel — {{ h.number }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl">
+    <div class="ui-card capsule-card rounded-[28px]">
+        <div class="mb-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <div><div class="text-gray-500">Barang</div><b class="text-sm">{{ receipt.material.name }}</b></div>
+            <div><div class="text-gray-500">Diminta oleh</div><b class="text-sm">{{ h.sender_name }}</b></div>
+            <div><div class="text-gray-500">Waktu minta</div><b class="text-sm">{{ h.sender_signed_at|date:"d-m-Y H:i" }}</b></div>
+        </div>
+        <div class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900"><b>Jumlah ditentukan QC.</b> Siapkan sampel fisik sesuai jumlah per batch di bawah ini ({{ uom }}).</div>
+        <div class="overflow-x-auto">
+        <table class="capsule-table w-full text-sm">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="rounded-l-2xl">Batch</th>
+                    <th class="text-right" style="width:200px">Jumlah diminta QC</th>
+                    <th class="rounded-r-2xl">Catatan QC</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for l in lines %}
+                <tr>
+                    <td class="font-medium">{{ l.batch_no }}</td>
+                    <td class="text-right font-bold text-utama">{{ l.qty|idnum }} {{ uom }}</td>
+                    <td class="text-xs text-gray-600">—</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr class="border-t"><td class="font-semibold">Total</td><td class="text-right font-bold text-utama">{{ h.sent_qty|idnum }} {{ uom }}</td><td></td></tr></tfoot>
+        </table>
+        </div>
+
+        <div class="mt-5 flex items-center gap-3">
+            <form method="post" action="{% url 'qc.sample.approve' h.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="ui-btn" style="background-color: #10b981; border-color: #10b981;">✓ Setujui Pengambilan Sampel</button>
+            </form>
+            <a href="{% url 'qc.queue' %}#sampel" class="ui-btn ghost">Batal</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

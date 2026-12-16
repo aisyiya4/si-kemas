@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load static wms %}
+{% block title %}Produksi — Dashboard{% endblock %}
+{% block heading %}{% endblock %}
+{% block page_shortcuts %}{% endblock %}
+
+{% block head %}
+<style>
+:root {
+    --prod-canvas: #EEF5FA;
+}
+.dark {
+    --prod-canvas: #0B0D13;
+}
+
+/* Kartu Cutout dengan lekukan sudut kanan bawah (inverted corner) */
+.prod-cutout-card {
+    position: relative;
+    border-radius: 1.75rem;
+    padding: 1.75rem 1.75rem 5.5rem 1.75rem;
+    min-height: 295px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-decoration: none;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease;
+    overflow: hidden;
+}
+.prod-cutout-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 22px 40px -18px rgba(15, 23, 42, 0.25);
+}
+
+/* Ruang lekukan (notch) pojok kanan bawah */
+.prod-notch {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 5.25rem;
+    height: 5.25rem;
+    background: var(--prod-canvas);
+    border-top-left-radius: 2.15rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 0.35rem;
+    z-index: 2;
+}
+
+/* Kurva cekung halus di atas & kiri notch */
+.prod-notch::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -1.6rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    background: transparent;
+    border-bottom-right-radius: 1.6rem;
+    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--prod-canvas);
+    pointer-events: none;
+}
+.prod-notch::after {
+    content: "";
+    position: absolute;
+    left: -1.6rem;
+    bottom: 0;
+    width: 1.6rem;
+    height: 1.6rem;
+    background: transparent;
+    border-bottom-right-radius: 1.6rem;
+    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--prod-canvas);
+    pointer-events: none;
+}
+
+/* Tombol lingkaran panah ↗ di dalam lekukan */
+.prod-arrow-btn {
+    width: 4.1rem;
+    height: 4.1rem;
+    border-radius: 9999px;
+    border: 1.5px solid #87BBD7;
+    background: var(--prod-canvas);
+    color: #132441;
+    display: grid;
+    place-items: center;
+    transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dark .prod-arrow-btn {
+    color: #87BBD7;
+}
+.prod-cutout-card:hover .prod-arrow-btn {
+    background: #132441;
+    border-color: #132441;
+    color: #DAF561;
+}
+.prod-cutout-card:hover .prod-arrow-btn svg {
+    transform: translate(2px, -2px);
+}
+.prod-arrow-btn svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Skala ringkas 1x3 di layar HP agar ketiga kartu muat sejajar tanpa scroll panjang */
+@media (max-width: 767px) {
+    .prod-cutout-card {
+        border-radius: 1.15rem;
+        padding: 0.75rem 0.65rem 2.9rem 0.75rem;
+        min-height: 152px;
+    }
+    .prod-notch {
+        width: 2.75rem;
+        height: 2.75rem;
+        border-top-left-radius: 1.15rem;
+        padding: 0.2rem;
+    }
+    .prod-notch::before {
+        top: -0.9rem;
+        width: 0.9rem;
+        height: 0.9rem;
+        border-bottom-right-radius: 0.9rem;
+        box-shadow: 0.3rem 0.3rem 0 0.3rem var(--prod-canvas);
+    }
+    .prod-notch::after {
+        left: -0.9rem;
+        width: 0.9rem;
+        height: 0.9rem;
+        border-bottom-right-radius: 0.9rem;
+        box-shadow: 0.3rem 0.3rem 0 0.3rem var(--prod-canvas);
+    }
+    .prod-arrow-btn {
+        width: 2.15rem;
+        height: 2.15rem;
+    }
+    .prod-arrow-btn svg {
+        width: 0.9rem;
+        height: 0.9rem;
+    }
+}
+
+/* Animasi entrance & spring press ditangani oleh Motion (dash-motion.js) */
+.prod-stagger { will-change: transform, opacity; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl px-2 py-6 sm:py-10">
+
+    {# ===== HEADER RINGKAS DI TENGAH ===== #}
+    <div class="prod-stagger text-center max-w-lg mx-auto mb-7 sm:mb-8">
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">
+            Produksi
+        </h1>
+        <p class="mt-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+            Permintaan bahan kemas, penerimaan, &amp; bukti serah terima.
+        </p>
+    </div>
+
+    {# ===== TASK LIST KHUSUS PRODUKSI (PERMINTAAN & BARANG KELUAR) ===== #}
+    {% include "dashboard/_task_list.html" %}
+
+    {# ===== 3 KARTU CUTOUT ↗ UTAMA (1x3 DI HP & DESKTOP) ===== #}
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 md:gap-6">
+
+        {# KARTU 1 — MIDNIGHT BLUE (#132441): BUAT PERMINTAAN #}
+        <a href="{% url 'requests.create' %}?next={% url 'dashboard' %}" class="prod-cutout-card prod-stagger prod-d1 text-[#F0F7FB]" style="background-color: #132441;">
+            <div>
+                {% icon "plus-circle" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#87BBD7]" %}
+                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#F0F7FB]">
+                    Buat<br>Permintaan
+                </h2>
+                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#DAF561]">{{ prod_home.req_active|idnum }}</span>
+                    <span class="text-[9.5px] sm:text-xs font-medium text-[#87BBD7] leading-tight">sedang diproses</span>
+                </div>
+            </div>
+            <div class="prod-notch" aria-hidden="true">
+                <span class="prod-arrow-btn">
+                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+                    </svg>
+                </span>
+            </div>
+        </a>
+
+        {# KARTU 2 — LAPIS BLUE (#3451A3): DAFTAR PERMINTAAN #}
+        <a href="{% url 'requests.index' %}" class="prod-cutout-card prod-stagger prod-d2 text-white" style="background-color: #3451A3;">
+            <div>
+                {% icon "file-text" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#DAF561]" %}
+                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-white">
+                    Daftar<br>Permintaan
+                </h2>
+                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-white">{{ prod_home.req_shipped|idnum }}</span>
+                    <span class="text-[9.5px] sm:text-xs font-medium text-[#87BBD7] leading-tight">siap diterima</span>
+                </div>
+            </div>
+            <div class="prod-notch" aria-hidden="true">
+                <span class="prod-arrow-btn">
+                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+                    </svg>
+                </span>
+            </div>
+        </a>
+
+        {# KARTU 3 — CHARTREUSE (#DAF561, TEKS MIDNIGHT BLUE): BUKTI SERAH TERIMA #}
+        <a href="{% url 'handover.index' %}" class="prod-cutout-card prod-stagger prod-d3 text-[#132441]" style="background-color: #DAF561;">
+            <div>
+                {% icon "check-circle" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#132441]" %}
+                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#132441]">
+                    Bukti Serah<br>Terima
+                </h2>
+                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#132441]">{{ prod_home.handover_total|idnum }}</span>
+                    <span class="text-[9.5px] sm:text-xs font-medium text-[#132441]/75 leading-tight">dokumen</span>
+                </div>
+            </div>
+            <div class="prod-notch" aria-hidden="true">
+                <span class="prod-arrow-btn">
+                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+                    </svg>
+                </span>
+            </div>
+        </a>
+
+    </div>
+</div>
+<script src="{% static 'js/dash-motion.js' %}?v=20261125a"></script>
+{% endblock %}

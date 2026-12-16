@@ -1,0 +1,818 @@
+{% extends "base.html" %}
+{% block title %}{{ req.request_no }}{% endblock %}
+{% block heading %}Permintaan &amp; Pengeluaran {{ req.request_no }}{% endblock %}
+{% block head %}
+<style>
+.rq-steps{display:flex;list-style:none;margin:0;padding:0}
+.rq-step{position:relative;flex:1;text-align:center;font-size:11px;font-weight:600;color:#9ca3af}
+.rq-step::before{content:"";position:absolute;top:14px;left:-50%;right:50%;height:3px;border-radius:3px;background:#e5e7eb}
+.rq-step:first-child::before{display:none}
+.rq-step.done::after{content:"";position:absolute;top:14px;left:-50%;right:50%;height:3px;border-radius:3px;background:var(--utama);transform-origin:left;
+  animation:ui-fill .6s var(--ease) backwards;animation-delay:calc(var(--j,0)*.28s + .2s)}
+.rq-step:first-child::after{display:none}
+.rq-step .dot{position:relative;z-index:1;display:grid;place-items:center;width:30px;height:30px;margin:0 auto .4rem;border-radius:50%;background:#e5e7eb;color:#6b7280;font-size:12px;font-weight:700;
+  border:3px solid #fff;box-shadow:0 0 0 1px #e5e7eb}
+.rq-step .dot svg{width:14px;height:14px}
+.rq-step.done{color:var(--utama)}
+.rq-step.done .dot{background:var(--utama);color:#fff;box-shadow:0 0 0 1px var(--utama);animation:ui-pop .5s var(--spring) backwards;animation-delay:calc(var(--j,0)*.28s + .35s)}
+.rq-step.done:last-child{color:#1f7a3d}.rq-step.done:last-child .dot{background:var(--hijau);box-shadow:0 0 0 1px var(--hijau)}
+.rq-step.done:not(:has(~ .done)):not(:last-child) .dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--utama);animation:rq-ping 1.8s ease-out 1s infinite}
+@keyframes rq-ping{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.5);opacity:0}}
+</style>
+{% endblock %}
+
+{% block content %}
+{# Sub-navigasi Navigasi Balik #}
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <a href="{% url 'requests.index' %}" class="inline-flex items-center gap-1.5 rounded-full border border-utama/20 bg-white hover:bg-utama/5 px-3.5 py-1.5 text-xs font-bold text-utama shadow-2xs transition active:scale-95">
+        <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        <span>Kembali</span>
+    </a>
+
+    <div class="flex items-center gap-2">
+        {% if can_cancel %}
+            <form method="POST" action="{% url 'requests.cancel' req.pk %}" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan permintaan ini?')">
+                {% csrf_token %}
+                <button type="submit" class="ui-btn ui-btn-sm t-red shadow-md hover:shadow-lg shadow-red-500/25 transition-all duration-200 active:scale-95" title="Batalkan Permintaan">
+                    Batalkan
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+{# 1. Card Status & Stepper Alur (Ringkas & Rapi) #}
+<div class="ui-card !rounded-3xl !p-0 shadow-xs overflow-hidden mb-3.5" style="--d:0">
+    <div class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} px-4 py-3 sm:px-5 sm:py-3.5" style="background-color: var(--utama);">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 class="text-sm sm:text-base font-extrabold tracking-tight truncate">{{ req.department }}</h3>
+                <span class="rounded-full px-2.5 py-0.5 text-[10.5px] {{ req.status|badge_class }}">{{ req.status|status_label }}</span>
+            </div>
+            {% if req.method %}
+                <span class="shrink-0 rounded-full bg-[#A4C639] text-[#33401A] px-2.5 py-0.5 font-mono text-[10px] font-extrabold shadow-2xs">{{ req.method }}</span>
+            {% endif %}
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] {% if role_dark_text %}text-gray-800/85{% else %}text-white/85{% endif %}">
+            <span>Oleh <b class="font-semibold {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %}">{{ req.requested_by.name }}</b></span>
+            <span>Diajukan <b class="font-semibold font-mono {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %}">{{ req.request_date|date:"d/m/y" }}{% if req.created_at %} {{ req.created_at|date:"H:i" }}{% endif %}</b></span>
+            {% if req.needed_at %}
+                <span>Butuh <b class="font-semibold font-mono {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %}">{{ req.needed_at|date:"d/m/y H:i" }}</b></span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="px-3 py-3 sm:px-5 sm:py-4">
+    {% if req.status == 'dibatalkan' %}
+        <div class="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700">
+            <strong>Permintaan Dibatalkan.</strong> Pengeluaran muatan dibatalkan dan tidak dapat diproses lebih lanjut.
+        </div>
+    {% else %}
+        <ol class="rq-steps my-1">
+            {% for st in steps %}
+                <li class="rq-step{% if st.reached %} done{% endif %}" style="--j:{{ forloop.counter0 }}">
+                    <span class="dot">
+                        {% if st.reached %}
+                            <svg fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                        {% else %}
+                            {{ forloop.counter }}
+                        {% endif %}
+                    </span>
+                    {{ st.name|status_label }}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+
+    {% if req.notes %}
+        <div class="mt-3.5 rounded-xl bg-amber-50/70 border border-amber-200/60 px-3.5 py-2 text-xs text-amber-900">
+            <strong>Catatan:</strong> {{ req.notes|linebreaksbr }}
+        </div>
+    {% endif %}
+    </div>
+</div>
+
+{# 2. Card Rincian Barang yang Diminta (Disembunyikan saat Diproses oleh Gudang karena menyatu dengan kartu Alokasi FIFO) #}
+{% if req.status == 'diajukan' or req.status == 'dibatalkan' or req.status == 'diproses' and not can_process %}
+<div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 mb-4" style="--d:1">
+    <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-gray-900">Bahan Kemas Diminta</h2>
+        <span class="rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ req.items.all|length }} item</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] font-semibold uppercase tracking-wider" style="background-color: var(--utama);">
+                    <th class="py-2.5 pl-3.5 pr-2 text-left w-10 rounded-l-xl">#</th>
+                    <th class="py-2.5 px-3 text-left">Bahan Kemas</th>
+                    <th class="py-2.5 px-3 text-right">Jumlah</th>
+                    <th class="py-2.5 pl-3 pr-3.5 text-left rounded-r-xl">Alokasi Muatan</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+            {% for it in req.items.all %}
+                <tr class="hover:bg-gray-50/60 transition" style="--d:{{ forloop.counter0 }}">
+                    <td class="py-3 pl-3 pr-2 font-mono text-xs text-gray-400">{{ forloop.counter }}</td>
+                    <td class="py-3 px-3">
+                        <div class="font-semibold text-gray-900">{{ it.material.name }}</div>
+                        <div class="font-mono text-[11px] text-gray-400 mt-0.5">{{ it.material.code }}</div>
+                    </td>
+                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                        <span class="font-mono font-bold text-gray-900">{{ it.qty|idnum }}</span>
+                        <span class="ml-1 text-xs text-gray-400">{{ it.material.uom }}</span>
+                    </td>
+                    <td class="py-3 pl-3 pr-3 text-xs">
+                        {% if it.allocations.all %}
+                            <div class="flex flex-wrap gap-1.5">
+                                {% for a in it.allocations.all %}
+                                    <div class="inline-flex items-center gap-1.5 rounded-lg bg-gray-100/90 px-2 py-1 text-[11px]" data-pill-barcode="{{ a.stock_box.barcode }}">
+                                        <span class="font-mono font-semibold text-gray-800">{{ a.stock_box.barcode }}</span>
+                                        {% if a.stock_box.current_location %}
+                                            <span class="font-mono text-[10px] text-emerald-700 font-bold">@{{ a.stock_box.current_location.code }}</span>
+                                        {% endif %}
+                                        <span class="text-gray-300">·</span>
+                                        <span class="font-mono text-gray-700">{{ a.qty|idnum }}</span>
+                                        {% if a.status == 'terverifikasi' %}
+                                            <span class="text-emerald-600 font-bold pill-check">✓</span>
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <span class="text-gray-400">Belum dialokasikan</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{# 3. PANEL OPERASIONAL KHUSUS SESUAI ROLE & STATUS #}
+{% if req.status != 'dibatalkan' %}
+
+    {# ===== SISI PRODUKSI: AKSI PENERIMAAN / STATUS ===== #}
+    {% if is_produksi and not is_superadmin and req.status != 'diajukan' %}
+        <div class="ui-card" style="--d:2">
+            {% if req.status == 'dikirim' %}
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold text-emerald-900">Barang Sedang Dikirim ke Bagian Anda!</h3>
+                            <p class="text-xs text-emerald-700 mt-1">Petugas gudang telah menyerahkan muatan. Silakan lakukan pemeriksaan fisik buta (blind count) dan tanda tangan serah terima penerimaan.</p>
+                        </div>
+                        <a href="{% url 'handover.receive' req.pk %}" class="ui-btn t-hijau text-sm font-semibold py-2 px-5 shadow-sm">
+                            Hitung &amp; Terima Barang →
+                        </a>
+                    </div>
+                </div>
+            {% elif req.status == 'diproses' or req.status == 'double_check' or req.status == 'siap_dikirim' %}
+                <div class="p-3 text-xs text-gray-600">
+                    Petugas gudang sedang menyiapkan muatan bahan kemas Anda (alokasi stok &amp; verifikasi scan barcode). Anda akan diberitahu saat barang dikirim.
+                </div>
+            {% elif req.status == 'selesai' %}
+                <div class="p-3 text-xs text-emerald-800 bg-emerald-50/60 rounded-xl">
+                    <span>Permintaan ini telah selesai diserahterimakan dan ditandatangani oleh kedua pihak.</span>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# ===== SISI GUDANG & SUPERADMIN: ALUR KERJA BARANG KELUAR ===== #}
+    {% if can_process %}
+        {# 3.1 STATUS: DIAJUKAN -> AMBIL & PROSES #}
+        {% if req.status == 'diajukan' %}
+            <div class="ui-card !rounded-3xl shadow-xs !px-5 !py-4" style="--d:2">
+                <form method="POST" action="{% url 'outbound.process' req.pk %}" class="flex flex-wrap items-center justify-between gap-3">
+                    {% csrf_token %}
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-utama font-mono text-xs font-bold shadow-2xs" style="color: var(--morph-ink);">1</span>
+                        <h3 class="text-sm font-extrabold text-gray-900">Proses Permintaan</h3>
+                    </div>
+                    <button type="submit" class="inline-flex items-center gap-2 rounded-full bg-utama hover:bg-utama/90 px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs transition cursor-pointer active:scale-95">
+                        <span>Proses Sekarang</span>
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+                    </button>
+                </form>
+            </div>
+        {% endif %}
+
+        {# 3.2 STATUS: DIPROSES -> 1 KARTU TERPADU (BAHAN KEMAS + ALOKASI FIFO) #}
+        {% if req.status == 'diproses' %}
+            <form method="POST" action="{% url 'outbound.allocate' req.pk %}" style="--d:1">
+                {% csrf_token %}
+                <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5">
+                    <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-extrabold text-gray-900">Alokasi Stok</h3>
+                            <span class="rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ plans|length }} item</span>
+                        </div>
+                        <button type="submit" name="method" value="FIFO" class="inline-flex items-center gap-2 rounded-full bg-utama hover:bg-utama/90 px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs transition cursor-pointer active:scale-95">
+                            <span>Alokasikan Stok</span>
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] font-semibold uppercase tracking-wider" style="background-color: var(--utama);">
+                                    <th class="py-2.5 pl-3.5 pr-2 text-left w-10 rounded-l-xl">#</th>
+                                    <th class="py-2.5 px-3 text-left">Bahan Kemas</th>
+                                    <th class="py-2.5 px-3 text-right">Jumlah</th>
+                                    <th class="py-2.5 pl-3 pr-3.5 text-left rounded-r-xl">Muatan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                            {% for p in plans %}
+                                <tr class="hover:bg-gray-50/60 transition">
+                                    <td class="py-3 pl-3.5 pr-2 font-mono text-xs text-gray-400 align-top">{{ forloop.counter }}</td>
+                                    <td class="py-3 px-3 align-top">
+                                        <div class="font-semibold text-gray-900">{{ p.item.material.name }}</div>
+                                        <div class="font-mono text-[11px] text-gray-400 mt-0.5">{{ p.item.material.code }}</div>
+                                    </td>
+                                    <td class="py-3 px-3 text-right whitespace-nowrap align-top">
+                                        <span class="font-mono font-bold text-gray-900">{{ p.item.qty|idnum }}</span>
+                                        <span class="ml-1 text-xs text-gray-400">{{ p.item.material.uom }}</span>
+                                    </td>
+                                    <td class="py-3 pl-3 pr-3.5 text-xs align-top">
+                                        {% for col in p.cols %}
+                                            <div class="flex flex-wrap gap-1.5">
+                                                {% for row in col.plan %}
+                                                    <div class="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-gray-100/90 px-2.5 py-1 text-[11px]">
+                                                        <span class="font-mono font-bold text-gray-900">{{ row.box.barcode }}</span>
+                                                        {% if row.box.batch_no %}
+                                                            <span class="text-gray-300">·</span>
+                                                            <span class="text-gray-600">Batch {{ row.box.batch_no }}</span>
+                                                        {% endif %}
+                                                        {% if row.box.pallet %}
+                                                            <span class="rounded bg-amber-100/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800">{{ row.box.pallet.barcode }}</span>
+                                                        {% endif %}
+                                                        {% if row.box.current_location %}
+                                                            <span class="rounded bg-emerald-100/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700">@{{ row.box.current_location.code }}</span>
+                                                        {% endif %}
+                                                        {% if col.plan|length > 1 %}
+                                                            <span class="text-gray-300">·</span>
+                                                            <span class="font-mono font-bold text-gray-800">{{ row.qty|idnum }}</span>
+                                                        {% endif %}
+                                                    </div>
+                                                {% empty %}
+                                                    <span class="text-rose-600 font-medium">Tidak ada stok siap pakai</span>
+                                                {% endfor %}
+                                            </div>
+                                            {% if col.short %}
+                                                <p class="mt-1.5 text-[11px] font-semibold text-rose-600">
+                                                    Kurang {{ col.short }} {{ p.item.material.uom }} (otomatis backorder)
+                                                </p>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </form>
+        {% endif %}
+
+        {# 3.3 STATUS: DOUBLE CHECK, SIAP DIKIRIM, DIKIRIM, SELESAI #}
+        {% if req.status == 'double_check' or req.status == 'siap_dikirim' or req.status == 'dikirim' or req.status == 'selesai' %}
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-3" style="--d:2">
+                {# Tabel Terpadu: Rincian Permintaan & Muatan yang Diverifikasi #}
+                <div class="ui-card !rounded-3xl shadow-xs !p-3.5 sm:!p-5 xl:col-span-2">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm font-extrabold text-gray-900">Verifikasi Muatan</h3>
+                        <span class="rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#F0F7FB] shadow-2xs">
+                            {{ req.items.all|length }} item · {{ total_allocs }} muatan
+                        </span>
+                    </div>
+
+                    {# Tampilan Mobile Ringkas (Tanpa Terpotong Horizontal) #}
+                    <div class="md:hidden space-y-2.5">
+                        {% for it in req.items.all %}
+                        <div class="rounded-2xl border border-utama/15 bg-white overflow-hidden shadow-2xs">
+                            <div class="flex items-start justify-between gap-2 bg-utama/[0.06] px-3 py-2 border-b border-utama/10">
+                                <div class="flex items-start gap-2 min-w-0">
+                                    <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-utama font-mono text-[10px] font-bold mt-0.5 shadow-2xs" style="color: var(--morph-ink);">{{ forloop.counter }}</span>
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-gray-900 text-xs leading-snug break-words">{{ it.material.name }}</div>
+                                        <div class="font-mono text-[10px] text-gray-400 truncate">{{ it.material.code }}</div>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 font-mono text-xs font-extrabold text-gray-900 whitespace-nowrap pt-0.5">
+                                    {{ it.qty|idnum }} <span class="font-normal text-[10px] text-gray-500">{{ it.material.uom }}</span>
+                                </span>
+                            </div>
+
+                            <div class="divide-y divide-utama/10">
+                                {% for a in it.allocations.all %}
+                                <div data-alloc-barcode="{{ a.stock_box.barcode }}" class="px-3 py-2 space-y-1 transition-colors {% if a.status == 'terverifikasi' %}bg-emerald-50/40{% endif %}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-mono text-xs font-bold text-gray-900 truncate">{{ a.stock_box.barcode }}</span>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <span class="font-mono text-xs font-bold text-gray-800 whitespace-nowrap">{{ a.qty|idnum }} <span class="font-normal text-[10px] text-gray-400">{{ it.material.uom }}</span></span>
+                                            <span class="alloc-status-cell inline-flex items-center">
+                                                {% if a.status == 'terverifikasi' %}
+                                                    <span class="inline-flex items-center rounded-full bg-[#A4C639] px-2 py-0.5 text-[10px] font-bold text-[#33401A] shadow-2xs">✓ Verif</span>
+                                                {% else %}
+                                                    {% badge a.status %}
+                                                {% endif %}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {% if a.stock_box.pallet or a.stock_box.current_location or a.stock_box.batch_no or a.override_reason %}
+                                    <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                        {% if a.stock_box.pallet %}
+                                            <span class="rounded-full bg-[#F8A91F] px-2 py-0.5 font-mono font-bold text-[#3B2A22]">{{ a.stock_box.pallet.barcode }}</span>
+                                        {% endif %}
+                                        {% if a.stock_box.current_location %}
+                                            <span class="rounded-full bg-[#2D7766] px-2 py-0.5 font-mono font-bold text-white">@{{ a.stock_box.current_location.code }}</span>
+                                        {% endif %}
+                                        {% if a.stock_box.batch_no and a.stock_box.batch_no != "-" %}
+                                            <span class="rounded-full bg-gray-100 px-2 py-0.5 font-mono font-semibold text-gray-600">Batch {{ a.stock_box.batch_no }}</span>
+                                        {% endif %}
+                                        {% if a.override_reason %}
+                                            <span class="text-amber-700 font-semibold">Tukar: {{ a.override_reason }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% empty %}
+                                <div class="px-3 py-2.5 text-xs text-gray-400">Belum ada muatan dialokasikan.</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {# Tampilan Tabel Desktop #}
+                    <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] font-semibold uppercase tracking-wider" style="background-color: var(--utama);">
+                                <th class="py-2.5 pl-3.5 pr-3 text-left rounded-l-xl">Muatan</th>
+                                <th class="py-2.5 px-3 text-left">Lokasi</th>
+                                <th class="py-2.5 px-3 text-left">Batch</th>
+                                <th class="py-2.5 px-3 text-right">Qty</th>
+                                <th class="py-2.5 pl-3 pr-3.5 text-center rounded-r-xl">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-utama/10">
+                        {% for it in req.items.all %}
+                            <!-- Header Grup Item -->
+                            <tr class="bg-utama/[0.06]">
+                                <td colspan="3" class="py-2.5 pl-3.5 pr-3">
+                                    <div class="flex items-center gap-2">
+                                        <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-utama font-mono text-[10.5px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ forloop.counter }}</span>
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-gray-900 text-xs sm:text-sm">{{ it.material.name }}</span>
+                                            <span class="font-mono text-[11px] text-gray-400 ml-1.5">{{ it.material.code }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <span class="font-mono font-bold text-gray-900 text-xs">{{ it.qty|idnum }}</span>
+                                    <span class="text-gray-400 text-[11px] ml-0.5">{{ it.material.uom }}</span>
+                                </td>
+                                <td class="py-2.5 pr-3.5"></td>
+                            </tr>
+
+                            <!-- Baris Muatan Fisik -->
+                            {% for a in it.allocations.all %}
+                                <tr data-alloc-barcode="{{ a.stock_box.barcode }}" class="hover:bg-utama/[0.04] transition-colors">
+                                    <td class="py-2.5 pl-9 pr-3 align-middle">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-mono text-xs font-bold text-gray-900">{{ a.stock_box.barcode }}</span>
+                                            {% if a.stock_box.pallet %}
+                                                <span class="rounded-full bg-[#F8A91F] px-2 py-0.5 font-mono text-[10px] font-bold text-[#3B2A22] shadow-2xs">{{ a.stock_box.pallet.barcode }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle whitespace-nowrap">
+                                        {% if a.stock_box.current_location %}
+                                            <span class="rounded-full bg-[#2D7766] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-white shadow-2xs">@{{ a.stock_box.current_location.code }}</span>
+                                        {% else %}
+                                            <span class="text-gray-300 text-xs">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle text-xs font-mono text-gray-600 whitespace-nowrap">
+                                        {{ a.stock_box.batch_no|default:"—" }}
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle text-right font-mono font-semibold text-gray-900 whitespace-nowrap text-xs">
+                                        {{ a.qty|idnum }} <span class="font-normal text-gray-400 text-[10px]">{{ it.material.uom }}</span>
+                                    </td>
+                                    <td class="py-2.5 pl-3 pr-3.5 align-middle text-center alloc-status-cell whitespace-nowrap">
+                                        {% if a.status == 'terverifikasi' %}
+                                            <span class="inline-flex items-center rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[11px] font-bold text-[#33401A] shadow-2xs">✓ Terverifikasi</span>
+                                        {% else %}
+                                            {% badge a.status %}
+                                        {% endif %}
+                                        {% if a.override_reason %}
+                                            <div class="mt-0.5 text-[10px] text-amber-700 font-medium">Tukar: {{ a.override_reason }}</div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5" class="py-3 pl-9 pr-4 text-xs text-gray-400">Belum ada muatan dialokasikan.</td>
+                                </tr>
+                            {% endfor %}
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+
+                {# Panel Kontrol Gudang Sisi Kanan #}
+                <div class="space-y-4">
+                    {% if req.status == 'double_check' %}
+                        <form id="form-scan-double-check" method="POST" action="{% url 'outbound.verify' req.pk %}" class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-3">
+                            {% csrf_token %}
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-extrabold text-gray-900">Scan Barcode</h3>
+                                <span class="rounded-full bg-[#F8A91F] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#3B2A22] shadow-2xs"><span id="scan-verified-count">{{ verified_allocs }}</span> / {{ total_allocs }}</span>
+                            </div>
+
+                            <div class="h-2 w-full overflow-hidden rounded-full bg-[#3451A3]/15">
+                                <div id="scan-progress-bar" class="h-full rounded-full bg-[#3451A3] transition-all duration-300"
+                                     style="width: {% if total_allocs > 0 %}{% widthratio verified_allocs total_allocs 100 %}{% else %}0{% endif %}%;"></div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <input id="input-scan-barcode" name="barcode" autofocus autocomplete="off"
+                                       placeholder="Scan barcode muatan…"
+                                       class="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs sm:text-sm font-mono font-bold text-gray-800 placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/15 transition">
+                                <button type="button" id="btn-camera-verify"
+                                        class="h-9 pl-1 pr-3.5 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                                        title="Scan QR" aria-label="Scan QR">
+                                    <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                            <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                            <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                            <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                                        </svg>
+                                    </span>
+                                    <span class="tracking-tight">Scan QR</span>
+                                </button>
+                            </div>
+
+                            <!-- Opsi Alasan Penggantian -->
+                            <div id="wrap-scan-reason" class="hidden rounded-xl border border-[#F8A91F]/40 bg-[#F8A91F]/15 p-2.5 space-y-1.5">
+                                <label for="input-scan-reason" class="block text-[11px] font-bold text-[#3B2A22]">Alasan Penggantian Muatan</label>
+                                <input id="input-scan-reason" name="override_reason"
+                                       placeholder="Contoh: Muatan terhalang / rusak"
+                                       class="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 focus:border-amber-500 focus:outline-none">
+                            </div>
+
+                            <div class="flex items-center justify-between text-[11px]">
+                                <button type="button" id="btn-toggle-reason" class="font-semibold text-[#EC6426] hover:underline transition cursor-pointer">
+                                    + Muatan berbeda?
+                                </button>
+                            </div>
+
+                            <div id="scan-feedback" class="hidden rounded-xl p-2.5 text-xs font-semibold"></div>
+                        </form>
+                    {% elif req.status == 'siap_dikirim' %}
+                        <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-3">
+                            <h3 class="text-sm font-extrabold text-[#2D7766]">✓ Semua Muatan Terverifikasi</h3>
+                            <a href="{% url 'handover.dispatch' req.pk %}" class="inline-flex w-full items-center justify-center rounded-full bg-[#2D7766] hover:bg-[#235F51] py-2.5 text-xs font-bold text-white shadow-xs transition">
+                                Kirim ke Produksi →
+                            </a>
+                        </div>
+                    {% elif req.status == 'dikirim' %}
+                        <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-3">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-gray-900">Muatan Telah Dikirim</h3>
+                                <p class="text-xs text-gray-500 mt-0.5">
+                                    {% if can_receive %}
+                                        Silakan scan barcode muatan yang diterima untuk konfirmasi.
+                                    {% else %}
+                                        Menunggu konfirmasi penerimaan dari {{ req.department }}.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            {% if can_receive %}
+                                <a href="{% url 'handover.receive' req.pk %}" class="inline-flex w-full items-center justify-center rounded-full bg-utama py-2.5 text-xs font-bold text-white hover:opacity-90 shadow-xs transition">
+                                    Mulai Scan Penerimaan →
+                                </a>
+                            {% endif %}
+                        </div>
+                    {% elif req.status == 'selesai' %}
+                        <div class="rounded-3xl bg-[#2D7766] text-white p-4 sm:p-5 shadow-xs">
+                            <h3 class="text-sm font-extrabold">✓ Permintaan Selesai</h3>
+                            <p class="text-xs opacity-85 mt-0.5">Seluruh muatan telah diserahterimakan.</p>
+                        </div>
+                    {% endif %}
+
+                    {# Card Checklist Kondisi Barang #}
+                    <div id="card-checklist-outbound" class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-gray-900">Checklist Kondisi</h3>
+                            <div class="flex items-center gap-2">
+                                <span id="checklist-save-indicator" class="text-[11px] font-bold text-[#2D7766] hidden">✓ Tersimpan</span>
+                                {% if request.user.role in 'gudang spv kepala' and req.status != 'selesai' %}
+                                    <button type="button" id="btn-check-all-outbound"
+                                            class="btn-role-print inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer">
+                                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                        <span>Sesuai Semua</span>
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <form id="form-checklist-outbound" method="POST" action="{% url 'outbound.checklist' req.pk %}" class="space-y-1.5">
+                            {% csrf_token %}
+                            <label class="chk-label flex items-center gap-2.5 px-3 py-2 rounded-xl border border-utama/15 bg-white/85 hover:bg-white {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}cursor-default opacity-85{% else %}cursor-pointer{% endif %} transition-all">
+                                <input type="checkbox" name="chk_no_defect" style="accent-color: var(--utama);" class="chk-item h-4 w-4 rounded border-gray-300" {% if req.chk_no_defect %}checked{% endif %} {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}disabled{% endif %}>
+                                <span class="chk-title text-xs font-semibold text-gray-800">Tidak ada cacat / sobek</span>
+                            </label>
+
+                            <label class="chk-label flex items-center gap-2.5 px-3 py-2 rounded-xl border border-utama/15 bg-white/85 hover:bg-white {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}cursor-default opacity-85{% else %}cursor-pointer{% endif %} transition-all">
+                                <input type="checkbox" name="chk_qty_match" style="accent-color: var(--utama);" class="chk-item h-4 w-4 rounded border-gray-300" {% if req.chk_qty_match %}checked{% endif %} {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}disabled{% endif %}>
+                                <span class="chk-title text-xs font-semibold text-gray-800">Jumlah fisik sesuai</span>
+                            </label>
+
+                            <label class="chk-label flex items-center gap-2.5 px-3 py-2 rounded-xl border border-utama/15 bg-white/85 hover:bg-white {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}cursor-default opacity-85{% else %}cursor-pointer{% endif %} transition-all">
+                                <input type="checkbox" name="chk_no_pest" style="accent-color: var(--utama);" class="chk-item h-4 w-4 rounded border-gray-300" {% if req.chk_no_pest %}checked{% endif %} {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}disabled{% endif %}>
+                                <span class="chk-title text-xs font-semibold text-gray-800">Bebas hama</span>
+                            </label>
+
+                            <label class="chk-label flex items-center gap-2.5 px-3 py-2 rounded-xl border border-utama/15 bg-white/85 hover:bg-white {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}cursor-default opacity-85{% else %}cursor-pointer{% endif %} transition-all">
+                                <input type="checkbox" name="chk_clean_halal" style="accent-color: var(--utama);" class="chk-item h-4 w-4 rounded border-gray-300" {% if req.chk_clean_halal %}checked{% endif %} {% if request.user.role not in 'gudang spv kepala' or req.status == 'selesai' %}disabled{% endif %}>
+                                <span class="chk-title text-xs font-semibold text-gray-800">Bersih &amp; memenuhi standar halal</span>
+                            </label>
+                        </form>
+                        <style>
+                            .chk-label:has(.chk-item:checked) {
+                                border-color: color-mix(in srgb, var(--utama) 38%, transparent) !important;
+                                background-color: color-mix(in srgb, var(--utama) 7%, transparent) !important;
+                            }
+                            .chk-label:has(.chk-item:checked) .chk-title {
+                                color: var(--utama) !important;
+                            }
+                        </style>
+
+                        {% if req.status == 'double_check' or req.status == 'siap_dikirim' %}
+                            <div class="pt-3 border-t border-utama/15">
+                                <a id="btn-dispatch-production" href="{% url 'handover.dispatch' req.pk %}"
+                                   class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#3451A3]/15 border border-[#3451A3]/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-[#3451A3] transition">
+                                    <span>Kirim ke Produksi</span>
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    const form = document.getElementById('form-scan-double-check');
+    if (!form) return;
+
+    const barcodeInp = document.getElementById('input-scan-barcode');
+    const reasonInp = document.getElementById('input-scan-reason');
+    const wrapReason = document.getElementById('wrap-scan-reason');
+    const btnToggleReason = document.getElementById('btn-toggle-reason');
+    const btnCamera = document.getElementById('btn-camera-verify');
+    const feedback = document.getElementById('scan-feedback');
+    const countEl = document.getElementById('scan-verified-count');
+    const progressBar = document.getElementById('scan-progress-bar');
+    const totalAllocs = {{ total_allocs|default:0 }};
+    let verifiedAllocs = {{ verified_allocs|default:0 }};
+
+    if (btnToggleReason && wrapReason) {
+        btnToggleReason.addEventListener('click', function() {
+            wrapReason.classList.toggle('hidden');
+            if (!wrapReason.classList.contains('hidden') && reasonInp) {
+                reasonInp.focus();
+            }
+        });
+    }
+
+    if (btnCamera) {
+        btnCamera.addEventListener('click', function() {
+            if (typeof window.openScanner === 'function') {
+                window.openScanner(function(scannedCode) {
+                    if (barcodeInp) {
+                        barcodeInp.value = scannedCode;
+                        form.requestSubmit();
+                    }
+                }, { keepOpen: true });
+            } else {
+                alert('Modul kamera scanner belum siap. Silakan gunakan scanner gun fisik.');
+            }
+        });
+    }
+
+    function showFeedback(ok, msg) {
+        if (!feedback) return;
+        feedback.className = 'rounded-xl p-2.5 text-xs font-semibold shadow-2xs ' +
+            (ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200');
+        feedback.innerHTML = (ok ? '✓ ' : '✕ ') + msg;
+        feedback.classList.remove('hidden');
+    }
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const barcode = (barcodeInp.value || '').trim();
+        if (!barcode) {
+            if (barcodeInp) barcodeInp.focus();
+            return;
+        }
+        const reason = reasonInp ? reasonInp.value.trim() : '';
+
+        // Disable input briefly during request
+        if (barcodeInp) barcodeInp.disabled = true;
+
+        const csrfToken = document.querySelector('meta[name=csrf-token]')?.content ||
+                          form.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+        try {
+            const resp = await fetch(form.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ barcode: barcode, override_reason: reason })
+            });
+
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.ok) {
+                showFeedback(true, data.message || `Muatan ${barcode} terverifikasi.`);
+
+                // Update counter & progress bar
+                if (data.left !== undefined) {
+                    verifiedAllocs = Math.max(0, totalAllocs - data.left);
+                    if (countEl) countEl.textContent = verifiedAllocs;
+                    if (progressBar && totalAllocs > 0) {
+                        const pct = Math.min(100, Math.round((verifiedAllocs / totalAllocs) * 100));
+                        progressBar.style.width = pct + '%';
+                    }
+                }
+
+                // Update row in mobile cards & desktop table
+                document.querySelectorAll(`[data-alloc-barcode="${barcode}"]`).forEach(function (row) {
+                    const cell = row.querySelector('.alloc-status-cell');
+                    if (cell) {
+                        cell.innerHTML = '<span class="inline-flex items-center rounded-full bg-[#A4C639] px-2 py-0.5 text-[10.5px] font-bold text-[#33401A] shadow-2xs">✓ Terverifikasi</span>';
+                    }
+                    row.classList.add('bg-emerald-50/50');
+                });
+
+                // Update pill in summary items table
+                const pill = document.querySelector(`div[data-pill-barcode="${barcode}"]`);
+                if (pill && !pill.querySelector('.pill-check')) {
+                    const check = document.createElement('span');
+                    check.className = 'text-emerald-700 font-bold pill-check';
+                    check.textContent = '✓';
+                    pill.appendChild(check);
+                }
+
+                // Clear input
+                barcodeInp.value = '';
+                if (reasonInp) reasonInp.value = '';
+                if (wrapReason) wrapReason.classList.add('hidden');
+
+                if (typeof window.syncDispatchReady === 'function') {
+                    window.syncDispatchReady(verifiedAllocs);
+                }
+                if (data.left === 0) {
+                    showFeedback(true, data.message || 'Semua muatan terverifikasi! Klik Kirim ke Produksi.');
+                }
+            } else {
+                showFeedback(false, data.message || 'Gagal memverifikasi muatan.');
+                if (data.message && data.message.toLowerCase().includes('alasan')) {
+                    if (wrapReason) wrapReason.classList.remove('hidden');
+                    if (reasonInp) reasonInp.focus();
+                } else {
+                    barcodeInp.select();
+                }
+            }
+        } catch (err) {
+            showFeedback(false, 'Gagal terhubung ke server: ' + err.message);
+        } finally {
+            if (barcodeInp) {
+                barcodeInp.disabled = false;
+                barcodeInp.focus();
+            }
+        }
+    });
+})();
+
+(function() {
+    const checklistForm = document.getElementById('form-checklist-outbound');
+    if (!checklistForm) return;
+
+    const ind = document.getElementById('checklist-save-indicator');
+    const chkItems = checklistForm.querySelectorAll('.chk-item');
+    const btnCheckAll = document.getElementById('btn-check-all-outbound');
+    const btnDispatch = document.getElementById('btn-dispatch-production');
+    const totalAllocs = {{ total_allocs|default:0 }};
+    let curVerified = {{ verified_allocs|default:0 }};
+
+    function syncDispatchReady(newVerified) {
+        if (typeof newVerified === 'number') curVerified = newVerified;
+        if (!btnDispatch) return;
+        const scanDone = totalAllocs > 0 && curVerified >= totalAllocs;
+        const chkDone = Array.from(chkItems).every(ch => ch.checked);
+        const ready = scanDone && chkDone;
+
+        btnDispatch.dataset.ready = ready ? '1' : '0';
+        btnDispatch.className = ready
+            ? 'inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#2D7766] hover:bg-[#235F51] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition cursor-pointer active:scale-95'
+            : 'inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#3451A3]/15 border border-[#3451A3]/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-[#3451A3] cursor-not-allowed transition';
+    }
+    window.syncDispatchReady = syncDispatchReady;
+
+    if (btnDispatch) {
+        btnDispatch.addEventListener('click', (e) => {
+            if (btnDispatch.dataset.ready !== '1') {
+                e.preventDefault();
+            }
+        });
+    }
+    syncDispatchReady(curVerified);
+
+    let timer = null;
+    function showSaved(text, isError) {
+        if (!ind) return;
+        clearTimeout(timer);
+        ind.textContent = text || (isError ? '✕ Gagal' : '✓ Tersimpan');
+        ind.className = 'text-[11px] font-semibold ' + (isError ? 'text-rose-600' : 'text-emerald-600');
+        ind.classList.remove('hidden');
+        timer = setTimeout(() => {
+            ind.classList.add('hidden');
+        }, 2200);
+    }
+
+    async function saveChecklist() {
+        const payload = {
+            chk_no_defect: !!checklistForm.querySelector('[name=chk_no_defect]')?.checked,
+            chk_qty_match: !!checklistForm.querySelector('[name=chk_qty_match]')?.checked,
+            chk_no_pest: !!checklistForm.querySelector('[name=chk_no_pest]')?.checked,
+            chk_clean_halal: !!checklistForm.querySelector('[name=chk_clean_halal]')?.checked
+        };
+
+        const csrfToken = document.querySelector('meta[name=csrf-token]')?.content ||
+                          checklistForm.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+
+        try {
+            const resp = await fetch(checklistForm.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(payload)
+            });
+            const res = await resp.json().catch(() => ({}));
+            if (resp.ok && res.ok) {
+                showSaved('✓ Tersimpan', false);
+            } else {
+                showSaved(res.message || '✕ Gagal', true);
+            }
+        } catch (e) {
+            showSaved('✕ Koneksi terputus', true);
+        }
+    }
+
+    chkItems.forEach(ch => {
+        ch.addEventListener('change', () => {
+            syncDispatchReady();
+            saveChecklist();
+        });
+    });
+
+    if (btnCheckAll) {
+        btnCheckAll.addEventListener('click', (e) => {
+            e.preventDefault();
+            chkItems.forEach(ch => { ch.checked = true; });
+            syncDispatchReady();
+            saveChecklist();
+        });
+    }
+
+    checklistForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveChecklist();
+    });
+})();
+</script>
+{% endblock %}

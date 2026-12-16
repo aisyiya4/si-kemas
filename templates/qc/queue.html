@@ -1,0 +1,737 @@
+{% extends "base.html" %}
+{% block title %}Quality Control{% endblock %}
+{% block heading %}{% if user.role == "gudang" %}Persetujuan & Riwayat Serah Terima Sampling{% else %}{{ heading|default:"Quality Control" }}{% endif %}{% endblock %}
+
+{% block content %}
+{# Pengembalian Sampel yang Menunggu Persetujuan Gudang (Smart Action: Hanya muncul jika ada sampel yang dikembalikan) #}
+{% if pending_returns %}
+<div class="ui-card capsule-card rounded-[28px] min-w-0 border-l-4 border-emerald-500 mb-5" style="--d:1">
+    <div class="mb-3 flex items-center justify-between">
+        <h2 class="ui-title text-sm">
+            <span class="ico text-emerald-600">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            </span>
+            <span>Pengembalian Sampel QC — Menunggu Persetujuan Gudang</span>
+            <span class="ui-count bg-emerald-100 text-emerald-800">{{ pending_returns|length }}</span>
+        </h2>
+    </div>
+    <div class="ui-scroll">
+        <table class="capsule-table w-full text-xs">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="rounded-l-2xl">No. Dokumen</th>
+                    <th>No. Surat Jalan</th>
+                    <th>Barang &amp; Supplier</th>
+                    <th>Jumlah Kembali</th>
+                    <th>Diajukan QC</th>
+                    <th class="r rounded-r-2xl">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in pending_returns %}
+                <tr>
+                    <td class="whitespace-nowrap font-mono font-semibold text-utama">{{ r.number }}</td>
+                    <td class="whitespace-nowrap font-semibold">{{ r.receipt.delivery_note_no|default:r.receipt.receipt_no }}</td>
+                    <td class="font-medium">{{ r.receipt.material.name }}<div class="text-[11px] text-gray-500">{{ r.receipt.supplier.name }}</div></td>
+                    <td class="font-semibold text-emerald-700">{{ r.return_qty|idnum }} {{ r.receipt.material.uom }}</td>
+                    <td class="text-gray-600">{{ r.returner_name|default:"—" }}</td>
+                    <td class="r whitespace-nowrap text-right">
+                        <div class="inline-flex items-center gap-1.5 justify-end">
+                            {% if user.role in 'gudang,kepala,spv' %}
+                                <form method="post" action="{% url 'qc.sample.return.approve' r.pk %}" class="inline-block" onsubmit="return confirm('Setujui pengembalian sampel {{ r.number }}? Stok gudang akan otomatis bertambah.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-2xs cursor-pointer" title="Setujui Pengembalian">
+                                        ✓ Setujui Pengembalian
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'qc.sample.return.reject' r.pk %}" class="inline-block" onsubmit="return confirm('Tolak pengembalian sampel {{ r.number }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="grid h-8 w-8 place-items-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition shadow-2xs cursor-pointer" title="Tolak Pengembalian" aria-label="Tolak">
+                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Menunggu Gudang</span>
+                            {% endif %}
+                            {% if r.receipt.sample_handovers.first %}
+                                <a href="{% url 'qc.sample.show' r.receipt.sample_handovers.first.pk %}" class="grid h-8 w-8 place-items-center rounded-full border border-utama/30 bg-utama/5 text-utama hover:bg-utama hover:text-white transition shadow-2xs" title="Buka Detail Dokumen Serah Terima" aria-label="Detail">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </a>
+                            {% else %}
+                                <a href="{% url 'receipts.show' r.receipt.pk %}" class="grid h-8 w-8 place-items-center rounded-full border border-utama/30 bg-utama/5 text-utama hover:bg-utama hover:text-white transition shadow-2xs" title="Buka Detail Penerimaan" aria-label="Detail">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="space-y-4">
+    <div class="ui-card capsule-card !rounded-3xl !p-4 sm:!p-5 min-w-0 shadow-xs" style="--d:1">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-utama/15 pb-3.5">
+            <div class="flex items-center gap-2.5">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </span>
+                <h2 class="text-sm font-extrabold text-gray-900">Riwayat Sampel QC</h2>
+                <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ unified_total|default:0 }}</span>
+            </div>
+        </div>
+
+        {# Filter & Pencarian Satu Baris #}
+        <form method="get" class="mb-4 flex flex-wrap items-center gap-2.5">
+            <div class="relative flex-1 min-w-[200px] max-w-sm">
+                <input type="text" name="q" value="{{ q }}" placeholder="Search" autocomplete="off"
+                       class="block w-full rounded-full border border-gray-200/90 bg-white py-2 pl-4 pr-10 text-xs text-gray-800 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-utama/60 focus:ring-2 focus:ring-utama/15">
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </div>
+
+            {% include "partials/date_range_picker.html" with from_val=date_from to_val=date_to hide_label=True %}
+
+            {% if is_filtered %}
+            <a href="{% url 'qc.queue' %}" class="grid h-9 w-9 place-items-center rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition cursor-pointer" title="Reset filter" aria-label="Reset filter">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </a>
+            {% endif %}
+        </form>
+
+        <div class="ui-scroll overflow-x-auto hidden md:block">
+            <table class="capsule-table w-full text-xs border-collapse">
+                <thead>
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3 pl-4 font-semibold rounded-l-2xl">No. SJ</th>
+                        <th class="py-3 px-3 font-semibold">Barang &amp; Supplier</th>
+                        <th class="py-3 px-3 text-center font-semibold">Sampel</th>
+                        <th class="py-3 px-3 font-semibold">Tanggal</th>
+                        <th class="py-3 pr-4 font-semibold r rounded-r-2xl">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in unified_items %}
+                    <tr class="hover:bg-gray-50/80 cursor-pointer transition" onclick="openQcDetailFromRow(event, this)"
+                        data-receipt-no="{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no }}"
+                        data-receipt-url="{% url 'receipts.show' item.receipt.pk %}"
+                        data-receipt-date="{{ item.receipt.receipt_date|date:'d/m/Y' }}"
+                        data-material-name="{{ item.receipt.material.name }}"
+                        data-material-code="{{ item.receipt.material.code|default:'' }}"
+                        data-supplier-name="{{ item.receipt.supplier.name }}"
+                        data-batch="{{ item.receipt.batch_display|default:item.receipt.batch_no|default:'-' }}"
+                        data-total-qty="{{ item.receipt.total_qty|idnum }} {{ item.receipt.material.uom }}"
+                        data-date="{{ item.created_at|date:'d/m/Y H:i' }}"
+                        data-sample-qty="{% if item.return_doc %}{{ item.return_doc.return_qty|idnum }} {{ item.receipt.material.uom }}{% elif item.handover and item.handover.sent_qty %}{{ item.handover.received_qty|default:item.handover.sent_qty|idnum }} {{ item.receipt.material.uom }}{% elif item.inspection and item.inspection.sample_qty %}{{ item.inspection.sample_qty|idnum }} {{ item.receipt.material.uom }}{% else %}—{% endif %}"
+                        data-ba-number="{% if item.return_doc %}{{ item.return_doc.number }}{% elif item.handover %}{{ item.handover.number }}{% endif %}"
+                        data-ba-status="{% if item.return_doc %}{% if item.return_doc.status == 'disetujui' %}Disetujui / Selesai{% elif item.return_doc.status == 'menunggu' %}Menunggu Gudang{% else %}{{ item.return_doc.status }}{% endif %}{% elif item.handover %}Selesai{% endif %}"
+                        data-ba-sender="{% if item.return_doc %}{{ item.return_doc.returner_name|default:'—' }}{% elif item.handover %}{{ item.handover.sender_name|default:'—' }}{% else %}—{% endif %}"
+                        data-ba-sender-time="{% if item.return_doc %}{{ item.return_doc.created_at|date:'d/m/Y H:i' }}{% elif item.handover %}{{ item.handover.sender_signed_at|date:'d/m/Y H:i'|default:item.handover.created_at|date:'d/m/Y H:i' }}{% else %}—{% endif %}"
+                        data-ba-receiver="{% if item.return_doc %}{{ item.return_doc.approver_name|default:'Menunggu Gudang' }}{% elif item.handover %}{{ item.handover.receiver_name|default:'—' }}{% else %}—{% endif %}"
+                        data-ba-receiver-time="{% if item.return_doc %}{{ item.return_doc.approved_at|date:'d/m/Y H:i'|default:'—' }}{% elif item.handover %}{{ item.handover.receiver_signed_at|date:'d/m/Y H:i'|default:'—' }}{% else %}—{% endif %}"
+                        data-ba-note="{% if item.return_doc %}{{ item.return_doc.notes|default:item.return_doc.approval_notes|default:'' }}{% elif item.handover %}{{ item.handover.sender_note|default:item.handover.receiver_note|default:'' }}{% endif %}"
+                        data-ba-print-url="{% if item.handover %}{% url 'qc.sample.print' item.handover.pk %}{% endif %}"
+                        data-return-url="{% if item.handover and user.role in 'qc,kepala,spv' %}{% url 'qc.sample.return.form' item.receipt.pk %}{% endif %}">
+                        
+                        <td class="whitespace-nowrap font-mono font-bold text-utama">
+                            <a href="{% url 'receipts.show' item.receipt.pk %}" class="hover:underline">{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no }}</a>
+                            {% if item.return_doc %}
+                            <div class="mt-1"><span class="inline-flex rounded-full bg-[#EC6426] px-2 py-0.5 font-mono text-[10px] font-bold text-white shadow-2xs">{{ item.return_doc.number }}</span></div>
+                            {% elif item.handover %}
+                            <div class="mt-1"><span class="inline-flex rounded-full bg-[#F8A91F] px-2 py-0.5 font-mono text-[10px] font-bold text-[#3B2A22] shadow-2xs">{{ item.handover.number }}</span></div>
+                            {% endif %}
+                        </td>
+                        <td class="font-medium">
+                            <div class="text-gray-900 font-semibold">{{ item.receipt.material.name }}</div>
+                            <div class="text-[11px] text-gray-500">{{ item.receipt.supplier.name }}</div>
+                        </td>
+                        <td class="text-center whitespace-nowrap">
+                            {% if item.handover and item.handover.sent_qty %}
+                                <span class="inline-flex items-center rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ item.handover.sent_qty|idnum }} {{ item.receipt.material.uom }}</span>
+                            {% elif item.inspection and item.inspection.sample_qty %}
+                                <span class="inline-flex items-center rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ item.inspection.sample_qty|idnum }} {{ item.receipt.material.uom }}</span>
+                            {% else %}
+                                <span class="text-gray-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-gray-500 whitespace-nowrap font-mono text-[11px]">{{ item.created_at|date:"d/m/Y H:i" }}</td>
+                        <td class="r whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1.5 justify-end">
+                                {% if item.has_pending_return %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">
+                                        <span>Menunggu Gudang</span>
+                                    </span>
+                                {% elif item.has_returned %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#2D7766] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                                        <span>✓ Kembali</span>
+                                    </span>
+                                {% elif item.handover and user|has_role:'qc,kepala,spv,admin,superadmin' %}
+                                    <button type="button"
+                                            onclick="openQuickReturnModal('{% url 'qc.sample.return.create' item.receipt.pk %}', '{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no|escapejs }}', '{{ item.receipt.material.name|escapejs }}', '{{ item.handover.sent_qty|default:item.handover.received_qty|default:1 }}', '{{ item.receipt.material.uom|escapejs }}')"
+                                            class="inline-flex items-center gap-1 rounded-full bg-[#EC6426] hover:bg-[#D3531B] px-3 py-1 text-[11px] font-bold text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                                            title="Kembalikan sisa sampel ke gudang">
+                                        <span>Kembalikan</span>
+                                    </button>
+                                {% endif %}
+                                {% if item.handover %}
+                                    <a href="{% url 'qc.sample.print' item.handover.pk %}"
+                                       class="btn-role-print grid h-8 w-8 place-items-center rounded-full shadow-2xs transition cursor-pointer"
+                                       title="Cetak Berita Acara Sampling" aria-label="Cetak">
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                            <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                                            <rect x="6" y="14" width="12" height="8" rx="1"/>
+                                        </svg>
+                                    </a>
+                                {% endif %}
+                                <button type="button" onclick="openQcDetailModal(this.closest('tr'))" class="btn-role-detail grid h-8 w-8 place-items-center rounded-full shadow-2xs transition cursor-pointer" title="Detail" aria-label="Detail">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5"><div class="ui-empty">{% if is_filtered %}Tidak ada data yang cocok dengan filter pencarian.{% else %}Belum ada riwayat sampel QC.{% endif %}</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if unified_page %}
+        <div class="mt-3">{% paginate unified_page %}</div>
+        {% endif %}
+
+        <!-- Mobile Card View (< md / 768px) -->
+        <div class="md:hidden space-y-2.5 mt-1">
+            {% for item in unified_items %}
+                <div class="ui-card !rounded-2xl !p-3.5 shadow-2xs space-y-2.5"
+                     onclick="openQcDetailFromRow(event, this.closest('[data-receipt-no]'))"
+                     data-receipt-no="{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no }}"
+                     data-receipt-url="{% url 'receipts.show' item.receipt.pk %}"
+                     data-receipt-date="{{ item.receipt.receipt_date|date:'d/m/Y' }}"
+                     data-material-name="{{ item.receipt.material.name }}"
+                     data-material-code="{{ item.receipt.material.code|default:'' }}"
+                     data-supplier-name="{{ item.receipt.supplier.name }}"
+                     data-batch="{{ item.receipt.batch_display|default:item.receipt.batch_no|default:'-' }}"
+                     data-total-qty="{{ item.receipt.total_qty|idnum }} {{ item.receipt.material.uom }}"
+                     data-date="{{ item.created_at|date:'d/m/Y H:i' }}"
+                     data-sample-qty="{% if item.return_doc %}{{ item.return_doc.return_qty|idnum }} {{ item.receipt.material.uom }}{% elif item.handover and item.handover.sent_qty %}{{ item.handover.received_qty|default:item.handover.sent_qty|idnum }} {{ item.receipt.material.uom }}{% elif item.inspection and item.inspection.sample_qty %}{{ item.inspection.sample_qty|idnum }} {{ item.receipt.material.uom }}{% else %}—{% endif %}"
+                     data-ba-number="{% if item.return_doc %}{{ item.return_doc.number }}{% elif item.handover %}{{ item.handover.number }}{% endif %}"
+                     data-ba-status="{% if item.return_doc %}{% if item.return_doc.status == 'disetujui' %}Disetujui / Selesai{% elif item.return_doc.status == 'menunggu' %}Menunggu Gudang{% else %}{{ item.return_doc.status }}{% endif %}{% elif item.handover %}Selesai{% endif %}"
+                     data-ba-sender="{% if item.return_doc %}{{ item.return_doc.returner_name|default:'—' }}{% elif item.handover %}{{ item.handover.sender_name|default:'—' }}{% else %}—{% endif %}"
+                     data-ba-sender-time="{% if item.return_doc %}{{ item.return_doc.created_at|date:'d/m/Y H:i' }}{% elif item.handover %}{{ item.handover.sender_signed_at|date:'d/m/Y H:i'|default:item.handover.created_at|date:'d/m/Y H:i' }}{% else %}—{% endif %}"
+                     data-ba-receiver="{% if item.return_doc %}{{ item.return_doc.approver_name|default:'Menunggu Gudang' }}{% elif item.handover %}{{ item.handover.receiver_name|default:'—' }}{% else %}—{% endif %}"
+                     data-ba-receiver-time="{% if item.return_doc %}{{ item.return_doc.approved_at|date:'d/m/Y H:i'|default:'—' }}{% elif item.handover %}{{ item.handover.receiver_signed_at|date:'d/m/Y H:i'|default:'—' }}{% else %}—{% endif %}"
+                     data-ba-note="{% if item.return_doc %}{{ item.return_doc.notes|default:item.return_doc.approval_notes|default:'' }}{% elif item.handover %}{{ item.handover.sender_note|default:item.handover.receiver_note|default:'' }}{% endif %}"
+                     data-ba-print-url="{% if item.handover %}{% url 'qc.sample.print' item.handover.pk %}{% endif %}"
+                     data-return-url="{% if item.handover and user.role in 'qc,kepala,spv' %}{% url 'qc.sample.return.form' item.receipt.pk %}{% endif %}">
+                    <!-- Header: No SJ, No Dokumen & Tanggal -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="{% url 'receipts.show' item.receipt.pk %}" class="font-mono font-extrabold text-[15px] tracking-tight text-utama hover:underline shrink-0" onclick="event.stopPropagation()">{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no }}</a>
+                                {% if item.return_doc %}
+                                    <span class="rounded-full bg-[#EC6426] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-2xs">{{ item.return_doc.number }}</span>
+                                {% elif item.handover %}
+                                    <span class="rounded-full bg-[#F8A91F] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#3B2A22] shadow-2xs">{{ item.handover.number }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-[11px] font-medium text-utama/70 mt-0.5 font-mono">{{ item.created_at|date:"d/m/Y H:i" }}</div>
+                        </div>
+                        <div class="shrink-0">
+                            {% if item.handover and item.handover.sent_qty %}
+                                <span class="inline-flex items-center rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ item.handover.sent_qty|idnum }} {{ item.receipt.material.uom }}</span>
+                            {% elif item.inspection and item.inspection.sample_qty %}
+                                <span class="inline-flex items-center rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#F0F7FB] shadow-2xs">{{ item.inspection.sample_qty|idnum }} {{ item.receipt.material.uom }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Info Box (Seragam dengan Kartu Mobile Penerimaan & Permintaan) -->
+                    <div class="rounded-xl bg-utama/[0.06] border border-utama/15 p-2.5 text-xs space-y-1">
+                        <div class="flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5 text-utama shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                            <span class="font-bold text-slate-900 tracking-tight truncate">{{ item.receipt.supplier.name }}</span>
+                        </div>
+                        <div class="text-[12.5px] font-medium text-slate-800 leading-snug line-clamp-2">{{ item.receipt.material.name }}</div>
+                    </div>
+
+                    <!-- Footer: Status (Kiri) & Aksi (Kanan) -->
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-utama/10" onclick="event.stopPropagation()">
+                        <div class="text-[10.5px]">
+                            {% if item.has_pending_return %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] px-2.5 py-0.5 font-bold text-[#3B2A22] shadow-2xs">Menunggu Gudang</span>
+                            {% elif item.has_returned %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#2D7766] px-2.5 py-0.5 font-bold text-white shadow-2xs">✓ Sampel Kembali</span>
+                            {% endif %}
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            {% if not item.has_returned and not item.has_pending_return and item.handover and user|has_role:'qc,kepala,spv,admin,superadmin' %}
+                                <button type="button"
+                                        onclick="openQuickReturnModal('{% url 'qc.sample.return.create' item.receipt.pk %}', '{{ item.receipt.delivery_note_no|default:item.receipt.receipt_no|escapejs }}', '{{ item.receipt.material.name|escapejs }}', '{{ item.handover.sent_qty|default:item.handover.received_qty|default:1 }}', '{{ item.receipt.material.uom|escapejs }}')"
+                                        class="rounded-full bg-[#EC6426] hover:bg-[#D3531B] px-3 py-1 text-[11px] font-bold text-white shadow-2xs transition active:scale-95 cursor-pointer">
+                                    Kembalikan
+                                </button>
+                            {% endif %}
+                            {% if item.handover %}
+                                <a href="{% url 'qc.sample.print' item.handover.pk %}"
+                                   class="btn-role-print inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold shadow-2xs transition active:scale-95">
+                                    Cetak
+                                </a>
+                            {% endif %}
+                            <button type="button" onclick="openQcDetailModal(this.closest('[data-receipt-no]'))"
+                                    class="btn-role-detail inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer">
+                                Detail
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">
+                    {% if is_filtered %}Tidak ada data yang cocok dengan filter pencarian.{% else %}Belum ada riwayat sampel QC.{% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block modals %}
+{# Modal Pop-up Rincian Riwayat QC & Sampling #}
+<div id="modal-qc-detail" class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-gray-900/60 backdrop-blur-sm transition-opacity hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="mdl-qc-title">
+    <div class="fixed inset-0 cursor-pointer" onclick="closeQcDetailModal()"></div>
+    
+    <div class="sikemas-modal-card relative w-full max-w-xl overflow-hidden shadow-2xl z-10 my-auto text-left flex flex-col max-h-[90vh]">
+        {# Header Modal #}
+        <div class="sikemas-modal-head shrink-0 px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shrink-0 shadow-2xs" style="color: var(--morph-ink);">
+                    <svg class="h-4 w-4 sm:h-5 sm:w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="mdl-qc-title" class="text-xs sm:text-sm font-extrabold tracking-tight truncate">Rincian Dokumen Serah Terima</h3>
+                    <p class="text-[11px] opacity-80 font-mono truncate" id="mdl-qc-meta">No. Surat Jalan • Tanggal</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Icon Cetak Dokumen Serah Terima -->
+                <a id="mdl-qc-btn-print-ba" href="#"
+                   class="group grid h-8 w-8 place-items-center rounded-full bg-white/15 hover:bg-white/30 transition cursor-pointer"
+                   style="color: var(--morph-ink);"
+                   title="Cetak Dokumen Serah Terima" aria-label="Cetak Dokumen Serah Terima">
+                    <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                        <rect x="6" y="14" width="12" height="8" rx="1"/>
+                    </svg>
+                </a>
+                <!-- Icon Buka Kedatangan Barang -->
+                <a id="mdl-qc-btn-show-receipt" href="#"
+                   class="grid h-8 w-8 place-items-center rounded-full bg-white/15 hover:bg-white/30 transition cursor-pointer active:scale-90"
+                   style="color: var(--morph-ink);"
+                   title="Buka Kedatangan Barang" aria-label="Buka Kedatangan Barang">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                    </svg>
+                </a>
+                <span id="mdl-qc-badge" class="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-2xs">
+                    Status
+                </span>
+                <button type="button" onclick="closeQcDetailModal()" class="sikemas-modal-close" title="Tutup" aria-label="Tutup">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        {# Body Modal #}
+        <div class="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto text-xs sm:text-sm">
+            {# Card 1: Barang & Informasi Kedatangan (Aksen Golden Amber) #}
+            <div class="rounded-2xl overflow-hidden border border-[#F8A91F]/45 bg-[#F8A91F]/12 shadow-2xs">
+                <div class="h-1 w-full bg-[#F8A91F]"></div>
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-3 border-b border-[#3B2A22]/12 pb-2.5">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#7A553A] block">Bahan Kemas</span>
+                            <div id="mdl-qc-material" class="font-extrabold text-gray-900 text-sm leading-snug mt-0.5"></div>
+                            <div id="mdl-qc-code" class="text-[11px] font-mono text-gray-600 mt-0.5"></div>
+                        </div>
+                        <div class="text-right shrink-0 max-w-[44%]">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#7A553A] block">Pemasok</span>
+                            <div id="mdl-qc-supplier" class="font-bold text-gray-800 text-xs mt-0.5 leading-snug"></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-xl bg-white/90 border border-[#F8A91F]/30 px-2.5 py-2 shadow-2xs">
+                            <span class="text-[9.5px] uppercase font-bold tracking-wider text-gray-500 block">No. SJ</span>
+                            <a id="mdl-qc-receipt-link" href="#" class="font-mono font-extrabold text-xs text-[#3451A3] hover:underline mt-0.5 block truncate"></a>
+                        </div>
+                        <div class="rounded-xl bg-white/90 border border-[#F8A91F]/30 px-2.5 py-2 shadow-2xs">
+                            <span class="text-[9.5px] uppercase font-bold tracking-wider text-gray-500 block">Batch</span>
+                            <span id="mdl-qc-batch" class="font-mono font-bold text-xs text-[#EC6426] mt-0.5 block truncate"></span>
+                        </div>
+                        <div class="rounded-xl bg-white/90 border border-[#F8A91F]/30 px-2.5 py-2 shadow-2xs">
+                            <span class="text-[9.5px] uppercase font-bold tracking-wider text-gray-500 block">Diterima</span>
+                            <span id="mdl-qc-qty" class="font-mono font-extrabold text-xs text-[#2D7766] mt-0.5 block truncate"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# Card 2: Dokumen Serah Terima Sampel (Aksen Lapis Blue + Orange & Amber Badges) #}
+            <div id="mdl-qc-ba-card" class="rounded-2xl overflow-hidden border border-[#3451A3]/30 bg-[#3451A3]/[0.09] shadow-2xs">
+                <div class="h-1 w-full bg-[#3451A3]"></div>
+                <div class="p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2 border-b border-[#3451A3]/15 pb-2.5">
+                        <div class="flex items-center gap-2 font-extrabold text-gray-900 text-xs sm:text-sm">
+                            <span class="grid h-7 w-7 place-items-center rounded-lg bg-[#3451A3] text-[#F0F7FB] shadow-2xs">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </span>
+                            <span>Dokumen Serah Terima Sampel</span>
+                        </div>
+                        <span id="mdl-qc-ba-status-badge" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-2xs"></span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div class="rounded-xl bg-white/90 border border-[#3451A3]/15 p-2.5 shadow-2xs">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#3451A3]/80 block">No. Dokumen</span>
+                            <div class="mt-1">
+                                <span id="mdl-qc-ba-number" class="inline-flex items-center rounded-full bg-[#EC6426] px-2.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-2xs"></span>
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-white/90 border border-[#3451A3]/15 p-2.5 shadow-2xs">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#3451A3]/80 block">Jumlah Sampel</span>
+                            <div class="mt-1">
+                                <span id="mdl-qc-sample-qty" class="inline-flex items-center rounded-full bg-[#F8A91F] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#3B2A22] shadow-2xs"></span>
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-white/90 border border-[#3451A3]/15 p-2.5 shadow-2xs">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#3451A3]/80 block">Diserahkan (QC)</span>
+                            <div id="mdl-qc-ba-sender" class="font-bold text-gray-900 mt-0.5"></div>
+                        </div>
+                        <div class="rounded-xl bg-white/90 border border-[#3451A3]/15 p-2.5 shadow-2xs">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#3451A3]/80 block">Diterima (Gudang)</span>
+                            <div id="mdl-qc-ba-receiver" class="font-bold text-gray-900 mt-0.5"></div>
+                        </div>
+                        <div class="col-span-2 flex items-center justify-between gap-2 rounded-xl bg-white/90 border border-[#3451A3]/15 px-3 py-2 shadow-2xs">
+                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#3451A3]/80">Waktu Transaksi</span>
+                            <div id="mdl-qc-ba-time" class="font-mono text-xs font-bold text-gray-800"></div>
+                        </div>
+                    </div>
+                    <div id="mdl-qc-notes-wrap" class="rounded-xl bg-[#F8A91F]/20 p-3 text-xs border border-[#F8A91F]/45 hidden">
+                        <span class="text-[#3B2A22] block font-extrabold text-[10.5px] uppercase tracking-wider">Catatan</span>
+                        <p id="mdl-qc-notes" class="text-[#3B2A22] font-medium mt-1 whitespace-pre-line"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# Footer Modal #}
+        <div class="shrink-0 bg-utama/[0.06] px-5 py-3 border-t border-utama/15 flex justify-end">
+            <button type="button" onclick="closeQcDetailModal()" class="btn-role-detail rounded-full px-5 py-2 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+{# Modal Pop-up Cepat Pengembalian Sampel QC ke Gudang #}
+<div id="modal-quick-sample-return" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true">
+    <div class="sikemas-modal-card relative w-full max-w-[420px] rounded-[24px] shadow-2xl ring-1 ring-utama/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        {# Header Modal #}
+        <div class="sikemas-modal-head flex items-center gap-3 px-4 py-3.5">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            </span>
+            <div class="min-w-0">
+                <h3 class="text-sm font-extrabold tracking-tight leading-tight">Pengembalian Sampel ke Gudang</h3>
+                <p class="text-[11px] opacity-85 mt-0.5">Konfirmasi pengembalian sisa sampel pengujian</p>
+            </div>
+        </div>
+
+        {# Form Pengembalian #}
+        <form id="quick-return-form" method="post" action="" class="p-4 space-y-3">
+            {% csrf_token %}
+
+            {# Bento Grid 2×2 Kompak: Surat Jalan, Sampel Diambil, Bahan Kemas, Jumlah Dikembalikan #}
+            <div class="grid grid-cols-2 gap-2">
+                {# Kartu 1: No. Surat Jalan #}
+                <div class="rounded-xl border border-utama/15 bg-white/85 px-3 py-2 shadow-2xs">
+                    <div class="text-[10px] font-semibold text-gray-500">No. Surat Jalan</div>
+                    <div id="quick-return-doc-no" class="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-gray-900 truncate">—</div>
+                </div>
+
+                {# Kartu 2: Sampel Diambil #}
+                <div class="rounded-xl border border-[#F8A91F]/40 bg-[#F8A91F]/14 px-3 py-2 shadow-2xs">
+                    <div class="text-[10px] font-semibold text-[#632713]/80">Sampel Diambil</div>
+                    <div class="mt-0.5">
+                        <span id="quick-return-taken-badge" class="inline-flex items-center font-mono text-xs sm:text-sm font-black text-[#632713]">—</span>
+                    </div>
+                </div>
+
+                {# Kartu 3: Bahan Kemas #}
+                <div class="rounded-xl border border-utama/15 bg-white/85 px-3 py-2 shadow-2xs flex flex-col justify-center">
+                    <div class="text-[10px] font-semibold text-gray-500">Bahan Kemas</div>
+                    <div id="quick-return-material-name" class="mt-0.5 text-xs font-extrabold text-gray-900 leading-snug break-words">—</div>
+                </div>
+
+                {# Kartu 4: Jumlah yang Dikembalikan (Stepper Kompak) #}
+                <div class="rounded-xl border border-utama/25 bg-white/95 px-2.5 py-2 shadow-2xs flex flex-col justify-center gap-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <label for="quick-return-qty-input" class="text-[10px] font-extrabold text-gray-800 leading-tight">
+                            Jumlah Kembali
+                        </label>
+                        <span id="quick-return-uom-addon" class="rounded-md bg-utama/10 px-1.5 py-0.5 text-[9.5px] font-bold text-utama shrink-0"></span>
+                    </div>
+
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="quick-return-minus" aria-label="Kurangi jumlah"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-utama/20 bg-utama/8 text-sm font-extrabold text-utama hover:bg-utama/15 active:scale-95 transition cursor-pointer">
+                            −
+                        </button>
+                        <input type="number"
+                               name="return_qty"
+                               id="quick-return-qty-input"
+                               min="1"
+                               required
+                               class="min-w-0 flex-1 h-8 rounded-lg border border-utama/25 bg-white px-1 text-center font-mono text-sm font-black text-gray-900 focus:border-utama focus:ring-2 focus:ring-utama/20 outline-hidden [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                        <button type="button" id="quick-return-plus" aria-label="Tambah jumlah"
+                                class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-utama/20 bg-utama/8 text-sm font-extrabold text-utama hover:bg-utama/15 active:scale-95 transition cursor-pointer">
+                            +
+                        </button>
+                    </div>
+
+                    <span id="quick-return-used-info" class="hidden rounded-full bg-[#EC6426]/12 px-2 py-0.5 text-[9.5px] font-bold text-[#EC6426] text-center"></span>
+                </div>
+            </div>
+
+            <p class="text-[11.5px] leading-relaxed text-gray-600 px-0.5">
+                Jumlah otomatis terisi sesuai sampel diambil. Ubah bila ada sampel terpakai uji destruktif atau rusak.
+            </p>
+
+            {# Kolom Catatan Kondisi Sampel (Opsional) #}
+            <div class="space-y-1.5">
+                <label for="quick-return-notes-input" class="block text-xs font-extrabold text-gray-800">
+                    Catatan Kondisi Sampel <span class="font-medium text-gray-500">(Opsional)</span>
+                </label>
+                <textarea name="notes"
+                          id="quick-return-notes-input"
+                          rows="2"
+                          placeholder="Contoh: 1 pcs terpakai uji rusak, sisa 3 pcs kondisi baik..."
+                          class="w-full rounded-2xl border border-utama/20 bg-white/95 p-3 text-xs leading-relaxed text-gray-800 placeholder-gray-400 focus:border-utama focus:ring-2 focus:ring-utama/20 outline-hidden"></textarea>
+            </div>
+
+            {# Footer Tombol Aksi Seimbang #}
+            <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-utama/15">
+                <button type="button" onclick="closeQuickReturnModal()"
+                        class="w-full rounded-full border border-utama/20 bg-white/90 hover:bg-white py-2.5 px-4 text-xs font-bold text-gray-700 transition active:scale-98 cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit"
+                        class="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-utama hover:opacity-95 py-2.5 px-4 text-xs font-extrabold shadow-md active:scale-98 transition cursor-pointer"
+                        style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                    <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                    <span>Kembalikan ke Gudang</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openQcDetailFromRow(e, row) {
+    if (e.target.closest('a, button, input, select, textarea')) return;
+    openQcDetailModal(row);
+}
+
+function openQcDetailModal(row) {
+    const ds = row.dataset;
+    const modal = document.getElementById('modal-qc-detail');
+    if (!modal) return;
+
+    // Header & Meta
+    document.getElementById('mdl-qc-meta').textContent = `${ds.receiptNo} • ${ds.date}`;
+    
+    // Status Badge
+    const badge = document.getElementById('mdl-qc-badge');
+    if (badge) {
+        const st = ds.baStatus || 'Selesai';
+        badge.textContent = st;
+        if (st === 'Selesai' || st.toLowerCase().includes('selesai')) {
+            badge.className = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800';
+        } else {
+            badge.className = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-800';
+        }
+    }
+
+    // Material & Receipt Info
+    document.getElementById('mdl-qc-material').textContent = ds.materialName;
+    document.getElementById('mdl-qc-code').textContent = ds.materialCode ? `Kode: ${ds.materialCode}` : '';
+    document.getElementById('mdl-qc-supplier').textContent = ds.supplierName;
+    
+    const rLink = document.getElementById('mdl-qc-receipt-link');
+    rLink.textContent = ds.receiptNo;
+    rLink.href = ds.receiptUrl;
+    
+    document.getElementById('mdl-qc-batch').textContent = ds.batch;
+    document.getElementById('mdl-qc-qty').textContent = ds.totalQty;
+
+    // Jumlah Sampel
+    document.getElementById('mdl-qc-sample-qty').textContent = ds.sampleQty;
+
+    // Catatan
+    const notesWrap = document.getElementById('mdl-qc-notes-wrap');
+    const notesEl = document.getElementById('mdl-qc-notes');
+    if (ds.baNote && ds.baNote.trim() !== '') {
+        notesWrap.classList.remove('hidden');
+        notesEl.textContent = ds.baNote;
+    } else {
+        notesWrap.classList.add('hidden');
+    }
+
+    // BA / Serah Terima Info
+    const baCard = document.getElementById('mdl-qc-ba-card');
+    const btnPrintBa = document.getElementById('mdl-qc-btn-print-ba');
+    if (ds.baNumber && ds.baNumber.trim() !== '') {
+        baCard.classList.remove('hidden');
+        const baNumEl = document.getElementById('mdl-qc-ba-number');
+        if (baNumEl) baNumEl.textContent = ds.baNumber;
+        
+        const baBadge = document.getElementById('mdl-qc-ba-status-badge');
+        baBadge.textContent = ds.baStatus || 'Selesai';
+        if (ds.baStatus === 'Selesai' || ds.baStatus.toLowerCase().includes('selesai')) {
+            baBadge.className = 'rounded-full px-3 py-0.5 text-[11px] font-bold bg-[#2D7766] text-white shadow-2xs';
+        } else {
+            baBadge.className = 'rounded-full px-3 py-0.5 text-[11px] font-bold bg-[#F8A91F] text-[#3B2A22] shadow-2xs';
+        }
+        
+        document.getElementById('mdl-qc-ba-sender').textContent = ds.baSender;
+        document.getElementById('mdl-qc-ba-receiver').textContent = ds.baReceiver;
+        document.getElementById('mdl-qc-ba-time').textContent = ds.baSenderTime;
+
+        if (btnPrintBa) {
+            if (ds.baPrintUrl) {
+                btnPrintBa.href = ds.baPrintUrl;
+                btnPrintBa.classList.remove('hidden');
+            } else {
+                btnPrintBa.classList.add('hidden');
+            }
+        }
+    } else {
+        baCard.classList.add('hidden');
+        if (btnPrintBa) btnPrintBa.classList.add('hidden');
+    }
+
+    // Action buttons
+    const btnShowReceipt = document.getElementById('mdl-qc-btn-show-receipt');
+    btnShowReceipt.href = ds.receiptUrl;
+
+    // Show modal
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closeQcDetailModal() {
+    const modal = document.getElementById('modal-qc-detail');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function openQuickReturnModal(submitUrl, docNo, materialName, takenQty, uom) {
+    const modal = document.getElementById('modal-quick-sample-return');
+    if (!modal) return;
+
+    const form = document.getElementById('quick-return-form');
+    if (form) form.action = submitUrl;
+
+    const docNoEl = document.getElementById('quick-return-doc-no');
+    if (docNoEl) docNoEl.textContent = docNo || '—';
+
+    const matNameEl = document.getElementById('quick-return-material-name');
+    if (matNameEl) matNameEl.textContent = materialName || '—';
+
+    const takenBadge = document.getElementById('quick-return-taken-badge');
+    if (takenBadge) takenBadge.textContent = `${takenQty} ${uom}`;
+
+    const qtyInput = document.getElementById('quick-return-qty-input');
+    if (qtyInput) {
+        qtyInput.value = takenQty;
+        qtyInput.max = takenQty;
+        qtyInput.dataset.uom = uom || '';
+    }
+    syncQuickReturnUsedInfo();
+
+    const uomAddon = document.getElementById('quick-return-uom-addon');
+    if (uomAddon) uomAddon.textContent = uom;
+
+    const notesInput = document.getElementById('quick-return-notes-input');
+    if (notesInput) notesInput.value = '';
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    if (qtyInput) {
+        setTimeout(() => {
+            qtyInput.focus();
+            qtyInput.select();
+        }, 50);
+    }
+}
+
+function syncQuickReturnUsedInfo() {
+    const qtyInput = document.getElementById('quick-return-qty-input');
+    const usedEl = document.getElementById('quick-return-used-info');
+    if (!qtyInput || !usedEl) return;
+    const maxVal = parseInt(qtyInput.max, 10) || 0;
+    const curVal = parseInt(qtyInput.value, 10) || 0;
+    const diff = Math.max(0, maxVal - curVal);
+    if (diff > 0) {
+        usedEl.textContent = `Terpakai/rusak: ${diff} ${qtyInput.dataset.uom || ''}`.trim();
+        usedEl.classList.remove('hidden');
+    } else {
+        usedEl.classList.add('hidden');
+    }
+}
+
+document.getElementById('quick-return-minus')?.addEventListener('click', function() {
+    const inp = document.getElementById('quick-return-qty-input');
+    if (!inp) return;
+    const min = parseInt(inp.min, 10) || 1;
+    const cur = parseInt(inp.value, 10) || min;
+    inp.value = Math.max(min, cur - 1);
+    syncQuickReturnUsedInfo();
+});
+
+document.getElementById('quick-return-plus')?.addEventListener('click', function() {
+    const inp = document.getElementById('quick-return-qty-input');
+    if (!inp) return;
+    const max = parseInt(inp.max, 10) || 999999;
+    const cur = parseInt(inp.value, 10) || 0;
+    inp.value = Math.min(max, cur + 1);
+    syncQuickReturnUsedInfo();
+});
+
+document.getElementById('quick-return-qty-input')?.addEventListener('input', syncQuickReturnUsedInfo);
+
+function closeQuickReturnModal() {
+    const modal = document.getElementById('modal-quick-sample-return');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+document.getElementById('modal-quick-sample-return')?.addEventListener('click', function(e) {
+    if (e.target === this) closeQuickReturnModal();
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeQcDetailModal();
+        closeQuickReturnModal();
+    }
+});
+</script>
+{% endblock %}

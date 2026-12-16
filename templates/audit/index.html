@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}Audit & Integritas{% endblock %}
+{% block heading %}Audit & Integritas{% endblock %}
+
+{% block content %}
+{# Sub-navigasi Modul Audit & Integritas #}
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <nav class="ui-card flex flex-wrap gap-1.5 !rounded-full !p-1.5 shadow-sm" aria-label="Menu Audit dan Integritas">
+        <a href="{% url 'audit.index' %}"
+           class="aud-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+                  {% if active_tab == 'integritas' %}on bg-utama text-white shadow-md shadow-utama/30
+                  {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span>Integritas &amp; Audit Trail</span>
+        </a>
+        <a href="{% url 'audit.login_logout' %}"
+           class="aud-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+                  {% if active_tab == 'login_logout' %}on bg-utama text-white shadow-md shadow-utama/30
+                  {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+            <span>Riwayat Login &amp; Logout</span>
+        </a>
+    </nav>
+
+    {# Status Ringkas & Tombol Sinkronisasi #}
+    <div class="flex items-center gap-2">
+        {% if all_ok %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-3.5 py-1.5 text-xs font-bold text-[#33401A] shadow-2xs">
+                <span class="h-2 w-2 rounded-full bg-[#33401A]"></span>
+                Sistem Valid
+            </span>
+        {% endif %}
+        <form method="POST" action="{% url 'audit.sync_all' %}" onsubmit="return confirm('Jalankan sinkronisasi sistem sekarang?')">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] text-[#F3E9D7] px-4 py-1.5 text-xs font-semibold shadow-2xs transition cursor-pointer" title="Sinkronkan catatan stok, log aktivitas, dan bukti serah terima">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Sinkronkan</span>
+            </button>
+        </form>
+    </div>
+</div>
+
+{# Peringatan Bersahabat — HANYA tampil jika sistem mendeteksi ada selisih/masalah #}
+{% if not all_ok %}
+<div class="mb-5 rounded-2xl p-4 border border-amber-200/90 bg-amber-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+    <div class="flex items-start sm:items-center gap-2.5">
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white shrink-0 mt-0.5 sm:mt-0 shadow-2xs">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </span>
+        <div>
+            <div class="font-bold text-amber-900 text-sm">Ada Data Perlu Sinkronisasi</div>
+            <div class="text-amber-700 mt-0.5">
+                {% if not chain.ok %}Catatan aktivitas terdeteksi perlu penyesuaian. {% endif %}
+                {% if ledger %}Ditemukan {{ ledger|length }} muatan stok yang perlu diselaraskan dengan mutasinya. {% endif %}
+                {% if tampered %}Ditemukan {{ tampered|length }} dokumen serah terima yang perlu diselaraskan segelnya. {% endif %}
+            </div>
+        </div>
+    </div>
+    <form method="POST" action="{% url 'audit.sync_all' %}" onsubmit="return confirm('Jalankan sinkronisasi sistem sekarang?')">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 text-xs shadow-xs transition cursor-pointer whitespace-nowrap">
+            Sinkronkan Sekarang
+        </button>
+    </form>
+</div>
+{% endif %}
+
+<div class="ui-card !rounded-3xl !p-0 shadow-xs overflow-hidden">
+    {# Header Tabel & Pencarian Terpadu #}
+    <div class="px-4 sm:px-5 py-4 border-b border-utama/15 bg-utama/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-utama shadow-xs shrink-0" style="color: var(--morph-ink, #F3E9D7);">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </span>
+            <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-gray-900 leading-tight">Log Aktivitas Sistem</h3>
+                <p class="text-[11px] font-medium text-gray-500 mt-0.5">Catatan lengkap seluruh aktivitas &amp; transaksi operasional yang terlindungi</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+            {# Kotak Pencarian Kapsul #}
+            <form method="GET" class="relative flex-1 sm:w-56 sm:flex-initial">
+                {% if module %}<input type="hidden" name="modul" value="{{ module }}">{% endif %}
+                <input type="text" name="q" value="{{ q|default:'' }}" placeholder="Cari aktivitas atau pengguna..." autocomplete="off"
+                       class="h-9 w-full rounded-full border border-utama/25 bg-white/90 pl-4 pr-10 text-xs font-medium text-gray-800 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                <button type="submit" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-utama hover:opacity-80 transition cursor-pointer" title="Cari">
+                    <svg class="h-4 w-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                </button>
+            </form>
+
+            {# Tombol Icon Filter Modul (Persis seperti Jadwal Kedatangan) #}
+            <div class="relative" id="audit-module-dropdown">
+                <button type="button" id="audit-module-trigger"
+                        class="relative grid h-9 w-9 place-items-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                        {% if module %}border-utama bg-utama/10 text-utama hover:bg-utama/20
+                        {% else %}border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-400{% endif %}"
+                        title="Filter modul{% if module %}: {{ module }}{% endif %}"
+                        aria-label="Filter modul">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    {% if module %}
+                        <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white bg-utama"></span>
+                    {% endif %}
+                </button>
+
+                <div id="audit-module-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
+                    <a href="?{% if q %}q={{ q }}{% endif %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition
+                       {% if not module %}bg-utama/10 font-bold text-utama{% else %}font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900{% endif %}">
+                        <span class="flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full bg-utama"></span>
+                            <span>Semua Modul</span>
+                        </span>
+                    </a>
+                    {% for m in modules %}
+                        <a href="?modul={{ m }}{% if q %}&amp;q={{ q }}{% endif %}"
+                           class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition
+                           {% if module == m %}bg-utama/10 font-bold text-utama{% else %}font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900{% endif %}">
+                            <span class="flex items-center gap-2">
+                                <span class="h-2 w-2 rounded-full {% if module == m %}bg-utama{% else %}bg-gray-300{% endif %}"></span>
+                                <span>{{ m }}</span>
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if q or module %}
+                <a href="{% url 'audit.index' %}" class="rounded-full bg-gray-100 hover:bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 transition" title="Hapus filter pencarian">Reset</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {# Tabel Log Aktivitas #}
+    <div class="overflow-x-auto p-4 sm:p-5 pt-3">
+        <table class="capsule-table w-full text-xs border-collapse">
+        <thead>
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                <th class="w-14 text-center rounded-l-2xl py-3.5 pl-4 font-semibold">#</th>
+                <th class="whitespace-nowrap py-3.5 px-3 font-semibold">Waktu</th>
+                <th class="py-3.5 px-3 font-semibold">Pengguna</th>
+                <th class="py-3.5 px-3 font-semibold">Modul</th>
+                <th class="w-32 text-center rounded-r-2xl py-3.5 pr-4 font-semibold">Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in logs %}
+                <tr class="hover:bg-gray-50/80 transition cursor-pointer" onclick="openLogFromRow(this)"
+                    data-seq="{{ l.seq|default:'—' }}"
+                    data-waktu="{{ l.created_at|date:'d/m/Y H:i:s' }}"
+                    data-actor="{{ l.actor|default:'—' }}"
+                    data-module="{{ l.module }}"
+                    data-desc="{{ l.description }}"
+                    data-ip="{{ l.ip|default:'—' }}"
+                    data-hash="{{ l.hash|default:'—' }}"
+                    data-prev-hash="{{ l.prev_hash|default:'—' }}">
+                    <td class="text-center">
+                        <span class="inline-flex items-center justify-center rounded-full bg-utama/10 px-2 py-0.5 font-mono text-[11px] font-bold text-utama">{{ l.seq|default:"—" }}</span>
+                    </td>
+                    <td class="whitespace-nowrap font-mono text-[11.5px] font-semibold text-gray-700">{{ l.created_at|date:"d/m/Y H:i:s" }}</td>
+                    <td>
+                        <div class="flex items-center gap-2">
+                            <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-utama/15 text-[10px] font-extrabold uppercase text-utama">{{ l.actor|default:"?"|slice:":1" }}</span>
+                            <span class="font-bold text-gray-900">{{ l.actor|default:"—" }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        {% with mlow=l.module|lower %}
+                        {% if "datang" in mlow or "jadwal" in mlow or "inbound" in mlow %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#33401A] px-2.5 py-0.5 text-[11px] font-bold text-[#F4F8E9] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#A4C639]"></span>{{ l.module }}
+                            </span>
+                        {% elif "qc" in mlow or "sampl" in mlow %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#FDE3CF]"></span>{{ l.module }}
+                            </span>
+                        {% elif "minta" in mlow or "serah" in mlow or "keluar" in mlow or "outbound" in mlow %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[11px] font-bold text-[#F0F7FB] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>{{ l.module }}
+                            </span>
+                        {% elif "stok" in mlow or "palet" in mlow or "lokasi" in mlow or "retur" in mlow %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3B2A22] px-2.5 py-0.5 text-[11px] font-bold text-[#F3E9D7] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#D6BFA6]"></span>{{ l.module }}
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] px-2.5 py-0.5 text-[11px] font-bold text-[#F3E9D7] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#F3E9D7]"></span>{{ l.module }}
+                            </span>
+                        {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td class="text-center whitespace-nowrap" onclick="event.stopPropagation()">
+                        <button type="button"
+                                onclick="openLogModal(this.closest('tr'))"
+                                class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] px-3 py-1 text-[11px] font-semibold text-[#F3E9D7] shadow-2xs transition active:scale-95 cursor-pointer"
+                                title="Lihat rincian aktivitas dan IP">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <span>Lihat Aktivitas</span>
+                        </button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-400">Belum ada rekaman log aktivitas.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}
+
+{% block modals %}
+{# Modal Pop-up Detail Log Aktivitas #}
+<div id="modal-detail-log" class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-gray-900/60 backdrop-blur-sm transition-opacity hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="mdl-log-title">
+    <div class="fixed inset-0 cursor-pointer" onclick="closeLogModal()"></div>
+    
+    <div class="ui-card relative w-full max-w-lg overflow-hidden !rounded-3xl !p-0 shadow-2xl z-10 my-auto text-left animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+        {# Header Modal #}
+        <div class="shrink-0 bg-utama px-5 py-3.5 flex items-center justify-between" style="color: var(--morph-ink);">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="grid h-8 w-8 place-items-center rounded-xl bg-white/15 backdrop-blur-sm shrink-0">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="mdl-log-title" class="text-sm font-bold tracking-wide truncate">Rincian Log Aktivitas</h3>
+                    <p class="text-[11px] opacity-80 font-mono truncate" id="mdl-log-meta"># • Waktu</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="mdl-log-module" class="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-sm">
+                    Modul
+                </span>
+                <button type="button" onclick="closeLogModal()" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 hover:bg-white/25 transition cursor-pointer" title="Tutup">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        {# Body Modal #}
+        <div class="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto text-sm [scrollbar-width:thin]">
+            {# Deskripsi Aktivitas #}
+            <div class="rounded-2xl border border-utama/15 bg-utama/[0.06] p-3.5 space-y-1.5">
+                <span class="text-[10px] text-utama/75 font-bold uppercase tracking-wider block">Aktivitas / Tindakan:</span>
+                <p id="mdl-log-desc" class="text-sm font-semibold text-gray-900 leading-relaxed break-words whitespace-pre-line"></p>
+            </div>
+
+            {# Informasi Pengguna & Jaringan #}
+            <div class="divide-y divide-utama/12 rounded-2xl border border-utama/15 bg-utama/[0.04] text-xs">
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Pengguna (Aktor):</span>
+                    <span id="mdl-log-actor" class="font-bold text-gray-900 text-right truncate"></span>
+                </div>
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Waktu Tercatat:</span>
+                    <span id="mdl-log-time" class="font-semibold text-gray-800 text-right truncate"></span>
+                </div>
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Alamat IP:</span>
+                    <span id="mdl-log-ip" class="font-mono text-gray-700 text-right truncate"></span>
+                </div>
+            </div>
+
+            {# Verifikasi Kriptografi (Hash) #}
+            <div class="rounded-2xl border border-utama/20 bg-utama/[0.08] p-3.5 space-y-2 text-xs">
+                <div class="flex items-center gap-1.5 text-utama font-bold text-[11px]">
+                    <svg class="h-3.5 w-3.5 text-utama shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Keamanan Rantai Audit (HMAC-SHA256)</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-gray-500 block font-medium">Hash Baris Ini:</span>
+                    <code id="mdl-log-hash" class="font-mono text-[11px] text-gray-800 break-all select-all block bg-white/80 p-1.5 rounded-lg border border-utama/15 mt-0.5"></code>
+                </div>
+                <div id="mdl-log-box-prev">
+                    <span class="text-[10px] text-gray-500 block font-medium">Hash Baris Sebelumnya:</span>
+                    <code id="mdl-log-prev-hash" class="font-mono text-[10px] text-gray-600 break-all select-all block bg-white/70 p-1.5 rounded-lg border border-utama/15 mt-0.5"></code>
+                </div>
+            </div>
+        </div>
+
+        {# Footer Modal #}
+        <div class="shrink-0 bg-gray-50 px-5 py-3 border-t border-gray-100 flex justify-end">
+            <button type="button" onclick="closeLogModal()" class="rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 text-xs font-semibold transition cursor-pointer">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openLogFromRow(row) {
+        openLogModal(row);
+    }
+
+    function openLogModal(el) {
+        const ds = el.dataset;
+        if (!ds) return;
+
+        document.getElementById('mdl-log-meta').textContent = '#' + (ds.seq || '—') + ' • ' + (ds.waktu || '—');
+        document.getElementById('mdl-log-module').textContent = ds.module || '—';
+        document.getElementById('mdl-log-desc').textContent = ds.desc || '—';
+        document.getElementById('mdl-log-actor').textContent = ds.actor || '—';
+        document.getElementById('mdl-log-time').textContent = ds.waktu || '—';
+        document.getElementById('mdl-log-ip').textContent = ds.ip || '—';
+        document.getElementById('mdl-log-hash').textContent = ds.hash || '—';
+
+        const prevBox = document.getElementById('mdl-log-box-prev');
+        if (ds.prevHash && ds.prevHash !== '—' && ds.prevHash !== '') {
+            prevBox.classList.remove('hidden');
+            document.getElementById('mdl-log-prev-hash').textContent = ds.prevHash;
+        } else {
+            prevBox.classList.add('hidden');
+        }
+
+        const modal = document.getElementById('modal-detail-log');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+    }
+
+    function closeLogModal() {
+        const modal = document.getElementById('modal-detail-log');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeLogModal();
+    });
+
+    (function () {
+        const trigger = document.getElementById('audit-module-trigger');
+        const menu = document.getElementById('audit-module-menu');
+        const dropdown = document.getElementById('audit-module-dropdown');
+        if (!trigger || !menu || !dropdown) return;
+
+        trigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menu.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!dropdown.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+    })();
+</script>
+{% endblock %}

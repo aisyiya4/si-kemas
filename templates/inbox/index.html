@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Inbox{% endblock %}
+{% block heading %}Inbox &amp; Notifikasi{% endblock %}
+
+{% block content %}
+{% if role_tabs %}
+    {# Tab Pemisah Per Role khusus Superadmin (Pas 1 baris tanpa terpotong di layar HP) #}
+    <div class="mb-4 flex items-center">
+        <nav class="ui-card grid grid-cols-4 sm:inline-flex w-full sm:w-auto items-center gap-1 !rounded-full !p-1 sm:!p-1.5 shadow-sm" aria-label="Filter Inbox Role">
+            {% for r_key, r_label, r_count in role_tabs %}
+                <a href="?role={{ r_key }}{% if flt %}&f={{ flt }}{% endif %}"
+                   class="relative inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-full px-1.5 py-1.5 sm:px-3.5 sm:py-2 text-[10.5px] sm:text-xs font-semibold transition-colors duration-150
+                          {% if role_flt == r_key %}bg-utama shadow-md shadow-utama/30
+                          {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}"
+                   {% if role_flt == r_key %}style="color: var(--morph-ink);"{% endif %}>
+                    {% if r_key == 'gudang' %}
+                        <span class="hidden sm:inline-block h-2 w-2 shrink-0 rounded-full bg-[#A4C639]"></span>
+                    {% elif r_key == 'produksi' %}
+                        <span class="hidden sm:inline-block h-2 w-2 shrink-0 rounded-full bg-[#3451A3]"></span>
+                    {% elif r_key == 'qc' %}
+                        <span class="hidden sm:inline-block h-2 w-2 shrink-0 rounded-full bg-[#EC6426]"></span>
+                    {% elif r_key == 'kepala' or r_key == 'spv' %}
+                        <span class="hidden sm:inline-block h-2 w-2 shrink-0 rounded-full bg-[#461010]"></span>
+                    {% endif %}
+                    <span class="truncate">{{ r_label }}</span>
+                    <span class="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9.5px] sm:text-[10px] font-bold
+                                 {% if role_flt == r_key %}bg-white/20{% else %}bg-utama/10 text-utama{% endif %}">
+                        {{ r_count }}
+                    </span>
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+{% endif %}
+
+{# Kartu Utama Daftar Inbox & Notifikasi #}
+<div class="ui-card !rounded-3xl !p-0 shadow-xs">
+    {# Toolbar Status & Aksi Massal #}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-t-3xl border-b border-utama/15 bg-utama/[0.06] px-4 py-3.5 sm:px-5">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 4.2a1.5 1.5 0 1 1 3 0"/><path d="M6.3 11.2C6.3 7.9 8.85 5.4 12 5.4s5.7 2.5 5.7 5.8c0 2.7.75 4.2 1.65 5.15.48.5.14 1.35-.56 1.35H5.21c-.7 0-1.04-.85-.56-1.35.9-.95 1.65-2.45 1.65-5.15z"/><path d="M9.75 17.7a2.25 2.25 0 0 0 4.5 0"/></svg>
+            </span>
+            <div class="flex items-center gap-2 min-w-0">
+                {% for key, label, n in filters %}
+                    {% if flt == key %}
+                        <h2 class="text-sm font-extrabold text-gray-900 truncate">{{ label }}</h2>
+                        {% if n is not None %}
+                            <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ n }}</span>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+            {# Tombol Icon Filter Popover (Seragam dengan halaman lain) #}
+            <div class="relative shrink-0" id="inbox-filter-dropdown">
+                <button type="button" id="inbox-filter-trigger"
+                        class="relative grid h-9 w-9 place-items-center rounded-xl border border-gray-300 bg-white text-gray-600 shadow-2xs hover:border-gray-400 hover:bg-gray-50 transition cursor-pointer active:scale-95"
+                        title="Filter status & jenis notifikasi" aria-label="Filter notifikasi" aria-expanded="false">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    {% if flt != 'unread' %}
+                        <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-utama ring-2 ring-white"></span>
+                    {% endif %}
+                </button>
+
+                {# Popover Card Filter (Persis seperti Pengguna, Audit & Master) #}
+                <div id="inbox-filter-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                        <button type="button" id="inbox-filter-close"
+                                class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                title="Tutup" aria-label="Tutup">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="rounded-2xl border border-gray-100 p-3.5">
+                        <div class="mb-2.5 text-xs font-semibold text-gray-500">Status &amp; Jenis Notifikasi</div>
+                        <div class="flex flex-wrap gap-2">
+                            {% for key, label, n in filters %}
+                                <a href="?f={{ key }}{% if role_flt %}&role={{ role_flt }}{% endif %}"
+                                   class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer
+                                          {% if flt == key %}border-utama/30 bg-utama/10 font-semibold text-utama
+                                          {% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                    <span>{{ label }}</span>
+                                    {% if n is not None %}
+                                        <span class="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold
+                                                     {% if flt == key %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ n }}</span>
+                                    {% endif %}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <form method="POST" action="{% url 'inbox.read_all' %}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] px-4 py-2 text-xs font-semibold text-[#F3E9D7] shadow-2xs transition active:scale-95 cursor-pointer">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span>Tandai semua dibaca</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {# Daftar Kartu Notifikasi #}
+    <div class="p-3 sm:p-4 space-y-2.5">
+        {% for n in items %}
+            <form method="POST" action="{% url 'inbox.open' n.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="nt lv-{{ n.level }}{% if n.unread %} unread{% endif %} w-full text-left cursor-pointer">
+                    <span class="ic">
+                        <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                            {% if n.level == 'ok' %}
+                                <path d="M5 13l4 4L19 7"/>
+                            {% elif n.level == 'warn' %}
+                                <path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>
+                            {% elif n.level == 'danger' %}
+                                <path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            {% else %}
+                                <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            {% endif %}
+                        </svg>
+                    </span>
+                    <span class="tx">
+                        <span class="tt flex flex-wrap items-center justify-between gap-2 {% if n.unread %}pr-4{% endif %}">
+                            <span>{{ n.title }}</span>
+                            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shrink-0 {{ n.user.role_badge_class }}">
+                                <span class="inline-block h-1.5 w-1.5 rounded-full role-dot-{{ n.user.role }}"></span>
+                                {{ n.user.role_label }}
+                            </span>
+                        </span>
+                        <span class="bd block" style="-webkit-line-clamp:4">{{ n.body }}</span>
+                        <span class="tm">
+                            <span class="tm-kind">{{ n.kind_label }}</span>
+                            <span class="tm-time">{{ n.created_at|date:"d/m/Y · H:i" }}</span>
+                        </span>
+                    </span>
+                </button>
+            </form>
+        {% empty %}
+            <div class="py-12 text-center">
+                <div class="mx-auto mb-2.5 grid h-11 w-11 place-items-center rounded-2xl bg-utama/10 text-utama">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                </div>
+                <p class="text-xs font-semibold text-gray-500">Tidak ada notifikasi{% if role_flt and role_flt != 'mine' %} untuk role {{ role_flt }}{% endif %}.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+
+<script>
+(function () {
+    const trigger = document.getElementById('inbox-filter-trigger');
+    const menu = document.getElementById('inbox-filter-menu');
+    const closeBtn = document.getElementById('inbox-filter-close');
+    if (!trigger || !menu) return;
+
+    function openMenu() {
+        menu.classList.remove('hidden');
+        trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeMenu() {
+        menu.classList.add('hidden');
+        trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (menu.classList.contains('hidden')) openMenu();
+        else closeMenu();
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeMenu);
+    document.addEventListener('click', function (e) {
+        if (!menu.contains(e.target) && !trigger.contains(e.target)) closeMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeMenu();
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,939 @@
+{% extends "base.html" %}
+{% block title %}Pengguna{% endblock %}
+{% block heading %}Pengguna &amp; Hak Akses{% endblock %}
+
+{% block content %}
+<!-- Navigasi Sub-Halaman + Tombol Tambah Pengguna -->
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <nav class="ui-card flex flex-wrap items-center gap-1.5 !rounded-full !p-1.5 shadow-sm" aria-label="Menu Pengguna dan Hak Akses">
+        <a href="?tab=pengguna" data-tab-btn="pengguna"
+           class="usr-tab relative inline-flex items-center justify-center overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+                  {% if active_tab != 'akses' %}on bg-utama text-white shadow-md shadow-utama/30
+                  {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <span>Daftar Pengguna</span>
+        </a>
+        <a href="?tab=akses" data-tab-btn="akses"
+           class="usr-tab relative inline-flex items-center justify-center overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 font-semibold
+                  {% if active_tab == 'akses' %}on bg-utama text-white shadow-md shadow-utama/30
+                  {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <span>Hak Akses</span>
+        </a>
+    </nav>
+
+    <button type="button" id="btn-open-create-user"
+            class="inline-flex items-center gap-2 rounded-full bg-utama px-4 py-2 text-xs font-semibold text-white shadow-md shadow-utama/25 transition hover:brightness-105 active:scale-95 whitespace-nowrap cursor-pointer">
+        <span class="grid h-5 w-5 place-items-center rounded-full bg-white/20">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </span>
+        <span>Tambah Pengguna</span>
+    </button>
+</div>
+
+<!-- Sub-Halaman 1: Tabel Data Pengguna dengan Dropdown Filter & Card View Mobile -->
+<div id="page-pengguna" class="ui-card !rounded-3xl !p-4 sm:!p-5 shadow-xs mb-6 {% if active_tab == 'akses' %}hidden{% endif %}">
+    {# Header & Filter Controls (1 Baris Sejajar h-9) #}
+    <div class="mb-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 border-b border-utama/15 pb-3.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama ring-1 ring-utama/15">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </span>
+            <span class="font-bold text-sm text-gray-900">Pengguna</span>
+            <span class="rounded-full bg-utama px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs"><span id="user-visible-count">{{ users|length }}</span></span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/80 shadow-2xs">
+                <svg class="h-3.5 w-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.7 5.7L11 17H9v2H7v2H3v-4l6.3-6.3A6 6 0 1121 9z"/></svg>
+                <span>Password default:</span>
+                <code class="rounded-md bg-amber-200/70 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-amber-950">{{ default_password }}</code>
+            </span>
+            <button type="button" id="user-reset-filter" class="hidden text-xs text-rose-600 hover:underline font-semibold cursor-pointer">
+                ✕ Reset
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+            {# Kolom Pencarian Kapsul (Sama seperti Jadwal Kedatangan) #}
+            <div class="relative flex-1 sm:w-56 sm:flex-initial">
+                <input type="text" id="user-search-input" placeholder="Search" autocomplete="off"
+                       class="h-9 w-full rounded-full border border-gray-200/90 bg-white pl-4 pr-10 text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-utama/60 focus:ring-2 focus:ring-utama/15">
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                <button type="button" id="user-search-clear" class="hidden absolute right-9 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer" title="Hapus pencarian">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            {# 1 Tombol Icon Filter Gabungan (Role & Status) — Gaya Card Filter #}
+            <div class="relative shrink-0" id="user-filter-dropdown">
+                <button type="button" id="user-filter-trigger" title="Filter Pengguna"
+                        class="relative h-9 w-9 inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-600 shadow-2xs hover:border-gray-400 hover:bg-gray-50 transition cursor-pointer active:scale-95">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    <span id="user-filter-dot" class="hidden absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-utama ring-2 ring-white"></span>
+                </button>
+
+                {# Popover Card Filter (Persis Referensi) #}
+                <div id="user-filter-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                        <button type="button" id="user-filter-close"
+                                class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                title="Tutup" aria-label="Tutup">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="rounded-2xl border border-gray-100 divide-y divide-gray-100">
+                        {# Section 1: Filter berdasarkan Role #}
+                        <div class="p-3.5">
+                            <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Role</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" data-role-val="all" data-role-name="Semua"
+                                        class="user-role-opt rounded-xl border border-utama/30 bg-utama/10 px-3 py-1.5 text-xs font-semibold text-utama transition cursor-pointer">
+                                    Semua
+                                </button>
+                                {% for r_key, r_label in roles.items %}
+                                    <button type="button" data-role-val="{{ r_key }}" data-role-name="{{ r_label }}"
+                                            class="user-role-opt rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                                        {{ r_label }}
+                                    </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        {# Section 2: Filter berdasarkan Status #}
+                        <div class="p-3.5">
+                            <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Status</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" data-status-val="all" data-status-name="Semua"
+                                        class="user-status-opt rounded-xl border border-utama/30 bg-utama/10 px-3 py-1.5 text-xs font-semibold text-utama transition cursor-pointer">
+                                    Semua
+                                </button>
+                                <button type="button" data-status-val="aktif" data-status-name="Aktif"
+                                        class="user-status-opt rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                                    Aktif
+                                </button>
+                                <button type="button" data-status-val="nonaktif" data-status-name="Nonaktif"
+                                        class="user-status-opt rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                                    Nonaktif
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ======================================================== DESKTOP TABLE VIEW (>= md / 768px) ======================================================== #}
+    <div class="hidden md:block overflow-x-auto">
+        <table class="capsule-table w-full text-xs border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] uppercase tracking-wider font-semibold" style="background-color: var(--utama);">
+                    <th class="py-3 pl-4 text-left font-bold rounded-l-xl">Pengguna</th>
+                    <th class="py-3 px-3 text-left font-bold">Role</th>
+                    <th class="py-3 px-3 text-center font-bold">Status</th>
+                    <th class="py-3 px-3 text-left font-bold whitespace-nowrap">Login Terakhir</th>
+                    <th class="py-3 px-3 text-left font-bold whitespace-nowrap">Logout Terakhir</th>
+                    <th class="py-3 pr-4 text-right font-bold rounded-r-xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100/90" id="user-table-body">
+            {% for u in users %}
+                <tr class="user-row transition-colors hover:bg-utama/[0.03] {% if not u.is_active %}opacity-70 bg-gray-50/40{% endif %}"
+                    data-user-item
+                    data-role="{{ u.role }}"
+                    data-status="{% if u.is_active %}aktif{% else %}nonaktif{% endif %}"
+                    data-search="{{ u.name|lower }} {{ u.username|lower }}">
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-gray-900">
+                            {{ u.name }}{% if u.pk == user.pk %} <span class="text-[10px] text-utama font-semibold">(Anda)</span>{% endif %}
+                        </div>
+                        <div class="font-mono text-[11px] text-gray-400">@{{ u.username }}</div>
+                    </td>
+                    <td class="px-3 py-3 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold {{ u.role_badge_class }}">
+                            <span class="inline-block h-1.5 w-1.5 rounded-full role-dot-{{ u.role }}"></span>
+                            {{ u.role_label }}
+                        </span>
+                    </td>
+                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                        {% if u.is_active %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[#A4C639] text-[#33401A] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aktif
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[#64748B] text-white shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-white/80"></span>Nonaktif
+                            </span>
+                        {% endif %}
+                        {% if u.locked_until %}<span class="ml-1 rounded-full bg-[#EC6426] px-2 py-0.5 text-[10px] font-bold text-white">terkunci</span>{% endif %}
+                        {% if u.must_change_password %}<span class="mt-1 mx-auto block w-max rounded-full bg-[#F8A91F] px-2 py-0.5 text-[10px] font-bold text-[#3B2A22]">password default</span>{% endif %}
+                    </td>
+                    <td class="px-3 py-3 whitespace-nowrap font-mono text-[11px] text-gray-600">{% if u.last_login %}{{ u.last_login|date:"d-m-Y H:i" }}{% else %}<span class="font-sans text-gray-400">Belum pernah</span>{% endif %}</td>
+                    <td class="px-3 py-3 whitespace-nowrap font-mono text-[11px] text-gray-500">{% if u.last_logout %}{{ u.last_logout|date:"d-m-Y H:i" }}{% else %}<span class="text-gray-300">—</span>{% endif %}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                            <a href="{% url 'users.edit' u.pk %}"
+                               title="Ubah data pengguna"
+                               class="inline-flex items-center gap-1 rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] px-3 py-1 text-[11px] font-semibold shadow-2xs transition active:scale-95">
+                                Ubah
+                            </a>
+                            {% if u.pk != user.pk %}
+                                <form method="POST" action="{% url 'users.reset_password' u.pk %}" class="inline-block">
+                                    {% csrf_token %}
+                                    <button type="button"
+                                            title="Reset password ke default"
+                                            data-wms-confirm="Reset password {{ u.username }} ke default?"
+                                            data-wms-confirm-sub="Password akan dikembalikan ke ({{ default_password }}) dan pengguna diminta menggantinya saat login."
+                                            data-wms-confirm-ok="Ya, Reset"
+                                            data-wms-confirm-level="warn"
+                                            class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] text-[#3B2A22] px-3 py-1 text-[11px] font-bold hover:opacity-90 shadow-2xs transition active:scale-95 cursor-pointer">
+                                        Reset
+                                    </button>
+                                </form>
+                                <form method="POST" action="{% url 'users.destroy' u.pk %}" class="inline-block">
+                                    {% csrf_token %}
+                                    <button type="button"
+                                            title="Hapus pengguna"
+                                            data-wms-confirm="Hapus pengguna {{ u.username }}?"
+                                            data-wms-confirm-sub="Akun ini akan dihapus dari daftar pengguna aktif sistem."
+                                            data-wms-confirm-ok="Ya, Hapus"
+                                            data-wms-confirm-level="warn"
+                                            class="inline-flex items-center gap-1 rounded-full bg-[#EC6426] text-white px-3 py-1 text-[11px] font-bold hover:opacity-90 shadow-2xs transition active:scale-95 cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </form>
+                            {% else %}
+                                <a href="{% url 'password.change' %}"
+                                   title="Ubah kata sandi Anda"
+                                   class="inline-flex items-center gap-1 rounded-full bg-utama px-3 py-1 text-[11px] font-semibold shadow-2xs hover:opacity-90 transition active:scale-95" style="color: var(--morph-ink, #F3E9D7);">
+                                    Ubah Sandi
+                                </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="py-10 text-center text-gray-400">Belum ada pengguna terdaftar.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# ======================================================== MOBILE CARD VIEW (< md / 768px) ======================================================== #}
+    <div class="md:hidden space-y-2.5" id="user-card-list">
+        {% for u in users %}
+            <div class="user-card rounded-2xl border border-utama/15 bg-utama/[0.06] p-3.5 shadow-2xs space-y-2.5 {% if not u.is_active %}opacity-70{% endif %}"
+                 data-user-item
+                 data-role="{{ u.role }}"
+                 data-status="{% if u.is_active %}aktif{% else %}nonaktif{% endif %}"
+                 data-search="{{ u.name|lower }} {{ u.username|lower }}">
+                
+                <!-- Baris Atas: Nama, Username & Status -->
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-sm text-gray-900 truncate">
+                            {{ u.name }}{% if u.pk == user.pk %} <span class="text-[10.5px] font-bold text-utama">(Anda)</span>{% endif %}
+                        </div>
+                        <div class="font-mono text-[11px] font-medium text-gray-500 truncate">@{{ u.username }}</div>
+                    </div>
+                    <div class="shrink-0">
+                        {% if u.is_active %}
+                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold bg-[#A4C639] text-[#33401A] shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aktif
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold bg-[#64748B] text-white shadow-2xs">
+                                <span class="h-1.5 w-1.5 rounded-full bg-white/80"></span>Nonaktif
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Baris Tengah: Role & Login/Logout ringkas -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold shadow-2xs {{ u.role_badge_class }}">
+                        <span class="inline-block h-1.5 w-1.5 rounded-full role-dot-{{ u.role }}"></span>
+                        {{ u.role_label }}
+                    </span>
+                    <div class="font-mono text-[10.5px] font-medium text-gray-500">
+                        {% if u.last_login %}In {{ u.last_login|date:"d/m/y H:i" }}{% else %}Belum login{% endif %}{% if u.last_logout %} · Out {{ u.last_logout|date:"d/m/y H:i" }}{% endif %}
+                    </div>
+                </div>
+
+                <!-- Baris Bawah: Tombol Aksi Ringkas -->
+                <div class="pt-2.5 flex items-center justify-end gap-1.5 border-t border-utama/12">
+                    <a href="{% url 'users.edit' u.pk %}"
+                       class="inline-flex items-center gap-1 rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] px-3.5 py-1 text-[11px] font-semibold shadow-2xs transition active:scale-95">
+                        Ubah
+                    </a>
+                    {% if u.pk != user.pk %}
+                        <form method="POST" action="{% url 'users.reset_password' u.pk %}" class="inline-block">
+                            {% csrf_token %}
+                            <button type="button"
+                                    data-wms-confirm="Reset password {{ u.username }} ke default?"
+                                    data-wms-confirm-sub="Password akan dikembalikan ke ({{ default_password }}) dan pengguna diminta menggantinya saat login."
+                                    data-wms-confirm-ok="Ya, Reset"
+                                    data-wms-confirm-level="warn"
+                                    class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] text-[#3B2A22] px-3.5 py-1 text-[11px] font-bold hover:opacity-90 shadow-2xs transition active:scale-95 cursor-pointer">
+                                Reset
+                            </button>
+                        </form>
+                        <form method="POST" action="{% url 'users.destroy' u.pk %}" class="inline-block">
+                            {% csrf_token %}
+                            <button type="button"
+                                    data-wms-confirm="Hapus pengguna {{ u.username }}?"
+                                    data-wms-confirm-sub="Akun ini akan dihapus dari daftar pengguna aktif sistem."
+                                    data-wms-confirm-ok="Ya, Hapus"
+                                    data-wms-confirm-level="warn"
+                                    class="inline-flex items-center gap-1 rounded-full bg-[#EC6426] text-white px-3.5 py-1 text-[11px] font-bold hover:opacity-90 shadow-2xs transition active:scale-95 cursor-pointer">
+                                Hapus
+                            </button>
+                        </form>
+                    {% else %}
+                        <a href="{% url 'password.change' %}"
+                           class="inline-flex items-center gap-1 rounded-full bg-utama px-3.5 py-1 text-[11px] font-semibold shadow-2xs hover:opacity-90 transition active:scale-95" style="color: var(--morph-ink, #F3E9D7);">
+                            Ubah Sandi
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="py-8 text-center text-xs text-gray-400">
+                Belum ada pengguna terdaftar.
+            </div>
+        {% endfor %}
+    </div>
+
+    {# Pesan Kosong Saat Filter Tidak Menemukan Hasil #}
+    <div id="user-empty-state" class="hidden rounded-2xl border border-gray-200 bg-gray-50/50 p-8 text-center text-sm text-gray-500 mb-6">
+        <svg class="h-8 w-8 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <p class="font-bold text-gray-800">Tidak ada pengguna yang cocok</p>
+        <p class="text-xs text-gray-400 mt-0.5">Coba sesuaikan pilihan filter role, status, atau kata kunci pencarian Anda.</p>
+        <button type="button" id="user-empty-reset-btn" class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-utama hover:underline cursor-pointer">
+            Reset Pilihan Filter
+        </button>
+    </div>
+</div>
+
+<!-- Sub-Halaman 2: Matriks Konfigurasi Hak Akses -->
+<div id="page-akses" class="{% if active_tab != 'akses' %}hidden{% endif %}">
+<form id="perm-matrix-form" method="POST" action="{% url 'users.permissions' %}" class="ui-card mb-6 overflow-hidden !rounded-3xl !p-0 shadow-sm ring-1 ring-utama/20">
+    {% csrf_token %}
+    <input type="hidden" name="per_feature_mode" value="1">
+    <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 border-b border-utama/15 bg-utama/[0.06] px-4 sm:px-5 py-4">
+        <div class="flex items-center gap-3 min-w-0">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-utama shadow-xs" style="color: var(--morph-ink, #F3E9D7);">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+            </span>
+            <div class="min-w-0">
+                <h2 class="text-sm sm:text-base font-extrabold text-gray-900 truncate">Hak Akses Peran</h2>
+                <p class="text-[11px] font-medium text-gray-500 truncate">Atur wewenang modul &amp; fitur untuk setiap peran</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
+            <div class="relative flex-1 sm:w-56 sm:flex-initial">
+                <input type="text" id="matrix-search" placeholder="Cari modul atau fitur..." autocomplete="off"
+                       class="h-9 w-full rounded-full border border-utama/25 bg-white/95 pl-4 pr-9 text-xs font-medium text-gray-800 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-utama" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </div>
+            <button type="button" name="reset" value="1"
+                    data-wms-confirm="Reset seluruh hak akses peran ke pengaturan bawaan sistem?"
+                    data-wms-confirm-sub="Semua perubahan kustom yang telah Anda atur akan dikembalikan ke default."
+                    data-wms-confirm-ok="Ya, Reset Default"
+                    data-wms-confirm-level="warn"
+                    class="h-9 shrink-0 rounded-full bg-[#F8A91F] text-[#3B2A22] hover:bg-[#E09614] px-3.5 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer">
+                Reset Default
+            </button>
+            <button type="submit" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#2D7766] hover:bg-[#235F51] text-white px-4 text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span>Simpan</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-auto max-h-[70vh] [scrollbar-width:thin] relative">
+        <table class="w-full text-xs border-separate border-spacing-0">
+            <thead>
+                <tr>
+                    <th class="sticky top-0 left-0 z-30 border-b border-r border-utama/15 bg-[#F4EDE1] px-4 sm:px-5 py-3.5 text-left text-[11px] font-extrabold uppercase tracking-wider text-utama min-w-[200px] sm:min-w-[260px]">
+                        Modul &amp; Fitur
+                    </th>
+                    {% for role_key, role_title, badge_cls in matrix_roles %}
+                    <th class="sticky top-0 z-20 border-b border-utama/15 bg-[#F4EDE1] px-3 py-3.5 text-center align-middle whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-2xs {{ badge_cls }}">
+                            <span class="inline-block h-1.5 w-1.5 rounded-full role-dot-{{ role_key }}"></span>
+                            {{ role_title }}
+                        </span>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in matrix_rows %}
+                <!-- Baris Induk Modul (Klik untuk Buka/Tutup Accordion) -->
+                <tr class="group/mod transition-colors" data-perm-parent="{{ row.key }}">
+                    <td class="sticky left-0 z-10 border-b border-r border-utama/12 bg-[#F6F3EF] group-hover/mod:bg-[#EFEAE3] px-4 sm:px-5 py-3 transition-colors">
+                        <button type="button" data-accordion-toggle="{{ row.key }}"
+                                class="flex w-full items-center justify-between gap-2 text-left cursor-pointer select-none">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-utama text-white transition-transform duration-200" data-accordion-icon="{{ row.key }}" style="background-color: var(--utama); color: var(--morph-ink, #ffffff); transform: rotate(-90deg);">
+                                    <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                </span>
+                                <span class="font-bold text-gray-900 text-xs sm:text-[13px] truncate">{{ row.title }}</span>
+                            </div>
+                            <span class="shrink-0 rounded-full bg-utama/10 text-utama px-2 py-0.5 text-[10px] font-semibold">
+                                {{ row.features|length }} fitur
+                            </span>
+                        </button>
+                    </td>
+                    {% for cell in row.cells %}
+                    <td class="border-b border-utama/12 bg-[#FCFBF9] group-hover/mod:bg-[#F6F3EF] px-3 py-3 text-center align-middle transition-colors">
+                        {% if cell.locked %}
+                            <input type="hidden" name="perm_{{ row.key }}" value="{{ cell.role }}">
+                            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-utama/10 text-utama border border-utama/20 cursor-not-allowed" title="Wewenang wajib Superadmin (terkunci)">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </span>
+                        {% else %}
+                            <input type="checkbox"
+                                   name="perm_{{ row.key }}"
+                                   value="{{ cell.role }}"
+                                   data-module-master="{{ row.key }}"
+                                   data-role="{{ cell.role }}"
+                                   title="Centang/hapus semua fitur pada {{ row.title }} untuk {{ cell.label }}"
+                                   {% if cell.checked %}checked{% endif %}
+                                   class="perm-track-cb h-4 w-4 rounded border-utama/30 cursor-pointer {% if cell.role == 'qc' %}accent-[#EC6426]{% elif cell.role == 'produksi' %}accent-[#3451A3]{% elif cell.role == 'gudang' %}accent-[#33401A]{% else %}accent-[#461010]{% endif %}">
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+
+                <!-- Rincian Per Fitur di Dalam Modul (Default tertutup) -->
+                {% for feat in row.features %}
+                <tr class="hidden group/feat transition-colors" data-perm-child="{{ row.key }}">
+                    <td class="sticky left-0 z-10 border-b border-r border-utama/10 bg-white group-hover/feat:bg-[#F6F3EF] pl-8 sm:pl-10 pr-4 py-2.5 transition-colors">
+                        <div class="flex items-center gap-2 text-xs font-medium text-gray-700">
+                            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-utama/50"></span>
+                            <span>{{ feat.label }}</span>
+                        </div>
+                    </td>
+                    {% for cell in feat.cells %}
+                    <td class="border-b border-utama/10 bg-white group-hover/feat:bg-[#FCFBF9] px-3 py-2.5 text-center align-middle transition-colors">
+                        {% if cell.locked %}
+                            <input type="hidden" name="perm_{{ feat.key }}" value="{{ cell.role }}">
+                            <span class="inline-flex h-5 w-5 items-center justify-center rounded-md bg-utama/10 text-utama/80 cursor-not-allowed" title="Wewenang wajib Superadmin (terkunci)">
+                                <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </span>
+                        {% else %}
+                            <input type="checkbox"
+                                   name="perm_{{ feat.key }}"
+                                   value="{{ cell.role }}"
+                                   data-module-child="{{ row.key }}"
+                                   data-role="{{ cell.role }}"
+                                   {% if cell.checked %}checked{% endif %}
+                                   class="perm-track-cb h-4 w-4 rounded border-utama/30 cursor-pointer {% if cell.role == 'qc' %}accent-[#EC6426]{% elif cell.role == 'produksi' %}accent-[#3451A3]{% elif cell.role == 'gudang' %}accent-[#33401A]{% else %}accent-[#461010]{% endif %}">
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</form>
+
+<!-- Floating Save Bar (Otomatis muncul saat ada perubahan hak akses yang belum disimpan) -->
+<div id="perm-dirty-bar" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center justify-between gap-3 rounded-full bg-[#461010] text-white px-4 py-2.5 shadow-2xl border border-[#FFC000]/50 w-[92%] max-w-md">
+    <div class="flex items-center gap-2 min-w-0">
+        <span id="perm-dirty-count" class="inline-flex h-6 min-w-[24px] px-1.5 shrink-0 items-center justify-center rounded-full bg-[#FFC000] text-[#461010] text-xs font-extrabold">0</span>
+        <span class="text-xs font-semibold truncate">Perubahan belum disimpan</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="btn-perm-discard" class="rounded-full px-3 py-1.5 text-xs font-semibold text-[#F8F2E6]/80 hover:text-white hover:bg-white/10 transition cursor-pointer">
+            Batal
+        </button>
+        <button type="button" id="btn-perm-floating-save" class="inline-flex items-center gap-1 rounded-full bg-[#2D7766] hover:bg-[#235F51] text-white px-4 py-1.5 text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span>Simpan</span>
+        </button>
+    </div>
+</div>
+</div>
+
+<!-- Modal Popup Tambah Pengguna (SI-KEMAS Modal Design System) -->
+<div id="modal-create-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="modal-create-user-title">
+    <div class="sikemas-modal-card w-full max-w-lg overflow-hidden shadow-2xl modal-enter">
+        <!-- Header Melengkung Bertema Role -->
+        <div class="sikemas-modal-head flex items-center justify-between gap-3 px-6 py-5">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 backdrop-blur-xs">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="modal-create-user-title" class="text-base font-extrabold leading-tight truncate">Tambah Pengguna Baru</h3>
+                    <p class="text-[11px] opacity-80 truncate">Buat akun staf baru untuk akses sistem SI-KEMAS</p>
+                </div>
+            </div>
+            <button type="button" id="btn-close-create-user" class="sikemas-modal-close" title="Tutup" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form id="modal-create-user-form" method="POST" action="{% url 'users.create' %}" class="p-5 sm:p-6 space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                    <label for="cu-name" class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Nama Lengkap</label>
+                    <input id="cu-name" name="name" type="text" required placeholder="Contoh: Agus Wibowo"
+                           class="w-full rounded-2xl border border-utama/20 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20">
+                </div>
+                <div>
+                    <label for="cu-username" class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Username</label>
+                    <input id="cu-username" name="username" type="text" autocomplete="off" required placeholder="Contoh: agus"
+                           class="w-full rounded-2xl border border-utama/20 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20">
+                    <p id="cu-username-feedback" class="mt-1 text-[11px] font-semibold text-red-600 hidden"></p>
+                </div>
+            </div>
+
+            <div>
+                <label for="cu-role" class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Role Hak Akses</label>
+                <select id="cu-role" name="role"
+                        class="w-full rounded-2xl border border-utama/20 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20">
+                    {% for k, l in roles.items %}
+                        <option value="{{ k }}">{{ l }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="flex items-start gap-2.5 rounded-2xl border border-[#3451A3]/25 bg-[#3451A3]/10 p-3 text-xs text-[#1E3370]">
+                <span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#3451A3] text-white shadow-2xs">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </span>
+                <p class="leading-relaxed">
+                    Pengguna baru otomatis memakai password default <code class="rounded bg-white/85 px-1.5 py-0.5 font-mono font-bold text-[#3451A3]">{{ default_password }}</code> dan diminta mengganti password saat login pertama.
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-utama/15 bg-white/95 p-3.5 shadow-2xs flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-xs font-bold text-gray-900">Status Akun Aktif</div>
+                    <p class="text-[11px] text-gray-500">Pengguna langsung bisa login setelah dibuat.</p>
+                </div>
+                <label class="relative inline-flex shrink-0 items-center cursor-pointer select-none">
+                    <input type="checkbox" name="is_active" value="on" checked class="sr-only peer">
+                    <div class="h-6 w-11 rounded-full bg-gray-300 peer-checked:bg-[#2D7766] transition-colors duration-200 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform after:duration-200 peer-checked:after:translate-x-5"></div>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-utama/15">
+                <button type="button" id="btn-cancel-create-user"
+                        class="rounded-full border border-utama/20 bg-white px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 transition active:scale-95 cursor-pointer">
+                    Batal
+                </button>
+                <button id="cu-submit-btn" type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-utama px-5 py-2 text-xs font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 hover:brightness-105 active:scale-95 cursor-pointer">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span>Simpan Pengguna</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        // ==================== MODAL POPUP TAMBAH PENGGUNA ====================
+        const modalCreateUser = document.getElementById('modal-create-user');
+        const btnOpenCreateUser = document.getElementById('btn-open-create-user');
+        const btnCloseCreateUser = document.getElementById('btn-close-create-user');
+        const btnCancelCreateUser = document.getElementById('btn-cancel-create-user');
+        const cuForm = document.getElementById('modal-create-user-form');
+        const cuName = document.getElementById('cu-name');
+        const cuUsername = document.getElementById('cu-username');
+        const cuFeedback = document.getElementById('cu-username-feedback');
+        const cuSubmit = document.getElementById('cu-submit-btn');
+
+        const existingUsernames = new Set([
+            {% for u in users %}"{{ u.username|lower|escapejs }}",{% endfor %}
+        ]);
+
+        function openCreateUserModal() {
+            if (!modalCreateUser) return;
+            if (cuForm) cuForm.reset();
+            if (cuFeedback) { cuFeedback.textContent = ''; cuFeedback.classList.add('hidden'); }
+            if (cuSubmit) cuSubmit.disabled = false;
+            modalCreateUser.classList.remove('hidden');
+            modalCreateUser.classList.add('flex');
+            setTimeout(() => { if (cuName) cuName.focus(); }, 60);
+        }
+
+        function closeCreateUserModal() {
+            if (!modalCreateUser) return;
+            modalCreateUser.classList.remove('flex');
+            modalCreateUser.classList.add('hidden');
+        }
+
+        if (btnOpenCreateUser) btnOpenCreateUser.addEventListener('click', openCreateUserModal);
+        if (btnCloseCreateUser) btnCloseCreateUser.addEventListener('click', closeCreateUserModal);
+        if (btnCancelCreateUser) btnCancelCreateUser.addEventListener('click', closeCreateUserModal);
+        if (modalCreateUser) {
+            modalCreateUser.addEventListener('click', function (e) {
+                if (e.target === modalCreateUser) closeCreateUserModal();
+            });
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modalCreateUser && !modalCreateUser.classList.contains('hidden')) {
+                closeCreateUserModal();
+            }
+        });
+
+        if (cuUsername) {
+            const checkCuUsername = function () {
+                const raw = (cuUsername.value || '').trim().replace(/^@/, '').toLowerCase();
+                if (raw && existingUsernames.has(raw)) {
+                    const msg = 'Username "' + cuUsername.value.trim() + '" sudah digunakan.';
+                    cuUsername.setCustomValidity(msg);
+                    if (cuFeedback) { cuFeedback.textContent = msg; cuFeedback.classList.remove('hidden'); }
+                    if (cuSubmit) cuSubmit.disabled = true;
+                } else {
+                    cuUsername.setCustomValidity('');
+                    if (cuFeedback) { cuFeedback.textContent = ''; cuFeedback.classList.add('hidden'); }
+                    if (cuSubmit) cuSubmit.disabled = false;
+                }
+            };
+            cuUsername.addEventListener('input', checkCuUsername);
+            cuUsername.addEventListener('change', checkCuUsername);
+        }
+
+        // Navigasi pergantian sub-halaman: Daftar Pengguna <-> Modul & Wewenang Hak Akses
+        const tabBtns = document.querySelectorAll('[data-tab-btn]');
+        const pagePengguna = document.getElementById('page-pengguna');
+        const pageAkses = document.getElementById('page-akses');
+
+        const activeCls = ['on', 'bg-utama', 'font-semibold', 'text-white', 'shadow-md', 'shadow-utama/30'];
+        const inactiveCls = ['bg-transparent', 'font-semibold', 'text-utama/75', 'hover:bg-utama/10', 'hover:text-utama'];
+
+        function switchTab(tabName, pushUrl) {
+            const isAkses = tabName === 'akses';
+            if (pagePengguna) pagePengguna.classList.toggle('hidden', isAkses);
+            if (pageAkses) pageAkses.classList.toggle('hidden', !isAkses);
+
+            tabBtns.forEach(btn => {
+                const on = btn.dataset.tabBtn === tabName;
+                activeCls.forEach(c => btn.classList.toggle(c, on));
+                inactiveCls.forEach(c => btn.classList.toggle(c, !on));
+            });
+
+            if (pushUrl && window.history && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', tabName);
+                window.history.replaceState({}, '', url.toString());
+            }
+        }
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                switchTab(this.dataset.tabBtn, true);
+            });
+        });
+
+        // ==================== DROPDOWN & LIVE FILTER PENGGUNA ====================
+        let currentRole = 'all';
+        let currentStatus = 'all';
+        let searchQuery = '';
+
+        const filterDropdown = document.getElementById('user-filter-dropdown');
+        const filterTrigger = document.getElementById('user-filter-trigger');
+        const filterMenu = document.getElementById('user-filter-menu');
+        const filterClose = document.getElementById('user-filter-close');
+        const filterDot = document.getElementById('user-filter-dot');
+        const roleOptions = document.querySelectorAll('.user-role-opt');
+        const statusOptions = document.querySelectorAll('.user-status-opt');
+
+        const searchInput = document.getElementById('user-search-input');
+        const searchClear = document.getElementById('user-search-clear');
+        const visibleCountEl = document.getElementById('user-visible-count');
+        const resetFilterBtn = document.getElementById('user-reset-filter');
+        const emptyState = document.getElementById('user-empty-state');
+        const emptyResetBtn = document.getElementById('user-empty-reset-btn');
+
+        const userItems = document.querySelectorAll('[data-user-item]');
+
+        function setFilterMenu(open) {
+            if (!filterMenu) return;
+            const isOpened = open !== undefined ? open : filterMenu.classList.contains('hidden');
+            filterMenu.classList.toggle('hidden', !isOpened);
+        }
+
+        if (filterTrigger) {
+            filterTrigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                setFilterMenu();
+            });
+        }
+        if (filterClose) {
+            filterClose.addEventListener('click', function () { setFilterMenu(false); });
+        }
+        document.addEventListener('click', function (e) {
+            if (filterDropdown && !filterDropdown.contains(e.target)) setFilterMenu(false);
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') setFilterMenu(false);
+        });
+
+        function styleChips(options, activeVal, attr) {
+            options.forEach(o => {
+                const on = o.dataset[attr] === activeVal;
+                o.className = on
+                    ? o.className.split(' ')[0] + ' rounded-xl border border-utama/30 bg-utama/10 px-3 py-1.5 text-xs font-semibold text-utama transition cursor-pointer'
+                    : o.className.split(' ')[0] + ' rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer';
+            });
+        }
+
+        function syncFilterIndicator() {
+            const hasFilter = currentRole !== 'all' || currentStatus !== 'all';
+            if (filterDot) filterDot.classList.toggle('hidden', !hasFilter);
+            if (filterTrigger) {
+                filterTrigger.classList.toggle('border-utama/40', hasFilter);
+                filterTrigger.classList.toggle('bg-utama/10', hasFilter);
+                filterTrigger.classList.toggle('text-utama', hasFilter);
+                filterTrigger.classList.toggle('border-gray-300', !hasFilter);
+                filterTrigger.classList.toggle('bg-white', !hasFilter);
+                filterTrigger.classList.toggle('text-gray-600', !hasFilter);
+            }
+        }
+
+        // Terapkan filter gabungan: Role + Status + Pencarian
+        function applyUserFilters() {
+            let visibleRowsCount = 0;
+
+            userItems.forEach(item => {
+                const matchRole = currentRole === 'all' || item.dataset.role === currentRole;
+                const matchStatus = currentStatus === 'all' || item.dataset.status === currentStatus;
+                const matchSearch = !searchQuery || (item.dataset.search && item.dataset.search.includes(searchQuery));
+
+                const isVisible = matchRole && matchStatus && matchSearch;
+                item.classList.toggle('hidden', !isVisible);
+
+                if (isVisible && item.tagName === 'TR') {
+                    visibleRowsCount++;
+                }
+            });
+
+            if (visibleCountEl) visibleCountEl.textContent = visibleRowsCount;
+
+            const isFiltered = currentRole !== 'all' || currentStatus !== 'all' || searchQuery.length > 0;
+            if (resetFilterBtn) resetFilterBtn.classList.toggle('hidden', !isFiltered);
+
+            if (emptyState) {
+                emptyState.classList.toggle('hidden', visibleRowsCount > 0);
+            }
+            syncFilterIndicator();
+        }
+
+        // Pilihan Role
+        roleOptions.forEach(opt => {
+            opt.addEventListener('click', function () {
+                currentRole = this.dataset.roleVal;
+                styleChips(roleOptions, currentRole, 'roleVal');
+                applyUserFilters();
+            });
+        });
+
+        // Pilihan Status
+        statusOptions.forEach(opt => {
+            opt.addEventListener('click', function () {
+                currentStatus = this.dataset.statusVal;
+                styleChips(statusOptions, currentStatus, 'statusVal');
+                applyUserFilters();
+            });
+        });
+
+        // Input pencarian teks
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                searchQuery = this.value.trim().toLowerCase();
+                if (searchClear) searchClear.classList.toggle('hidden', searchQuery.length === 0);
+                applyUserFilters();
+            });
+        }
+
+        if (searchClear && searchInput) {
+            searchClear.addEventListener('click', function () {
+                searchInput.value = '';
+                searchQuery = '';
+                searchClear.classList.add('hidden');
+                applyUserFilters();
+                searchInput.focus();
+            });
+        }
+
+        // Tombol Reset Filter
+        function resetAllFilters() {
+            currentRole = 'all';
+            currentStatus = 'all';
+            searchQuery = '';
+
+            if (searchInput) searchInput.value = '';
+            if (searchClear) searchClear.classList.add('hidden');
+
+            styleChips(roleOptions, 'all', 'roleVal');
+            styleChips(statusOptions, 'all', 'statusVal');
+            applyUserFilters();
+        }
+
+        if (resetFilterBtn) resetFilterBtn.addEventListener('click', resetAllFilters);
+        if (emptyResetBtn) emptyResetBtn.addEventListener('click', resetAllFilters);
+
+        // Sinkronisasi centang induk modul <-> centang per fitur + Deteksi Perubahan (Floating Save Bar)
+        const masters = document.querySelectorAll('input[data-module-master]');
+        const children = document.querySelectorAll('input[data-module-child]');
+        const permForm = document.getElementById('perm-matrix-form');
+        const dirtyBar = document.getElementById('perm-dirty-bar');
+        const dirtyCountEl = document.getElementById('perm-dirty-count');
+        const btnDiscard = document.getElementById('btn-perm-discard');
+        const btnFloatingSave = document.getElementById('btn-perm-floating-save');
+
+        // Snapshot kondisi awal tiap sub-fitur untuk mendeteksi perubahan
+        const initialStates = new Map();
+        children.forEach((cb, idx) => {
+            cb.dataset.permIdx = String(idx);
+            initialStates.set(String(idx), cb.checked);
+        });
+
+        function updateDirtyBar() {
+            if (!dirtyBar || !dirtyCountEl) return;
+            let diff = 0;
+            children.forEach(cb => {
+                if (cb.checked !== initialStates.get(cb.dataset.permIdx)) diff++;
+            });
+            if (diff > 0) {
+                dirtyCountEl.textContent = diff;
+                dirtyBar.classList.remove('hidden');
+                dirtyBar.classList.add('flex');
+            } else {
+                dirtyBar.classList.remove('flex');
+                dirtyBar.classList.add('hidden');
+            }
+        }
+
+        function syncMasterState(modKey, role) {
+            const master = document.querySelector(
+                'input[data-module-master="' + modKey + '"][data-role="' + role + '"]'
+            );
+            if (!master) return;
+            const group = Array.from(
+                document.querySelectorAll(
+                    'input[data-module-child="' + modKey + '"][data-role="' + role + '"]'
+                )
+            );
+            if (!group.length) return;
+            const checkedCount = group.filter(cb => cb.checked).length;
+            master.checked = checkedCount > 0;
+            master.indeterminate = checkedCount > 0 && checkedCount < group.length;
+        }
+
+        masters.forEach(master => {
+            const modKey = master.dataset.moduleMaster;
+            const role = master.dataset.role;
+            syncMasterState(modKey, role);
+
+            master.addEventListener('change', function () {
+                const group = document.querySelectorAll(
+                    'input[data-module-child="' + modKey + '"][data-role="' + role + '"]'
+                );
+                group.forEach(cb => {
+                    cb.checked = master.checked;
+                });
+                master.indeterminate = false;
+                updateDirtyBar();
+            });
+        });
+
+        children.forEach(child => {
+            child.addEventListener('change', function () {
+                syncMasterState(child.dataset.moduleChild, child.dataset.role);
+                updateDirtyBar();
+            });
+        });
+
+        if (btnDiscard) {
+            btnDiscard.addEventListener('click', function () {
+                children.forEach(cb => {
+                    cb.checked = initialStates.get(cb.dataset.permIdx);
+                });
+                masters.forEach(m => syncMasterState(m.dataset.moduleMaster, m.dataset.role));
+                updateDirtyBar();
+            });
+        }
+
+        if (btnFloatingSave && permForm) {
+            btnFloatingSave.addEventListener('click', function () {
+                permForm.submit();
+            });
+        }
+
+        // Accordion Buka/Tutup per Modul (default tertutup semua)
+        const collapsedModules = new Set();
+        const toggleButtons = document.querySelectorAll('[data-accordion-toggle]');
+
+        function setModuleCollapsed(modKey, collapsed) {
+            const childRows = document.querySelectorAll('tr[data-perm-child="' + modKey + '"]');
+            const icon = document.querySelector('[data-accordion-icon="' + modKey + '"]');
+            if (collapsed) {
+                collapsedModules.add(modKey);
+                childRows.forEach(r => r.classList.add('hidden'));
+                if (icon) icon.style.transform = 'rotate(-90deg)';
+            } else {
+                collapsedModules.delete(modKey);
+                childRows.forEach(r => r.classList.remove('hidden'));
+                if (icon) icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        toggleButtons.forEach(btn => {
+            collapsedModules.add(btn.dataset.accordionToggle);
+            btn.addEventListener('click', function () {
+                const modKey = this.dataset.accordionToggle;
+                setModuleCollapsed(modKey, !collapsedModules.has(modKey));
+            });
+        });
+
+        // Filter instan pencarian modul & wewenang (otomatis membuka modul yang cocok)
+        const matrixSearch = document.getElementById('matrix-search');
+        if (matrixSearch) {
+            matrixSearch.addEventListener('input', function () {
+                const q = this.value.trim().toLowerCase();
+                const parents = document.querySelectorAll('tr[data-perm-parent]');
+                parents.forEach(p => {
+                    const key = p.dataset.permParent;
+                    const childRows = document.querySelectorAll('tr[data-perm-child="' + key + '"]');
+                    const icon = document.querySelector('[data-accordion-icon="' + key + '"]');
+                    const pText = p.innerText.toLowerCase();
+                    if (!q) {
+                        p.classList.remove('hidden');
+                        const isCollapsed = collapsedModules.has(key);
+                        childRows.forEach(c => c.classList.toggle('hidden', isCollapsed));
+                        if (icon) icon.style.transform = isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+                        return;
+                    }
+                    let anyChildMatches = false;
+                    childRows.forEach(c => {
+                        const cText = c.innerText.toLowerCase();
+                        const match = cText.includes(q);
+                        c.classList.toggle('hidden', !match);
+                        if (match) anyChildMatches = true;
+                    });
+                    const pMatch = pText.includes(q) || anyChildMatches;
+                    p.classList.toggle('hidden', !pMatch);
+                    if (pText.includes(q)) {
+                        childRows.forEach(c => c.classList.remove('hidden'));
+                    }
+                    if (pMatch && icon) icon.style.transform = 'rotate(0deg)';
+                });
+            });
+        }
+    })();
+</script>
+{% endblock %}

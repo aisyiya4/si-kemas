@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+{% block title %}Cek Palet{% endblock %}
+{% block heading %}Cek Palet{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    {# Tab Switcher Navigation (Seragam dengan Stok & Riwayat In/Out) #}
+    <div class="flex items-center max-w-full">
+        <nav class="ui-card inline-flex flex-nowrap items-center gap-1 sm:gap-1.5 !rounded-full !p-1 sm:!p-1.5 shadow-sm max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Navigasi Stok, Mutasi, dan Cek Palet">
+            <a href="{% url 'inventory.stock' %}"
+               class="relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama">
+                {% icon "box" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Stok</span>
+            </a>
+
+            <a href="{% url 'inventory.stock' %}?tab=riwayat"
+               class="relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama">
+                {% icon "clock" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Riwayat</span>
+            </a>
+
+            <span class="relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold bg-utama text-white shadow-md shadow-utama/30">
+                {% icon "pallet" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Cek Palet</span>
+            </span>
+        </nav>
+    </div>
+
+<div class="flex flex-col items-center justify-center px-2 {% if not searched or not pallet and not box %}min-h-[54vh] py-4{% else %}py-2{% endif %}">
+    <div class="relative w-full {% if pallet or box %}max-w-4xl{% else %}max-w-md{% endif %} overflow-hidden rounded-3xl bg-white border border-utama/15 shadow-[0_18px_44px_-16px_rgba(70,16,16,0.22)] divide-y divide-utama/10 transition-all">
+        {# Bagian Atas: Hero Header Berwarna Role + Form Scan / Pencarian #}
+        <form method="GET" action="{% url 'pallets.check' %}" id="pallet-check-form" class="text-center">
+            <!-- Hero Band Berwarna Role -->
+            <div class="relative overflow-hidden px-6 pt-7 pb-6
+                {% if user.role == 'gudang' %}bg-[#33401A] text-[#F4F8E9]
+                {% elif user.role == 'qc' %}bg-[#F8A91F] text-[#632713]
+                {% elif user.role == 'produksi' %}bg-[#132441] text-white
+                {% else %}bg-[#461010] text-white{% endif %}">
+                <div class="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/8"></div>
+                <div class="pointer-events-none absolute -left-8 -bottom-10 h-24 w-24 rounded-full bg-white/6"></div>
+
+                <div class="relative z-10 mx-auto max-w-md">
+                    <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl shadow-md
+                        {% if user.role == 'gudang' %}bg-[#A4C639] text-[#33401A]
+                        {% elif user.role == 'qc' %}bg-[#632713] text-[#F8A91F]
+                        {% elif user.role == 'produksi' %}bg-[#DAF561] text-[#132441]
+                        {% else %}bg-[#FFC000] text-[#461010]{% endif %}">
+                        {% icon "pallet" "h-7 w-7" %}
+                    </div>
+                    <h2 class="text-lg font-bold tracking-tight" style="color: inherit !important;">Cek Palet &amp; Muatan</h2>
+                    <label for="pallet-code-input" class="mt-1 block text-xs opacity-80" style="color: inherit !important;">Scan atau ketik kode barcode</label>
+                </div>
+            </div>
+
+            <!-- Area Input Pencarian Bersih -->
+            <div class="bg-[#FCFBF9] p-5 sm:p-6">
+                <div class="mx-auto max-w-md">
+                    <div class="flex items-center gap-2 text-left">
+                        <div class="relative flex-1 min-w-0">
+                            <input id="pallet-code-input" type="text" name="code" value="{{ code }}" autofocus autocomplete="off"
+                                   placeholder="Scan / ketik kode palet…"
+                                   class="h-11 w-full rounded-full border border-utama/25 bg-white pl-4 pr-10 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                            <button type="submit" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-utama hover:opacity-75 transition cursor-pointer" title="Cek Barcode" aria-label="Cek">
+                                {% icon "search" "h-4 w-4 pointer-events-none" %}
+                            </button>
+                        </div>
+                        <button type="button" id="btn-scan-pallet-code"
+                                class="h-11 pl-1.5 pr-4 shrink-0 inline-flex items-center gap-2 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                                title="Scan QR" aria-label="Scan QR">
+                            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                                </svg>
+                            </span>
+                            <span class="tracking-tight">Scan QR</span>
+                        </button>
+                    </div>
+                    {% if searched and not pallet and not box %}
+                        <div class="mt-4 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-2.5 text-xs text-rose-700 text-left">
+                            Barcode <b class="font-mono">{{ code }}</b> tidak terdaftar sebagai palet maupun muatan.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </form>
+
+        {# ==================== HASIL: MUATAN (BOX) ==================== #}
+        {% if box %}
+            <div class="p-5 sm:p-6">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Detail Muatan</div>
+                        <h3 class="font-mono text-base sm:text-lg font-bold text-utama truncate">{{ box.barcode }}</h3>
+                    </div>
+                    <div class="shrink-0">{% badge box.status %}</div>
+                </div>
+
+                <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2.5 text-xs sm:text-sm">
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Barang</dt><dd class="font-semibold text-gray-900 text-right">{{ box.material.name }}</dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Palet</dt><dd class="font-mono font-semibold text-right">{% if box.pallet %}<a href="{% url 'pallets.check' %}?code={{ box.pallet.barcode }}" class="text-utama hover:underline">{{ box.pallet.barcode }}</a>{% else %}<span class="font-sans text-amber-700">Belum di palet</span>{% endif %}</dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Lokasi</dt><dd class="font-mono font-semibold text-right">{% if box.current_location %}<span class="text-emerald-700">{{ box.current_location.code }} ({{ box.current_location.zone }})</span>{% else %}<span class="font-sans text-amber-700">Staging</span>{% endif %}</dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Batch</dt><dd class="font-mono font-semibold text-gray-800">{{ box.batch_no }}</dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Surat Jalan</dt><dd class="font-semibold"><a class="text-utama hover:underline" href="{% url 'receipts.show' box.receipt.pk %}">{{ box.receipt.delivery_note_no|default:box.receipt.receipt_no }}</a></dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Status QC</dt><dd class="font-semibold text-gray-800">{% if qc %}{{ qc.result|status_label }} · {{ qc.approval_status|status_label }}{% else %}Belum diperiksa{% endif %}</dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Jumlah</dt><dd class="font-mono font-bold text-gray-900">{{ box.qty|idnum }} <span class="font-sans font-normal text-gray-500">{{ box.material.uom }}</span></dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Dialokasikan / Bebas</dt><dd class="font-mono font-semibold text-gray-800">{{ box_allocated|idnum }} / <span class="text-emerald-700">{{ box_free|idnum }}</span></dd></div>
+                    <div class="flex justify-between gap-2 border-b border-gray-50 pb-1.5"><dt class="text-gray-500">Tanggal Terima</dt><dd class="font-mono text-gray-700">{{ box.received_date|date:"d-m-Y" }}</dd></div>
+                </dl>
+            </div>
+
+            {% if box_allocations %}
+                <div class="p-5 sm:p-6">
+                    <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-400">Alokasi Aktif Muatan</h3>
+                    <div class="divide-y divide-gray-100">
+                        {% for a in box_allocations %}
+                            <div class="flex items-center justify-between py-2 text-xs">
+                                <a class="font-medium text-utama hover:underline" href="{% url 'outbound.show' a.item.request.pk %}">{{ a.item.request.request_no }} · {{ a.item.request.department }}</a>
+                                <span class="font-mono font-semibold">{{ a.qty|idnum }} {% badge a.status %}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if handovers %}
+                <div class="p-5 sm:p-6">
+                    <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-400">Riwayat Serah Terima</h3>
+                    <div class="divide-y divide-gray-100">
+                        {% for l in handovers %}
+                            <div class="flex items-center justify-between py-2 text-xs">
+                                <a class="font-medium text-utama hover:underline" href="{% url 'handover.show' l.handover.pk %}">{{ l.handover.number }} · {{ l.handover.request.department }}</a>
+                                <span class="font-mono font-semibold">{{ l.qty|idnum }} {% badge l.status %}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="p-5 sm:p-6">
+                <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">Riwayat Mutasi Muatan</h3>
+                <div class="space-y-2">
+                    {% for m in box_history %}
+                        <div class="rounded-2xl bg-utama/[0.06] px-4 py-3 border border-utama/15 flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-bold text-gray-800">{{ m.type|status_label }}</span>
+                                    {% if m.reference %}<span class="font-mono text-xs text-gray-500">· {{ m.reference }}</span>{% endif %}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500">
+                                    <span class="font-mono">{{ m.created_at|date:"d-m-Y H:i" }}</span>
+                                    {% if m.user %}<span>·</span><span>{{ m.user.name }}</span>{% endif %}
+                                </div>
+                            </div>
+                            <span class="shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums shadow-2xs {% if m.qty < 0 %}bg-[#EC6426] text-white{% else %}bg-[#A4C639] text-[#33401A]{% endif %}">
+                                {{ m.qty|signed }}
+                            </span>
+                        </div>
+                    {% empty %}
+                        <div class="rounded-2xl bg-utama/[0.04] py-5 text-center text-xs text-gray-500 border border-dashed border-utama/20">Belum ada mutasi untuk muatan ini.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        {# ==================== HASIL: PALET ==================== #}
+        {% if pallet and box %}
+            {# Mode Ringkas saat yang discan adalah Muatan/Box (hindari duplikasi box & riwayat mutasi) #}
+            <div class="p-5 sm:p-6 space-y-3">
+                <div class="text-[10.5px] font-bold uppercase tracking-wider text-utama/70">Palet Tempat Muatan Berada</div>
+                <div class="rounded-2xl bg-utama/[0.06] border border-utama/15 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <span class="h-3 w-3 shrink-0 rounded-full {{ pallet.color_style.dot }}"></span>
+                        <span class="font-mono text-sm sm:text-base font-extrabold text-utama">{{ pallet.barcode }}</span>
+                        {% if pallet.location %}
+                            <span class="inline-flex items-center rounded-full bg-[#A4C639] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#33401A] shadow-2xs">{{ pallet.location.code }}</span>
+                        {% elif boxes %}
+                            <span class="inline-flex items-center rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3B2A22] shadow-2xs">Staging</span>
+                        {% endif %}
+                        <span class="text-xs font-semibold text-gray-600">· {{ boxes|length }} muatan ({{ total_qty|idnum }}{% if materials|length == 1 and boxes.0.material.uom %} {{ boxes.0.material.uom }}{% endif %})</span>
+                    </div>
+                    <a href="{% url 'pallets.check' %}?code={{ pallet.barcode }}"
+                       class="inline-flex items-center gap-1 rounded-full bg-[#7A553A] px-3.5 py-1.5 text-xs font-semibold text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition active:scale-95 shrink-0">
+                        <span>Lihat Detail Palet</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                {% if boxes|length > 1 %}
+                    <div class="pt-1">
+                        <div class="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-utama/70">Muatan Lain di Palet Ini</div>
+                        <div class="space-y-1.5">
+                            {% for b in boxes %}
+                                {% if b.id != box.id %}
+                                    <a href="{% url 'pallets.check' %}?code={{ b.barcode }}"
+                                       class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-utama/[0.05] hover:bg-utama/10 border border-utama/15 px-3.5 py-2 text-xs transition">
+                                        <div class="min-w-0">
+                                            <span class="font-mono font-bold text-utama">{{ b.barcode }}</span>
+                                            <span class="text-gray-500 ml-1.5 truncate">{{ b.material.name }}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <span class="font-mono font-bold text-gray-800">{{ b.qty|idnum }} {{ b.material.uom }}</span>
+                                            {% badge b.status %}
+                                        </div>
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        {% elif pallet %}
+            {# Mode Penuh saat yang discan langsung adalah Palet #}
+            <div class="p-5 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <span class="h-3 w-3 shrink-0 rounded-full {{ pallet.color_style.dot }}"></span>
+                        <h3 class="font-mono text-base sm:text-lg font-extrabold text-utama">{{ pallet.barcode }}</h3>
+                        {% if not pallet.is_active %}<span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">Nonaktif</span>
+                        {% elif boxes %}<span class="inline-flex items-center gap-1.5 rounded-full bg-utama px-2.5 py-0.5 text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">Terisi</span>
+                        {% else %}<span class="inline-flex items-center gap-1.5 rounded-full bg-[#64748B] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">Kosong / siap dipakai</span>{% endif %}
+                        {% if pallet.location %}
+                            <span class="inline-flex items-center rounded-full bg-[#A4C639] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#33401A] shadow-2xs">{{ pallet.location.code }}</span>
+                        {% elif boxes %}
+                            <span class="inline-flex items-center rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">Staging</span>
+                        {% endif %}
+                    </div>
+                    {% if boxes|length > 1 %}
+                        <div class="font-mono text-xs sm:text-sm font-bold text-gray-800 whitespace-nowrap">
+                            {{ boxes|length }} <span class="font-sans font-normal text-gray-500">Box</span>
+                            <span class="mx-1 text-gray-300">·</span>
+                            <span class="text-utama">{{ total_qty|idnum }}</span>
+                            {% if materials|length == 1 and boxes.0.material.uom %}
+                                <span class="font-sans font-normal text-gray-500">{{ boxes.0.material.uom }}</span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if boxes %}
+                    <div class="mt-2 text-xs sm:text-sm font-semibold text-gray-800">{{ materials|join:", " }}</div>
+                {% else %}
+                    <p class="mt-2 text-xs sm:text-sm text-gray-500">Palet tidak sedang membawa muatan. Siap dipakai untuk penyimpanan berikutnya.</p>
+                {% endif %}
+            </div>
+
+            {% if allocations %}
+                <div class="p-5 sm:p-6">
+                    <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-500">Alokasi Aktif</h3>
+                    <div class="divide-y divide-utama/10">
+                        {% for a in allocations %}
+                            <div class="flex items-center justify-between py-2 text-xs">
+                                <a class="font-medium text-utama hover:underline" href="{% url 'outbound.show' a.item.request.pk %}">{{ a.item.request.request_no }} · {{ a.item.request.department }} · <span class="font-mono">{{ a.stock_box.barcode }}</span></a>
+                                <span class="font-mono font-semibold">{{ a.qty|idnum }} {% badge a.status %}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {# One View: Isi Palet (Kotak Ringkasan) & Riwayat Mutasi dalam 1 Card #}
+            <div class="p-5 sm:p-6 space-y-6">
+                {# Bagian 1: Isi Palet berbentuk Kotak Ringkasan (maks. 10 per slide) #}
+                <div>
+                    <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500">Isi Palet</h3>
+                        {% if boxes|length > 10 %}
+                            <div class="flex items-center gap-1.5 text-[11px]" id="pallet-boxes-pager">
+                                <span id="pallet-boxes-range" class="font-mono font-semibold text-gray-500 mr-1"></span>
+                                <button type="button" onclick="movePalletSlide('pallet-boxes', -1)" id="pallet-boxes-prev"
+                                        class="h-7 px-2.5 rounded-full border border-utama/20 bg-white font-semibold text-utama hover:bg-utama/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition">
+                                    ‹
+                                </button>
+                                <span id="pallet-boxes-page" class="font-mono font-bold text-utama px-1"></span>
+                                <button type="button" onclick="movePalletSlide('pallet-boxes', 1)" id="pallet-boxes-next"
+                                        class="h-7 px-2.5 rounded-full border border-utama/20 bg-white font-semibold text-utama hover:bg-utama/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition">
+                                    ›
+                                </button>
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% if boxes %}
+                        <style>
+                            #pallet-boxes-list{display:grid;grid-template-columns:1fr;gap:.5rem}
+                            @media (min-width:768px){#pallet-boxes-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+                        </style>
+                        <div id="pallet-boxes-list">
+                            {% for b in boxes %}
+                                <div class="pallet-boxes-item rounded-xl p-2.5 sm:p-3 bg-utama/[0.05] hover:bg-utama/[0.08] border border-utama/15 transition-colors {% if forloop.counter > 10 %}hidden{% endif %}">
+                                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                                        <div class="min-w-0">
+                                            <a class="font-mono text-xs sm:text-sm font-extrabold text-utama hover:underline" href="{% url 'pallets.check' %}?code={{ b.barcode }}">{{ b.barcode }}</a>
+                                            {% if materials|length > 1 %}
+                                                <div class="text-[11px] font-medium text-gray-600 truncate">{{ b.material.name }}</div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="shrink-0">{% badge b.status %}</div>
+                                    </div>
+                                    <dl class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                        <div class="rounded-lg bg-white/85 px-2 py-1 border border-utama/10">
+                                            <dt class="text-[9.5px] leading-tight text-gray-500">Tgl Masuk</dt>
+                                            <dd class="font-mono font-semibold text-gray-800">{{ b.received_date|date:"d-m-Y" }}</dd>
+                                        </div>
+                                        <div class="rounded-lg bg-white/85 px-2 py-1 border border-utama/10">
+                                            <dt class="text-[9.5px] leading-tight text-gray-500">Batch</dt>
+                                            <dd class="font-mono font-semibold text-gray-800 truncate">{{ b.batch_no|default:"-" }}</dd>
+                                        </div>
+                                        <div class="rounded-lg bg-white/85 px-2 py-1 border border-utama/10">
+                                            <dt class="text-[9.5px] leading-tight text-gray-500">No. SJ</dt>
+                                            <dd class="font-mono font-semibold truncate">
+                                                <a class="text-utama hover:underline" href="{% url 'receipts.show' b.receipt.pk %}">{{ b.receipt.delivery_note_no|default:b.receipt.receipt_no }}</a>
+                                            </dd>
+                                        </div>
+                                        <div class="rounded-lg bg-utama/10 px-2 py-1 border border-utama/20">
+                                            <dt class="text-[9.5px] leading-tight text-utama/80 font-semibold">Qty</dt>
+                                            <dd class="font-mono font-extrabold text-utama truncate">
+                                                {{ b.qty|idnum }} <span class="font-sans text-[10px] font-semibold text-utama/80">{{ b.material.uom }}</span>
+                                                {% if b.allocated %}
+                                                    <span class="font-sans text-[9.5px] font-semibold text-[#33401A]">(bebas {{ b.free|idnum }})</span>
+                                                {% endif %}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="rounded-2xl bg-utama/[0.04] px-4 py-5 text-center text-xs text-gray-500 border border-dashed border-utama/20">
+                            Palet sedang kosong, tidak ada muatan aktif.
+                        </div>
+                    {% endif %}
+                </div>
+
+                {# Bagian 2: Riwayat Mutasi Palet #}
+                <div class="pt-5 border-t border-utama/12">
+                    <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-500">Riwayat Mutasi</h3>
+                    <div class="space-y-2">
+                        {% for m in history %}
+                            <div class="rounded-2xl bg-utama/[0.06] px-4 py-3 border border-utama/15 flex flex-wrap items-center justify-between gap-2">
+                                <div class="min-w-0 space-y-0.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-bold text-gray-800">{{ m.type|status_label }}</span>
+                                        {% if m.stock_box %}<span class="font-mono text-xs font-semibold text-utama">{{ m.stock_box.barcode }}</span>{% endif %}
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-x-2 text-[11px] text-gray-500">
+                                        <span class="font-mono">{{ m.created_at|date:"d-m-Y H:i" }}</span>
+                                        {% if m.reference %}<span>·</span><span class="font-mono text-gray-600">Dok: {{ m.reference }}</span>{% endif %}
+                                        {% if m.user %}<span>·</span><span>{{ m.user.name }}</span>{% endif %}
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums shadow-2xs {% if m.qty < 0 %}bg-[#EC6426] text-white{% else %}bg-[#A4C639] text-[#33401A]{% endif %}">
+                                    {{ m.qty|signed }}
+                                </span>
+                            </div>
+                        {% empty %}
+                            <div class="rounded-2xl bg-utama/[0.04] py-5 text-center text-xs text-gray-500 border border-dashed border-utama/20">Belum ada mutasi untuk palet ini.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+<script>
+(function () {
+    const PER_SLIDE = 10;
+    const slideState = {};
+
+    window.movePalletSlide = function (prefix, delta) {
+        const list = document.getElementById(prefix + '-list');
+        if (!list) return;
+        const items = Array.from(list.querySelectorAll('.' + prefix + '-item'));
+        const total = items.length;
+        const totalPages = Math.max(1, Math.ceil(total / PER_SLIDE));
+        const next = Math.min(totalPages, Math.max(1, (slideState[prefix] || 1) + delta));
+        slideState[prefix] = next;
+
+        const start = (next - 1) * PER_SLIDE;
+        const end = start + PER_SLIDE;
+        items.forEach(function (el, idx) {
+            el.classList.toggle('hidden', idx < start || idx >= end);
+        });
+
+        const rangeEl = document.getElementById(prefix + '-range');
+        const pageEl = document.getElementById(prefix + '-page');
+        const prevBtn = document.getElementById(prefix + '-prev');
+        const nextBtn = document.getElementById(prefix + '-next');
+        if (rangeEl) rangeEl.textContent = (start + 1) + '–' + Math.min(end, total) + ' dari ' + total;
+        if (pageEl) pageEl.textContent = 'Slide ' + next + '/' + totalPages;
+        if (prevBtn) prevBtn.disabled = next <= 1;
+        if (nextBtn) nextBtn.disabled = next >= totalPages;
+    };
+
+    if (document.getElementById('pallet-boxes-pager')) {
+        window.movePalletSlide('pallet-boxes', 0);
+    }
+})();
+
+document.getElementById('btn-scan-pallet-code')?.addEventListener('click', function () {
+    const inp = document.getElementById('pallet-code-input');
+    const form = document.getElementById('pallet-check-form');
+    if (window.openScanner && inp) {
+        window.openScanner(function (text) {
+            inp.value = text;
+            if (form) form.submit();
+        });
+    }
+});
+</script>
+{% endblock %}

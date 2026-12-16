@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Dokumen Serah Terima Sampel - {{ h.number }}</title>
+    <style>
+        :root {
+            --role-color: {{ role_color|default:"#b45309" }};
+            --role-hover: color-mix(in srgb, {{ role_color|default:"#b45309" }} 85%, black);
+            --role-bg-tint: color-mix(in srgb, {{ role_color|default:"#b45309" }} 4%, #f8fafc);
+        }
+        * { box-sizing: border-box; }
+        @page {
+            size: A4 portrait;
+            margin: 8mm 10mm;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            width: 100%;
+        }
+        body { font-family: Arial, sans-serif; font-size: 11px; color: #000; padding: 10px; }
+        table { width: 100%; max-width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
+        th { background: #eaeaea; }
+        .c { text-align: center; } .r { text-align: right; } .b { font-weight: bold; }
+        .sig { height: 90px; text-align: center; }
+        .sig img { max-height: 80px; max-width: 100%; }
+        .seal { font-family: monospace; font-size: 9px; color: #555; }
+        .warn { border: 2px solid #c9302c; color: #c9302c; padding: 6px; font-weight: bold; margin-bottom: 8px; }
+
+        /* Toolbar Aksi Atas (No-Print) - Layout Tengah & Berbentuk Circle */
+        .print-toolbar-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 5px auto 20px auto;
+            padding: 8px 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9999px;
+            width: fit-content;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .btn-circle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 18px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            line-height: 1;
+        }
+        .btn-circle svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+        .btn-circle:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .btn-circle:active {
+            transform: scale(0.96);
+        }
+        .btn-circle-print {
+            background: var(--role-color);
+            color: #ffffff;
+        }
+        .btn-circle-print:hover {
+            background: var(--role-hover);
+        }
+        .btn-circle-back {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-circle-back:hover {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+        .btn-circle-excel {
+            background: #5b4b8a;
+            color: #ffffff;
+        }
+        .btn-circle-excel:hover {
+            background: #493b70;
+        }
+
+        @media print { 
+            @page {
+                size: A4 portrait;
+                margin: 8mm 10mm;
+            }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print { display: none !important; } 
+        }
+    </style>
+    <script>
+        window.addEventListener('beforeprint', function () {
+            window._origDocTitle = document.title;
+            document.title = '';
+        });
+        window.addEventListener('afterprint', function () {
+            document.title = window._origDocTitle || '';
+        });
+        window.addEventListener('DOMContentLoaded', function () {
+            setTimeout(function () {
+                window.print();
+            }, 250);
+        });
+
+        function handleGoBack(fallbackUrl) {
+            // Utamakan kembali ke halaman sebelumnya pada tab yang sama
+            if (window.history.length > 1 && document.referrer) {
+                window.history.back();
+                return;
+            }
+            // Jika dibuka di tab baru, tutup tab
+            if (window.opener) {
+                window.close();
+                setTimeout(function () {
+                    window.location.href = fallbackUrl;
+                }, 150);
+                return;
+            }
+            // Fallback langsung ke halaman tujuan
+            window.location.href = fallbackUrl;
+        }
+    </script>
+</head>
+<body>
+    <div class="no-print print-toolbar-container">
+        <button onclick="window.print()" class="btn-circle btn-circle-print group" title="Cetak Dokumen Ini">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+            </svg>
+            <span>Cetak</span>
+        </button>
+        <a href="{% if receipt %}{% url 'receipts.show' receipt.pk %}{% else %}{% url 'qc.sample.show' h.pk %}{% endif %}" onclick="handleGoBack('{% if receipt %}{% url 'receipts.show' receipt.pk %}{% else %}{% url 'qc.sample.show' h.pk %}{% endif %}'); return false;" class="btn-circle btn-circle-back" title="Kembali ke Dokumen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Kembali</span>
+        </a>
+    </div>
+
+    <table>
+        <tr>
+            <td width="35%" class="c b" style="font-size: 13px; padding: 10px;">NAMA PERUSAHAAN</td>
+            <td class="c b" style="font-size: 14px;">DOKUMEN SERAH TERIMA SAMPEL<br>GUDANG ↔ QUALITY CONTROL</td>
+            <td width="25%" class="c">No. <b>{{ h.number }}</b><br>{{ h.created_at|date:"d-m-Y" }}</td>
+        </tr>
+    </table>
+
+    {% if problems %}<div class="warn">PERINGATAN: data dokumen serah terima sampel tidak lagi sesuai dengan segelnya.{% for p in problems %}<div>{{ p }}</div>{% endfor %}</div>{% endif %}
+
+    <table>
+        <tr><td width="22%" class="b">No. Surat Jalan</td><td width="28%">{{ receipt.delivery_note_no|default:receipt.receipt_no }}</td><td width="22%" class="b">Barang</td><td>{{ receipt.material.name }} ({{ receipt.material.code }})</td></tr>
+        <tr><td class="b">Supplier</td><td>{{ receipt.supplier.name }}</td><td class="b">No. PO</td><td>{{ receipt.po_number|default:"-" }}</td></tr>
+        <tr><td class="b">Status</td><td colspan="3">{% if h.status == 'diterima' %}SELESAI{% elif h.status == 'selisih' %}SELISIH{% else %}MENUNGGU PENYERAHAN GUDANG{% endif %}</td></tr>
+    </table>
+
+    <table>
+        <thead><tr><th>No</th><th>Batch</th><th>Jumlah batch</th><th>Diminta QC ({{ uom }})</th><th>Diserahkan gudang ({{ uom }})</th><th>Catatan</th></tr></thead>
+        <tbody>
+        {% for l in lines %}
+            <tr><td class="c">{{ forloop.counter }}</td><td>{{ l.batch_no }}</td><td class="r">{{ l.batch_qty|idnum }}</td><td class="r">{{ l.qty_sent|idnum }}</td>
+                <td class="r">{% if l.qty_received is None %}-{% else %}{{ l.qty_received|idnum }}{% endif %}</td><td>{{ l.note }}</td></tr>
+        {% endfor %}
+            <tr class="b"><td colspan="3" class="r">TOTAL</td><td class="r">{{ h.sent_qty|idnum }}</td><td class="r">{{ h.received_qty|idnum }}</td><td></td></tr>
+        </tbody>
+    </table>
+
+    {% if h.sender_note %}<p><b>Catatan QC:</b> {{ h.sender_note }}</p>{% endif %}
+    {% if h.receiver_note %}<p><b>Catatan gudang:</b> {{ h.receiver_note }}</p>{% endif %}
+
+    <table style="margin-top: 15px;">
+        <tr class="c" style="background: #f1f1f3; font-weight: bold;">
+            <td width="50%">Diminta oleh (QC)</td>
+            <td width="50%">Diserahkan oleh (Gudang)</td>
+        </tr>
+        <tr>
+            <td class="sig" style="height: 85px; vertical-align: middle; text-align: center; padding: 6px;">
+                {% if h.sender_signature and h.sender_signature != 'SYSTEM' %}
+                    <img src="{{ h.sender_signature }}" alt="TTD {{ h.sender_name }}" style="max-height: 75px; max-width: 180px; margin: 0 auto; display: block; object-fit: contain;">
+                {% elif h.sender and h.sender.signature %}
+                    <img src="{{ h.sender.signature.url }}" alt="TTD {{ h.sender_name }}" style="max-height: 75px; max-width: 180px; margin: 0 auto; display: block; object-fit: contain;">
+                {% else %}
+                    <div style="height: 60px;"></div>
+                {% endif %}
+            </td>
+            <td class="sig" style="height: 85px; vertical-align: middle; text-align: center; padding: 6px;">
+                {% if h.receiver_signature and h.receiver_signature != 'SYSTEM' %}
+                    <img src="{{ h.receiver_signature }}" alt="TTD {{ h.receiver_name }}" style="max-height: 75px; max-width: 180px; margin: 0 auto; display: block; object-fit: contain;">
+                {% elif h.receiver and h.receiver.signature %}
+                    <img src="{{ h.receiver.signature.url }}" alt="TTD {{ h.receiver_name }}" style="max-height: 75px; max-width: 180px; margin: 0 auto; display: block; object-fit: contain;">
+                {% else %}
+                    <div style="height: 60px;"></div>
+                {% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="c" style="padding: 8px 6px;">
+                <b>( {% firstof h.sender.name h.sender_name '...................................' %} )</b>
+            </td>
+            <td class="c" style="padding: 8px 6px;">
+                <b>( {% firstof h.receiver.name h.receiver_name '...................................' %} )</b>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

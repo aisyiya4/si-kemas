@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Bukti Serah Terima {{ req.request_no|default:h.number }}{% endblock %}
+{% block heading %}Bukti Serah Terima {{ req.request_no|default:h.number }}{% endblock %}
+
+{% block content %}
+{# Sub-navigasi Kembali Berbentuk Pill (Sama seperti Permintaan Produksi) #}
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
+    <a href="{% url 'handover.index' %}" class="inline-flex items-center gap-1.5 rounded-full border border-utama/20 bg-white hover:bg-utama/5 px-3.5 py-1.5 text-xs font-bold text-utama shadow-2xs transition active:scale-95">
+        <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        <span>Kembali</span>
+    </a>
+    <a href="{% url 'requests.show' req.pk %}" class="inline-flex items-center gap-1.5 rounded-full border border-utama/20 bg-white hover:bg-utama/5 px-3.5 py-1.5 text-xs font-bold text-utama shadow-2xs transition active:scale-95">
+        {% icon "file-text" "h-3.5 w-3.5 shrink-0" %}
+        <span>Detail Permintaan</span>
+    </a>
+</div>
+
+{% if problems %}
+<div class="mb-4 rounded-2xl border border-[#EC6426]/40 bg-[#EC6426]/12 p-3 sm:p-4 text-xs sm:text-sm text-[#7C2D12] shadow-2xs flex items-start gap-2.5">
+    <span class="grid h-7 w-7 place-items-center rounded-lg bg-[#EC6426] text-white shrink-0">
+        {% icon "alert-triangle" "h-4 w-4" %}
+    </span>
+    <div>
+        <b class="font-extrabold text-[#7C2D12] block mb-0.5">PERINGATAN: data berita acara tidak lagi sesuai dengan segel kriptografi</b>
+        {% for p in problems %}<span class="block text-[#9A3412] text-xs">{{ p }}</span>{% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-start">
+    <!-- ======================================================== -->
+    <!-- BENTO 1: Header Warna Role & Ringkasan Rekonsiliasi      -->
+    <!-- ======================================================== -->
+    <div class="ui-card col-span-1 md:col-span-2 lg:col-span-12 !rounded-3xl !p-0 shadow-xs overflow-hidden">
+        <div class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2" style="background-color: var(--utama);">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/15" style="color: var(--morph-ink);">
+                    {% icon "clipboard-check" "h-4 w-4" %}
+                </span>
+                <div class="min-w-0">
+                    <h2 class="text-sm sm:text-base font-extrabold tracking-tight truncate">Rekonsiliasi Serah Terima</h2>
+                    <p class="text-[11px] {% if role_dark_text %}text-gray-800/80{% else %}text-white/80{% endif %} truncate">
+                        <b>{{ req.request_no }}</b> · {{ req.department }} · {{ req.requested_by.name }}
+                    </p>
+                </div>
+            </div>
+            <div class="shrink-0">
+                {% if h.status == 'selesai' %}<span class="inline-flex items-center gap-1 rounded-full bg-[#A4C639] text-[#33401A] font-extrabold px-3 py-1 text-[11px] shadow-2xs">✓ Fisik Sesuai</span>
+                {% elif h.status == 'selisih' %}<span class="inline-flex items-center gap-1 rounded-full bg-[#EC6426] text-white font-extrabold px-3 py-1 text-[11px] shadow-2xs animate-pulse">Ada Selisih</span>
+                {% elif h.status == 'selisih_selesai' %}<span class="inline-flex items-center gap-1 rounded-full bg-[#2D7766] text-white font-extrabold px-3 py-1 text-[11px] shadow-2xs">Selisih Selesai</span>
+                {% else %}{% badge h.status %}{% endif %}
+            </div>
+        </div>
+
+        <div class="p-3.5 sm:p-5 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4 text-center">
+            <div class="rounded-2xl bg-utama/[0.07] p-3 border border-utama/15">
+                <div class="text-[10px] uppercase tracking-wider font-extrabold text-utama/80">Dikirim Gudang</div>
+                <div class="text-xl sm:text-2xl font-black font-mono text-gray-900 mt-0.5">{{ h.expected_boxes }}<small class="text-xs font-semibold text-gray-500 font-sans"> koli</small></div>
+                <div class="text-[11px] font-bold text-utama mt-0.5">{{ h.expected_qty|idnum }} unit</div>
+            </div>
+            <div class="rounded-2xl bg-[#3451A3]/[0.08] p-3 border border-[#3451A3]/20">
+                <div class="text-[10px] uppercase tracking-wider font-extrabold text-[#3451A3]">Dihitung Produksi</div>
+                {% if h.status == 'dikirim' %}
+                    <div class="text-xl sm:text-2xl font-black font-mono text-gray-400 mt-0.5">—</div>
+                    <div class="text-[11px] font-semibold text-[#7A553A] mt-0.5">Menunggu konfirmasi</div>
+                {% else %}
+                    <div class="text-xl sm:text-2xl font-black font-mono text-gray-900 mt-0.5">{{ h.counted_boxes }}<small class="text-xs font-semibold text-gray-500 font-sans"> koli</small></div>
+                    <div class="text-[11px] font-bold text-[#3451A3] mt-0.5">{{ h.counted_qty|idnum }} unit</div>
+                {% endif %}
+            </div>
+            <div class="rounded-2xl p-3 border {% if h.missing_boxes %}bg-[#EC6426]/12 border-[#EC6426]/35 text-[#9A3412]{% else %}bg-[#A4C639]/20 border-[#A4C639]/45 text-[#33401A]{% endif %}">
+                <div class="text-[10px] uppercase tracking-wider font-extrabold">Selisih Muatan</div>
+                <div class="text-xl sm:text-2xl font-black font-mono mt-0.5">{% if h.status == 'dikirim' %}—{% else %}{{ h.missing_boxes }}{% endif %}</div>
+                <div class="text-[11px] font-bold mt-0.5">{{ h.missing_qty|idnum }} unit</div>
+            </div>
+            <div class="rounded-2xl bg-[#F8A91F]/16 p-3 border border-[#F8A91F]/35">
+                <div class="text-[10px] uppercase tracking-wider font-extrabold text-[#632713]">Muatan Asing</div>
+                <div class="text-xl sm:text-2xl font-black font-mono text-[#3B2A22] mt-0.5">{{ extras|length }}</div>
+                <div class="text-[11px] font-semibold text-[#7A553A] mt-0.5">Tidak terdaftar</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- BENTO 2: Rincian Dokumen & Daftar Muatan Fisik          -->
+    <!-- ======================================================== -->
+    <div class="ui-card col-span-1 md:col-span-2 lg:col-span-8 !rounded-3xl shadow-xs !p-3.5 sm:!p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-utama/12">
+            <div>
+                <h3 class="text-sm font-extrabold text-gray-900">Rincian Bon Muatan Barang</h3>
+                <div class="text-[11px] text-gray-500 mt-0.5">
+                    <b>{{ req.request_no }}</b> · Dept: {{ req.department }} · Pemohon: <b>{{ req.requested_by.name }}</b>
+                </div>
+            </div>
+            <span class="rounded-full bg-[#3451A3] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#F0F7FB] shadow-2xs">
+                {{ lines|length }} muatan
+            </span>
+        </div>
+
+        {% if h.receiver_note %}
+            <div class="rounded-2xl bg-[#F8A91F]/16 border border-[#F8A91F]/40 px-3.5 py-2.5 text-xs text-[#632713]">
+                <b>Catatan penerima:</b> {{ h.receiver_note }}
+            </div>
+        {% endif %}
+
+        {# Tampilan Mobile Ringkas (Tanpa Terpotong Horizontal) #}
+        <div class="md:hidden space-y-2">
+            {% for l in lines %}
+            <div class="rounded-2xl border p-3 space-y-1.5 {% if l.status == 'selisih' or l.status == 'hilang' %}border-[#EC6426]/35 bg-[#EC6426]/10{% else %}border-utama/15 bg-white{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-xs font-extrabold text-gray-900 truncate">{{ l.barcode }}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="font-mono text-xs font-extrabold text-gray-900">{{ l.qty|idnum }}</span>
+                        {% badge l.status %}
+                    </div>
+                </div>
+                <div class="text-xs font-semibold text-gray-700 leading-snug break-words">{{ l.material.name }}</div>
+                {% if l.resolution_note or l.received_at or can_resolve and l.status == 'selisih' %}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-utama/10 text-[11px] text-gray-500">
+                    <span>{% if l.resolution_note %}{{ l.resolution_note }}{% elif l.received_at %}Diterima {{ l.received_at|date:"H:i" }}{% endif %}</span>
+                    {% if can_resolve and l.status == 'selisih' %}
+                        <button class="rounded-full bg-utama px-3 py-1 text-[11px] font-bold shadow-2xs cursor-pointer" style="color: var(--morph-ink);" data-resolve="{{ l.pk }}" data-code="{{ l.barcode }}">Selesaikan</button>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+            {% for x in extras %}
+            <div class="rounded-2xl border border-[#F8A91F]/45 bg-[#F8A91F]/16 p-3 text-xs text-[#632713]">
+                <div class="font-mono font-bold">{{ x.barcode }}</div>
+                <div class="text-[11px] mt-0.5">Muatan asing dipindai produksi ({{ x.scanned_at|date:"H:i" }})</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {# Tampilan Tabel Desktop #}
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] font-semibold uppercase tracking-wider" style="background-color: var(--utama);">
+                        <th class="py-2.5 pl-3.5 pr-3 rounded-l-xl">Muatan</th>
+                        <th class="py-2.5 px-3">Barang</th>
+                        <th class="py-2.5 px-3 text-right">Qty</th>
+                        <th class="py-2.5 px-3">Status</th>
+                        <th class="py-2.5 px-3">Keterangan</th>
+                        {% if can_resolve %}<th class="py-2.5 pr-3.5 text-right rounded-r-xl">Aksi</th>{% else %}<th class="rounded-r-xl py-2.5 pr-3.5"></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-utama/10">
+                {% for l in lines %}
+                    <tr class="{% if l.status == 'selisih' or l.status == 'hilang' %}bg-[#EC6426]/10{% else %}hover:bg-utama/[0.04]{% endif %} transition">
+                        <td class="px-3 py-2.5 font-mono text-xs font-bold text-gray-900">{{ l.barcode }}</td>
+                        <td class="px-3 py-2.5 text-xs text-gray-800 font-semibold">{{ l.material.name }}</td>
+                        <td class="px-3 py-2.5 text-right font-mono font-bold text-gray-900">{{ l.qty|idnum }}</td>
+                        <td class="px-3 py-2.5">{% badge l.status %}</td>
+                        <td class="px-3 py-2.5 text-xs text-gray-500">{% if l.resolution_note %}{{ l.resolution_note }}{% elif l.received_at %}diterima {{ l.received_at|date:"H:i" }}{% endif %}</td>
+                        {% if can_resolve %}
+                        <td class="px-3 py-2.5 text-right">
+                            {% if l.status == 'selisih' %}
+                                <button class="rounded-full bg-utama px-3 py-1 text-xs font-bold shadow-2xs hover:opacity-90 transition cursor-pointer" style="color: var(--morph-ink);" data-resolve="{{ l.pk }}" data-code="{{ l.barcode }}">Selesaikan</button>
+                            {% endif %}
+                        </td>
+                        {% else %}
+                        <td></td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+                {% for x in extras %}
+                    <tr class="bg-[#F8A91F]/16">
+                        <td class="px-3 py-2.5 font-mono text-xs font-bold text-[#632713]">{{ x.barcode }}</td>
+                        <td colspan="4" class="px-3 py-2.5 text-xs text-[#632713]">Muatan asing dipindai produksi ({{ x.scanned_at|date:"H:i" }})</td>
+                        <td></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if can_receive %}
+        <div class="flex flex-wrap items-center gap-2 pt-1 no-print">
+            <a href="{% url 'handover.receive' req.pk %}" class="inline-flex items-center gap-1.5 rounded-full bg-utama px-5 py-2.5 text-xs font-extrabold shadow-xs hover:opacity-90 transition active:scale-95 cursor-pointer" style="background-color: var(--utama); color: var(--morph-ink);">
+                {% icon "check-circle" "h-4 w-4 shrink-0" %}
+                <span>Hitung &amp; Terima Barang</span>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- BENTO 3: Checklist SOP & Otorisasi Pengirim / Penerima   -->
+    <!-- ======================================================== -->
+    <div class="col-span-1 md:col-span-2 lg:col-span-4 space-y-4">
+        <!-- Checklist Bon Packing -->
+        <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-utama/12">
+                <h3 class="text-sm font-extrabold text-gray-900 flex items-center gap-2">
+                    <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-utama text-white" style="background-color: var(--utama); color: var(--morph-ink);">
+                        {% icon "check-circle" "h-4 w-4" %}
+                    </span>
+                    <span>Checklist Bon Packing</span>
+                </h3>
+                <span class="rounded-full bg-[#3451A3]/12 px-2 py-0.5 font-mono text-[10px] font-bold text-[#3451A3]">SOP</span>
+            </div>
+            <div class="rounded-2xl border border-utama/15 bg-white divide-y divide-utama/10 overflow-hidden text-xs">
+                <div class="flex items-center justify-between px-3 py-2">
+                    <span class="font-semibold text-gray-800">1. Tidak terdapat cacat</span>
+                    {% if h.chk_no_defect %}<span class="rounded-full bg-[#A4C639] px-2 py-0.5 text-[10.5px] font-bold text-[#33401A]">✓ Sesuai</span>{% elif h.checklist_checked_at %}<span class="rounded-full bg-[#EC6426] px-2 py-0.5 text-[10.5px] font-bold text-white">✗ Tidak</span>{% else %}<span class="text-gray-400 text-[11px]">Belum</span>{% endif %}
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                    <span class="font-semibold text-gray-800">2. Jumlah fisik sesuai</span>
+                    {% if h.chk_qty_match %}<span class="rounded-full bg-[#A4C639] px-2 py-0.5 text-[10.5px] font-bold text-[#33401A]">✓ Sesuai</span>{% elif h.checklist_checked_at %}<span class="rounded-full bg-[#EC6426] px-2 py-0.5 text-[10.5px] font-bold text-white">✗ Tidak</span>{% else %}<span class="text-gray-400 text-[11px]">Belum</span>{% endif %}
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                    <span class="font-semibold text-gray-800">3. Tidak ada hama</span>
+                    {% if h.chk_no_pest %}<span class="rounded-full bg-[#A4C639] px-2 py-0.5 text-[10.5px] font-bold text-[#33401A]">✓ Sesuai</span>{% elif h.checklist_checked_at %}<span class="rounded-full bg-[#EC6426] px-2 py-0.5 text-[10.5px] font-bold text-white">✗ Tidak</span>{% else %}<span class="text-gray-400 text-[11px]">Belum</span>{% endif %}
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                    <span class="font-semibold text-gray-800">4. Bersih kotoran &amp; najis</span>
+                    {% if h.chk_clean_halal %}<span class="rounded-full bg-[#A4C639] px-2 py-0.5 text-[10.5px] font-bold text-[#33401A]">✓ Sesuai</span>{% elif h.checklist_checked_at %}<span class="rounded-full bg-[#EC6426] px-2 py-0.5 text-[10.5px] font-bold text-white">✗ Tidak</span>{% else %}<span class="text-gray-400 text-[11px]">Belum</span>{% endif %}
+                </div>
+            </div>
+            {% if h.checklist_checked_at %}
+                <div class="text-[10.5px] text-gray-500 text-right">Diverifikasi: {{ h.checklist_checked_at|date:"d/m/Y H:i" }}</div>
+            {% endif %}
+        </div>
+
+        <!-- Pengirim — Gudang -->
+        <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-2">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-utama pb-2 border-b border-utama/12">Pengirim — Gudang</h3>
+            {% if h.sender_signature %}
+                <img class="sig-img max-h-16 object-contain bg-white p-1.5 rounded-xl border border-utama/15" src="{{ h.sender_signature }}" alt="Tanda tangan pengirim">
+            {% elif h.sender and h.sender.signature %}
+                <img class="sig-img max-h-16 object-contain bg-white p-1.5 rounded-xl border border-utama/15" src="{{ h.sender.signature.url }}" alt="Tanda tangan pengirim">
+            {% endif %}
+            <div class="text-sm font-extrabold text-gray-900">{{ h.sender_name|default:"—" }}</div>
+            <div class="text-[11px] text-gray-500">Shift {{ h.sender_shift|default:"—" }} · {{ h.sender_signed_at|date:"d/m/Y H:i:s" }}</div>
+            {% if h.sender_seal %}
+                <div class="rounded-xl bg-[#2D7766]/10 border border-[#2D7766]/25 p-2.5 text-xs text-[#1B4D42] flex items-center gap-2">
+                    {% icon "check-circle" "h-4 w-4 text-[#2D7766] shrink-0" %}
+                    <div class="min-w-0">
+                        <b class="text-[10px] uppercase tracking-wider block">Segel Pengirim</b>
+                        <code class="text-[10px] font-mono text-[#2D7766] block truncate">{{ h.sender_seal|slice:":32" }}…</code>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Penerima — Produksi -->
+        <div class="ui-card !rounded-3xl shadow-xs !p-4 sm:!p-5 space-y-2">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-[#3451A3] pb-2 border-b border-utama/12">Penerima — Produksi</h3>
+            {% if h.receiver_name or h.receiver_signature %}
+                {% if h.receiver_signature %}
+                    <img class="sig-img max-h-16 object-contain bg-white p-1.5 rounded-xl border border-utama/15" src="{{ h.receiver_signature }}" alt="Tanda tangan penerima">
+                {% elif h.receiver and h.receiver.signature %}
+                    <img class="sig-img max-h-16 object-contain bg-white p-1.5 rounded-xl border border-utama/15" src="{{ h.receiver.signature.url }}" alt="Tanda tangan penerima">
+                {% endif %}
+                <div class="text-sm font-extrabold text-gray-900">{{ h.receiver_name }}</div>
+                <div class="text-[11px] text-gray-500">Shift {{ h.receiver_shift|default:"—" }} · {{ h.receiver_signed_at|date:"d/m/Y H:i:s" }}</div>
+                {% if h.final_seal %}
+                    <div class="rounded-xl bg-[#2D7766]/10 border border-[#2D7766]/25 p-2.5 text-xs text-[#1B4D42] flex items-center gap-2">
+                        {% icon "check-circle" "h-4 w-4 text-[#2D7766] shrink-0" %}
+                        <div class="min-w-0">
+                            <b class="text-[10px] uppercase tracking-wider block">Segel Akhir Terverifikasi</b>
+                            <code class="text-[10px] font-mono text-[#2D7766] block truncate">{{ h.final_seal|slice:":32" }}…</code>
+                        </div>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="p-3 rounded-2xl bg-[#F8A91F]/16 border border-[#F8A91F]/40 text-[#632713] text-xs flex items-center gap-2">
+                    <span class="h-2 w-2 rounded-full bg-[#F8A91F] animate-pulse shrink-0"></span>
+                    <span>Menunggu konfirmasi dan perhitungan fisik dari tim produksi.</span>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if can_resolve %}
+<script>
+document.querySelectorAll('[data-resolve]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+        var code = b.dataset.code, note = prompt('Catatan penyelesaian untuk muatan ' + code + ' (min. 5 karakter):');
+        if (!note) return;
+        var body = { note: note };
+        {% if can_write_off %}
+        if (confirm('OK = muatan DITEMUKAN kembali di gudang (scan ulang).\nBatal = nyatakan HILANG (hapus stok).')) {
+            body.decision = 'ditemukan'; body.barcode = prompt('Pindai/ketik barcode ' + code + ' untuk membuktikan muatan kembali:') || '';
+        } else { body.decision = 'hilang'; }
+        {% else %}
+        body.decision = 'ditemukan'; body.barcode = prompt('Pindai/ketik barcode ' + code + ' untuk membuktikan muatan kembali:') || '';
+        {% endif %}
+        var r = await WMS.post("{% url 'handover.resolve' h.pk 0 %}".replace('/0/', '/' + b.dataset.resolve + '/'), body);
+        WMS.toast({ level: r.ok ? 'ok' : 'danger', title: r.data.message || 'Gagal' });
+        if (r.ok) setTimeout(function () { location.reload(); }, 700);
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

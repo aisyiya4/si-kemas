@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Pengguna{% endblock %}
+{% block heading %}{% if target.pk %}Ubah Pengguna{% else %}Tambah Pengguna{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-4">
+    <!-- Navigasi Kembali Tunggal -->
+    <div>
+        <a href="{% url 'users.index' %}"
+           class="inline-flex items-center gap-2 rounded-full border border-utama/20 bg-white/90 px-4 py-2 text-xs font-bold text-utama shadow-2xs hover:bg-utama hover:text-white transition active:scale-95 cursor-pointer">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Kembali ke Daftar Pengguna</span>
+        </a>
+    </div>
+
+    <form id="user-form" method="POST" action="{% if target.pk %}{% url 'users.edit' target.pk %}{% else %}{% url 'users.create' %}{% endif %}"
+          class="ui-card !rounded-3xl !p-5 sm:!p-6 shadow-sm ring-1 ring-utama/20 space-y-5">
+        {% csrf_token %}
+
+        <!-- Header Kartu -->
+        <div class="flex items-center justify-between gap-3 pb-4 border-b border-utama/15">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-utama shadow-xs font-extrabold text-sm" style="color: var(--morph-ink);">
+                    {% if target.pk %}
+                        {{ target.name|default:target.username|slice:":2"|upper }}
+                    {% else %}
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                    {% endif %}
+                </div>
+                <div class="min-w-0">
+                    <h2 class="text-base font-extrabold text-gray-900 truncate">
+                        {% if target.pk %}Ubah Pengguna{% else %}Tambah Pengguna Baru{% endif %}
+                    </h2>
+                    <p class="text-xs text-gray-500 truncate">
+                        {% if target.pk %}Perbarui identitas, role akses, dan status akun.{% else %}Buat akun staf baru untuk akses SI-KEMAS.{% endif %}
+                    </p>
+                </div>
+            </div>
+            {% if target.pk %}
+                {% if target.is_active %}
+                    <span class="shrink-0 rounded-full bg-[#2D7766] text-white px-3 py-1 text-[11px] font-bold shadow-2xs">✓ Aktif</span>
+                {% else %}
+                    <span class="shrink-0 rounded-full bg-[#EC6426] text-white px-3 py-1 text-[11px] font-bold shadow-2xs">Nonaktif</span>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Identitas: Nama & Username -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label for="name-input" class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Nama Lengkap</label>
+                <input id="name-input" name="name" value="{{ form.name.value|default_if_none:'' }}" required placeholder="Contoh: Agus Wibowo"
+                       class="w-full rounded-2xl border border-utama/20 bg-white/95 px-4 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20 transition">
+                {% if form.name.errors %}
+                    <p class="mt-1.5 text-xs font-semibold text-red-600">{{ form.name.errors.0 }}</p>
+                {% endif %}
+            </div>
+            <div>
+                <label for="username-input" class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Username</label>
+                <input id="username-input" name="username" type="text" autocomplete="off" placeholder="Contoh: agus"
+                       value="{{ form.username.value|default_if_none:'' }}" required
+                       class="w-full rounded-2xl border {% if form.username.errors %}border-red-500 ring-2 ring-red-200{% else %}border-utama/20{% endif %} bg-white/95 px-4 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20 transition">
+                <p id="username-feedback" class="mt-1.5 text-xs font-semibold {% if form.username.errors %}text-red-600{% else %}hidden{% endif %}">
+                    {% if form.username.errors %}{{ form.username.errors.0 }}{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- Role Akses -->
+        {% if is_self %}<input type="hidden" name="role" value="{{ target.role }}">{% endif %}
+        <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-utama/80 mb-1.5">Role Hak Akses</label>
+            <select {% if not is_self %}name="role"{% else %}disabled{% endif %}
+                    class="w-full rounded-2xl border border-utama/20 bg-white/95 px-4 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20 transition">
+                {% for k, l in roles.items %}<option value="{{ k }}" {% if form.role.value == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+            {% if is_self %}
+                <p class="mt-1.5 text-[11px] text-gray-500">Role akun Anda sendiri tidak dapat diubah dari halaman ini.</p>
+            {% endif %}
+        </div>
+
+        <!-- Info Password -->
+        <div class="flex items-start gap-3 rounded-2xl border border-[#3451A3]/25 bg-[#3451A3]/10 p-3.5 text-xs text-[#1E3370]">
+            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-[#3451A3] text-white shadow-2xs">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </span>
+            <p class="leading-relaxed">
+                {% if target.pk %}
+                    Password tidak diubah di sini. Gunakan tombol <b>Reset password</b> di daftar pengguna untuk mengembalikan ke password default (<code class="rounded bg-white/80 px-1.5 py-0.5 font-mono font-bold text-[#3451A3]">{{ default_password }}</code>).
+                {% else %}
+                    Pengguna baru otomatis memakai password default <code class="rounded bg-white/80 px-1.5 py-0.5 font-mono font-bold text-[#3451A3]">{{ default_password }}</code> dan langsung diarahkan untuk mengganti password saat login pertama.
+                {% endif %}
+            </p>
+        </div>
+
+        <!-- Toggle Status Akun -->
+        {% if not is_self %}
+            <div class="rounded-2xl border border-utama/15 bg-white/95 p-4 shadow-2xs flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <div class="text-sm font-bold text-gray-900">Status Akun Aktif</div>
+                    <p class="mt-0.5 text-xs text-gray-500">
+                        {% if target.pk and not target.is_active %}
+                            <span class="font-semibold text-[#EC6426]">Akun sedang nonaktif.</span> Aktifkan toggle untuk mengizinkan login kembali.
+                        {% else %}
+                            Matikan toggle jika ingin menonaktifkan akses login pengguna ini.
+                        {% endif %}
+                    </p>
+                </div>
+                <label class="relative inline-flex shrink-0 items-center cursor-pointer select-none">
+                    <input type="checkbox" name="is_active" value="on" {% if form.is_active.value %}checked{% endif %} class="sr-only peer">
+                    <div class="h-6 w-11 rounded-full bg-gray-300 peer-checked:bg-[#2D7766] transition-colors duration-200 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform after:duration-200 peer-checked:after:translate-x-5"></div>
+                </label>
+            </div>
+        {% endif %}
+
+        <!-- Tombol Simpan -->
+        <div class="flex items-center justify-end pt-2 border-t border-utama/15">
+            <button id="user-submit-btn" type="submit"
+                    class="inline-flex items-center justify-center gap-2 rounded-full bg-utama px-6 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 hover:brightness-105 active:scale-95 cursor-pointer">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span>{% if target.pk %}Simpan Perubahan{% else %}Tambah Pengguna{% endif %}</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+{{ existing_users|json_script:"existing-users-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const input = document.getElementById('username-input');
+    const feedback = document.getElementById('username-feedback');
+    const submitBtn = document.getElementById('user-submit-btn');
+    const dataEl = document.getElementById('existing-users-data');
+    if (!input || !feedback || !dataEl) return;
+
+    let existingUsers = [];
+    try {
+        existingUsers = JSON.parse(dataEl.textContent || '[]');
+    } catch (e) {
+        existingUsers = [];
+    }
+
+    function validateUsername() {
+        const raw = (input.value || '').trim();
+
+        if (!raw) {
+            input.setCustomValidity('');
+            feedback.classList.add('hidden');
+            feedback.textContent = '';
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
+
+        const rawBare = raw.replace(/^@/, '').toLowerCase();
+        const taken = existingUsers.find(u => {
+            const uBare = (u.username || '').trim().replace(/^@/, '').toLowerCase();
+            return uBare === rawBare;
+        });
+        if (taken) {
+            const msg = 'Username "' + raw + '" sudah digunakan oleh ' + taken.name + '. Silakan gunakan username lain.';
+            input.setCustomValidity(msg);
+            feedback.textContent = msg;
+            feedback.className = 'mt-1 text-xs font-semibold text-red-600';
+            if (submitBtn) submitBtn.disabled = true;
+        } else {
+            input.setCustomValidity('');
+            feedback.textContent = '';
+            feedback.className = 'mt-1 text-xs font-semibold hidden';
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    }
+
+    input.addEventListener('input', validateUsername);
+    input.addEventListener('change', validateUsername);
+})();
+</script>
+{% endblock %}

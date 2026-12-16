@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Label QR — Palet</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <style>
+        @page {
+            size: 8cm 5cm;
+            margin: 0;
+        }
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "San Francisco", "Segoe UI", Roboto, sans-serif; 
+            margin: 16px 20px; 
+            background: #f8fafc; 
+            color: #0f172a; 
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .bar { 
+            margin: 0 auto 24px auto; 
+            width: fit-content;
+            max-width: calc(100vw - 32px);
+            display: flex; 
+            gap: 14px; 
+            align-items: center; 
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 8px 18px; 
+            border-radius: 9999px; 
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.03);
+            position: sticky;
+            top: 14px;
+            z-index: 100;
+        }
+        .v-divider {
+            width: 1px;
+            height: 20px;
+            background: #e2e8f0;
+            display: inline-block;
+        }
+        .btn-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .btn-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            text-decoration: none;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .btn-icon:active {
+            transform: scale(0.92);
+        }
+        .btn-back { 
+            color: #475569; 
+            border: 1px solid #cbd5e1; 
+            background: #ffffff; 
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .btn-back svg {
+            width: 17px;
+            height: 17px;
+            transition: transform 0.2s ease;
+        }
+        .btn-back:hover { 
+            background: #f1f5f9; 
+            border-color: #94a3b8;
+            color: #0f172a; 
+            transform: translateX(-1.5px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+        }
+        .btn-print { 
+            border: none; 
+            background: linear-gradient(135deg, #B282BF 0%, #8E5F9C 100%); 
+            color: #111827; 
+            box-shadow: 0 3px 10px -1px rgba(178, 130, 191, 0.4), 0 1px 3px -1px rgba(178, 130, 191, 0.2); 
+        }
+        .btn-print svg {
+            width: 17px;
+            height: 17px;
+            stroke-width: 2.2;
+        }
+        .btn-print:hover { 
+            background: linear-gradient(135deg, #C095CC 0%, #9E6DAC 100%); 
+            transform: translateY(-1.5px);
+            box-shadow: 0 5px 14px -1px rgba(178, 130, 191, 0.5);
+        }
+        .bar-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        /* BADGES */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5.5px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0.2px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+            user-select: none;
+            transition: transform 0.15s ease;
+        }
+        .badge:hover {
+            transform: translateY(-0.5px);
+        }
+        .badge-icon {
+            width: 13px;
+            height: 13px;
+            flex-shrink: 0;
+        }
+        .badge-purple {
+            background: #F5EFF7;
+            color: #6E3F7D;
+            border-color: #DFCBE6;
+        }
+        .badge-emerald {
+            background: #ecfdf5;
+            color: #0F4A42;
+            border-color: #a7f3d0;
+        }
+        .badge-neutral {
+            background: #f1f5f9;
+            color: #475569;
+            border-color: #e2e8f0;
+        }
+
+        /* LABEL CARD & BADGE */
+        .label-card {
+            position: relative;
+            width: 8cm;
+            height: 5cm;
+            display: inline-block;
+        }
+        .screen-badge {
+            position: absolute;
+            top: -10px;
+            right: 12px;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2.5px 8px;
+            border-radius: 9999px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+            letter-spacing: 0.4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .grid { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 18px; 
+            justify-content: center;
+        }
+        @media screen and (max-width: 640px) {
+            body { margin: 10px; }
+            .bar { padding: 8px 12px; gap: 8px; }
+            .badge { font-size: 10.5px; padding: 3px 8px; }
+            .grid { justify-content: center; }
+        }
+        .label { 
+            width: 8cm;
+            height: 5cm;
+            border: 1.5px dashed #cbd5e1; 
+            border-radius: 8px; 
+            padding: 3mm 4mm; 
+            text-align: center; 
+            background: #fff; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.03);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -3px rgba(15, 23, 42, 0.06);
+            border-color: #94a3b8;
+        }
+        .code { 
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 18pt; 
+            font-weight: 900; 
+            letter-spacing: 1.5px;
+            color: #000;
+            line-height: 1.1;
+            margin-top: 2mm;
+        }
+        .qr svg { 
+            width: 28mm; 
+            height: 28mm; 
+            display: block; 
+            margin: 0 auto; 
+        }
+        @media print { 
+            html, body { width: 8cm; height: 5cm; background: #fff; margin: 0; padding: 0; } 
+            .bar { display: none !important; } 
+            .label-card { display: contents !important; }
+            .screen-badge { display: none !important; }
+            .grid { display: block; margin: 0; padding: 0; }
+            .label { 
+                width: 8cm;
+                height: 5cm;
+                margin: 0;
+                border: none;
+                border-radius: 0;
+                page-break-after: always;
+                break-after: page;
+            }
+            .label:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="bar">
+    <div class="btn-group">
+        {% if type == 'palet' %}
+            <a href="{% url 'master.pallets' %}" class="btn-icon btn-back" title="Kembali ke Daftar Palet" aria-label="Kembali ke Daftar Palet">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+        {% elif type == 'lokasi' %}
+            <a href="{% url 'master.locations' %}" class="btn-icon btn-back" title="Kembali ke Master Lokasi" aria-label="Kembali ke Master Lokasi">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+        {% else %}
+            <a href="{% url 'master.index' type %}" class="btn-icon btn-back" title="Kembali ke Master Data" aria-label="Kembali ke Master Data">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+        {% endif %}
+        <button type="button" class="btn-icon btn-print" onclick="window.print()" title="Cetak Label (Ctrl+P)" aria-label="Cetak Label">
+            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+            </svg>
+        </button>
+    </div>
+    <span class="v-divider"></span>
+    <div class="bar-info">
+        <span class="badge badge-purple" title="Kategori Master Data">
+            <svg class="badge-icon" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            <span>Master {{ type|title }}</span>
+        </span>
+        <span class="badge badge-emerald" title="Total Label">
+            <svg class="badge-icon" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+            <span>{{ items|length }} Label</span>
+        </span>
+        <span class="badge badge-neutral" title="Format Ukuran Thermal Paper">
+            <svg class="badge-icon" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            <span>8 × 5 cm</span>
+        </span>
+    </div>
+</div>
+
+<div class="grid">
+    {% for it in items %}
+        <div class="label-card">
+            <span class="screen-badge">#{{ forloop.counter }}</span>
+            <div class="label">
+                <div class="qr" data-value="{{ it.value }}"></div>
+                <div class="code">{{ it.value }}</div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+<script>
+    document.querySelectorAll('.qr').forEach(function (el) {
+        var qr = qrcode(0, 'M');      // 0 = ukuran otomatis, 'M' = koreksi kesalahan sedang
+        qr.addData(el.dataset.value);
+        qr.make();
+        el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    });
+</script>
+</body>
+</html>

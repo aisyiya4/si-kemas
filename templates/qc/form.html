@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Form QC{% endblock %}
+{% block heading %}Pemeriksaan QC{% endblock %}
+{% block head %}{% endblock %}
+
+{% block content %}
+
+<form method="POST" action="{% url 'qc.form' receipt.pk %}" enctype="multipart/form-data" class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+    {% csrf_token %}
+    <div class="ui-card" style="--d:0">
+        <h2 class="ui-title mb-3">Data barang</h2>
+        <dl class="space-y-2 text-sm">
+            {% for k, v in facts %}
+                <div class="flex justify-between"><dt class="text-gray-500">{{ k }}</dt><dd class="font-medium text-right">{{ v|default_if_none:"—" }}</dd></div>
+            {% endfor %}
+        </dl>
+        {% if qc and qc.approval_status == 'ditolak' %}
+            <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"><b>Ditolak Supervisor:</b> {{ qc.approval_notes }}</div>
+        {% endif %}
+    </div>
+
+    <div class="ui-card" style="--d:1">
+        <h2 class="ui-title mb-3">Checklist pemeriksaan</h2>
+        {% for title, items in groups %}
+            <div class="mb-1 mt-3 text-xs font-semibold text-utama">{{ title }}</div>
+            {% for c in items %}
+                <label class="ui-checkrow">
+                    <input type="checkbox" name="{{ c.key }}" value="1" {% if c.checked %}checked{% endif %}>
+                    <span class="bx"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                    {{ c.label }}
+                </label>
+            {% endfor %}
+        {% endfor %}
+    </div>
+
+    <div class="ui-card flex flex-col justify-between" style="--d:2">
+        <div>
+            <h2 class="ui-title mb-3">Keputusan &amp; Bukti</h2>
+            <div class="mb-3 grid grid-cols-2 gap-2">
+                <label class="ui-choice t-hijau">
+                    <input type="radio" name="result" value="lolos" class="sr-only" {% if old.result == 'lolos' %}checked{% endif %}> ✔ Lolos</label>
+                <label class="ui-choice t-red">
+                    <input type="radio" name="result" value="reject" class="sr-only" {% if old.result == 'reject' %}checked{% endif %}> ✖ Reject</label>
+            </div>
+            {% if field_errors.result %}<p class="mb-2 text-xs text-red-600">{{ field_errors.result }}</p>{% endif %}
+
+            <div class="mb-3">
+                <label class="ui-lbl">Foto Bukti Pemeriksaan</label>
+                <input type="file" name="photo" accept="image/*" class="ui-in text-gray-600 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-utama/10 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-utama hover:file:bg-utama/20">
+                {% if field_errors.photo %}<span class="text-xs text-red-600 mt-1 block">{{ field_errors.photo }}</span>{% endif %}
+            </div>
+
+            <label class="ui-lbl">Catatan pemeriksaan fisik &amp; spesifikasi (wajib bila Reject)</label>
+            <textarea name="notes" rows="3" class="ui-in uppercase" oninput="this.value = this.value.toUpperCase()">{{ old.notes }}</textarea>
+            {% if field_errors.notes %}<span class="text-xs text-red-600 mt-1 block">{{ field_errors.notes }}</span>{% endif %}
+        </div>
+
+        <div>
+            <p class="mt-2 text-[11px] text-gray-500">Muatan sudah tersimpan. Lolos langsung menjadi Released, Reject langsung diproses sebagai retur supplier.</p>
+            <div class="mt-3 flex items-center gap-2">
+                <button type="submit" class="ui-btn go flex-1 justify-center">Simpan hasil QC</button>
+                <a href="{% url 'qc.queue' %}" class="ui-btn ghost grid h-10 w-10 shrink-0 place-items-center p-0 rounded-xl hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 dark:hover:text-red-300" title="Exit" aria-label="Exit">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="ui-card capsule-card rounded-[28px] xl:col-span-3" style="--d:3">
+        <div class="mb-3 flex items-center justify-between">
+            <h2 class="ui-title">Form sampling QC (per batch)</h2>
+            <span class="text-xs text-gray-500">Total sampel: <b id="sample-total" class="text-utama">0</b> {{ uom }}</span>
+        </div>
+        <div class="ui-scroll"><table class="capsule-table w-full border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">No. batch</th>
+                    <th class="py-3.5 px-3 font-semibold r">Muatan</th>
+                    <th class="py-3.5 px-3 font-semibold r">Jumlah diterima</th>
+                    <th class="py-3.5 px-3 font-semibold">Jumlah sampel</th>
+                    <th class="py-3.5 px-3 font-semibold">Sampel cacat</th>
+                    <th class="py-3.5 pr-4 font-semibold rounded-r-2xl">Keterangan</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in sample_rows %}
+                <tr style="--d:{{ forloop.counter0 }}">
+                    <td class="font-medium">{{ r.batch_no }}</td>
+                    <td class="r">{{ r.boxes }}</td>
+                    <td class="r">{{ r.qty|idnum }}</td>
+                    <td>
+                        <div class="ui-stepper">
+                            <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                            <input type="number" min="1" max="{{ r.qty }}" name="samples[{{ r.i }}][sample_qty]" value="{{ r.sample_qty }}" required class="stepper-input sample-qty w-20 text-xs">
+                            <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="ui-stepper">
+                            <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                            <input type="number" min="0" name="samples[{{ r.i }}][defect_qty]" value="{{ r.defect_qty|default:'0' }}" class="stepper-input w-20 text-xs">
+                            <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                        </div>
+                    </td>
+                    <td><input name="samples[{{ r.i }}][notes]" value="{{ r.notes }}" maxlength="255" class="ui-in sm uppercase" oninput="this.value = this.value.toUpperCase()"></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% if field_errors.samples %}<p class="mt-2 text-xs text-red-600">{{ field_errors.samples }}</p>{% endif %}
+        <p class="mt-2 text-[11px] text-gray-500">Isi jumlah sampel yang diperiksa untuk setiap batch yang diterima. Jumlah cacat dicatat sebagai bahan pertimbangan Lolos/Reject.</p>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const totalEl = document.getElementById('sample-total');
+    const sumSamples = () => { totalEl.textContent = [...document.querySelectorAll('.sample-qty')].reduce((a, i) => a + (+i.value || 0), 0).toLocaleString('id-ID'); };
+    document.querySelectorAll('.sample-qty').forEach(i => i.addEventListener('input', sumSamples));
+    sumSamples();
+
+    const notesEl = document.querySelector('textarea[name="notes"]');
+    const resultRadios = document.querySelectorAll('input[name="result"]');
+    const syncNotesMandatory = () => {
+        if (!notesEl) return;
+        const checked = document.querySelector('input[name="result"]:checked');
+        const isReject = checked && checked.value === 'reject';
+        notesEl.required = !!isReject;
+        notesEl.classList.toggle('mandatory-input', !!isReject);
+    };
+    resultRadios.forEach(r => r.addEventListener('change', syncNotesMandatory));
+    syncNotesMandatory();
+</script>
+{% endblock %}

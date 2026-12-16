@@ -1,0 +1,654 @@
+{% extends "base.html" %}
+{% load wms %}
+{% block title %}{{ heading }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block head %}{% endblock %}
+
+{% block content %}
+<style>
+.req-tab.on i{animation:req-dot 1.8s ease-out infinite}
+@keyframes req-dot{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%,100%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.req-tab i{animation:none!important}}
+</style>
+
+{# Sub-navigasi Tab Antrean & Riwayat Permintaan #}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+    <nav class="ui-card flex flex-wrap items-center gap-2 !rounded-full !p-1.5 shadow-sm" id="tab-nav" aria-label="Tab Permintaan Barang">
+        <button type="button" data-tab-target="antrean"
+                class="tab-btn req-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 cursor-pointer font-semibold
+                       {% if active_tab != 'riwayat' and active_tab != 'semua' %}on bg-utama text-white shadow-md shadow-utama/30
+                       {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            <span>{% if is_outbound %}Permintaan Produksi{% else %}Permintaan{% endif %}</span>
+            <span class="inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold {% if active_tab != 'riwayat' and active_tab != 'semua' %}bg-white/20 text-white{% else %}bg-utama/10 text-utama{% endif %}">
+                {{ active_requests|length }}
+            </span>
+        </button>
+        <button type="button" data-tab-target="riwayat"
+                class="tab-btn req-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 cursor-pointer font-semibold
+                       {% if active_tab == 'riwayat' or active_tab == 'semua' %}on bg-utama text-white shadow-md shadow-utama/30
+                       {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span>Riwayat</span>
+            <span class="inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold {% if active_tab == 'riwayat' or active_tab == 'semua' %}bg-white/20 text-white{% else %}bg-utama/10 text-utama{% endif %}">
+                {{ total_count|default:page_obj.paginator.count }}
+            </span>
+        </button>
+    </nav>
+
+    {% if can_create and not is_outbound %}
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-open-request-modal" class="inline-flex items-center gap-1.5 rounded-full bg-utama px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-utama/90 transition-colors duration-150 cursor-pointer">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Buat Permintaan</span>
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+{# ===== TAB 1: ANTREAN PERLU DIPROSES (BARANG KELUAR AKTIF) ===== #}
+<div id="tab-antrean" class="{% if active_tab == 'riwayat' %}hidden{% endif %} space-y-4">
+    <div class="ui-card !p-0 overflow-hidden min-w-0" style="--d:1">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 sm:px-5 sm:py-4">
+            <div>
+                <h2 class="ui-title flex items-center gap-2 text-sm font-bold">
+                    <span class="ico text-utama"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg></span>
+                    <span>{% if is_outbound %}Permintaan Produksi{% else %}Permintaan Aktif{% endif %}</span>
+                    <span id="antrean-count" class="ui-count t-utama">{{ active_requests|length }}</span>
+                </h2>
+            </div>
+
+            <div class="relative w-full sm:w-56">
+                <input id="antrean-search" type="text" placeholder="Search" autocomplete="off"
+                       class="w-full rounded-full border border-gray-200/90 bg-white py-2 pl-4 pr-10 text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-utama/60 focus:ring-2 focus:ring-utama/15">
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </div>
+        </div>
+
+        <!-- Desktop / Tablet Table View (Tampil pada layar >= md / 768px, tidak terpotong dengan min-w) -->
+        <div class="ui-scroll overflow-x-auto [scrollbar-width:thin] hidden md:block">
+            <table class="capsule-table w-full min-w-[720px] text-sm border-collapse">
+                <thead class="text-xs">
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3.5 pl-4 font-semibold w-44 whitespace-nowrap rounded-l-2xl">No. Permintaan</th>
+                        <th class="py-3.5 px-3 font-semibold w-48 whitespace-nowrap">Bagian / Pemohon</th>
+                        <th class="py-3.5 px-3 font-semibold">Item Diminta</th>
+                        <th class="py-3.5 px-3 font-semibold w-32 whitespace-nowrap">Status</th>
+                        <th class="py-3.5 pr-4 font-semibold r w-48 whitespace-nowrap rounded-r-2xl">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="antrean-tbody">
+                {% for r in active_requests %}
+                    <tr class="antrean-row transition hover:bg-gray-50/70"
+                        data-search="{{ r.request_no|lower }} {{ r.department|lower }} {{ r.requested_by.name|lower }} {{ r.items_summary|lower }} {{ r.status|lower }}">
+                        <td class="whitespace-nowrap font-mono text-xs font-semibold text-utama">
+                            <a href="{% url 'requests.show' r.pk %}" class="hover:underline">{{ r.request_no }}</a>
+                            <div class="font-sans text-[10.5px] font-normal text-gray-400 mt-0.5">{{ r.created_at|date:"d-m-Y H:i" }}</div>
+                        </td>
+                        <td>
+                            <div class="font-medium text-gray-900">{{ r.department }}</div>
+                            <div class="text-[11px] text-gray-400">{{ r.requested_by.name }}</div>
+                        </td>
+                        <td class="text-xs max-w-xs">
+                            <div class="line-clamp-2 text-gray-800">{{ r.items_summary }}</div>
+                        </td>
+                        <td class="whitespace-nowrap">{% badge r.status %}</td>
+                        <td class="r whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-1.5">
+                            {# 1. FITUR ROLE PRODUKSI #}
+                            {% if is_produksi %}
+                                {% if r.status == 'dikirim' %}
+                                    <a href="{% url 'handover.receive' r.pk %}" class="ui-btn ui-btn-sm t-hijau font-semibold">
+                                        Hitung &amp; Terima Barang →
+                                    </a>
+                                {% endif %}
+                            {# 2. FITUR ROLE GUDANG #}
+                            {% elif is_gudang %}
+                                {% if r.status == 'diajukan' %}
+                                    <form method="POST" action="{% url 'outbound.process' r.pk %}" class="inline m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="ui-btn ui-btn-sm font-semibold cursor-pointer">
+                                            Ambil &amp; Proses →
+                                        </button>
+                                    </form>
+                                {% elif r.status == 'diproses' %}
+                                    <a href="{% url 'outbound.show' r.pk %}" class="ui-btn ui-btn-sm font-semibold">Alokasi FIFO →</a>
+                                {% elif r.status == 'double_check' %}
+                                    <a href="{% url 'outbound.show' r.pk %}" class="ui-btn ui-btn-sm font-semibold">Scan Muatan →</a>
+                                {% elif r.status == 'siap_dikirim' %}
+                                    <a href="{% url 'handover.dispatch' r.pk %}" class="ui-btn ui-btn-sm t-biru font-semibold">Serah Terima →</a>
+                                {% elif r.status == 'dikirim' %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">Menunggu Konfirmasi Produksi</span>
+                                {% endif %}
+                            {# 3. FITUR ROLE SUPERADMIN (KONTROL LENGKAP) #}
+                            {% else %}
+                                {% if r.status == 'diajukan' %}
+                                    <form method="POST" action="{% url 'outbound.process' r.pk %}" class="inline m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="ui-btn ui-btn-sm font-semibold cursor-pointer">
+                                            Ambil &amp; Proses →
+                                        </button>
+                                    </form>
+                                {% elif r.status == 'diproses' %}
+                                    <a href="{% url 'outbound.show' r.pk %}" class="ui-btn ui-btn-sm font-semibold">Alokasi FIFO</a>
+                                {% elif r.status == 'double_check' %}
+                                    <a href="{% url 'outbound.show' r.pk %}" class="ui-btn ui-btn-sm font-semibold">Double Check</a>
+                                {% elif r.status == 'siap_dikirim' %}
+                                    <a href="{% url 'handover.dispatch' r.pk %}" class="ui-btn ui-btn-sm t-biru font-semibold">Serah Terima</a>
+                                {% elif r.status == 'dikirim' %}
+                                    {% if is_outbound %}
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">Menunggu Konfirmasi Produksi</span>
+                                    {% else %}
+                                        <a href="{% url 'handover.receive' r.pk %}" class="ui-btn ui-btn-sm t-hijau font-semibold">Terima (Produksi)</a>
+                                    {% endif %}
+                                {% endif %}
+                            {% endif %}
+                                <a href="{% if is_gudang or is_superadmin %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                                   class="grid h-8 w-8 place-items-center rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] transition shadow-2xs"
+                                   title="Lihat detail rincian"
+                                   aria-label="Detail">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="px-3 py-8 text-center text-gray-400">Tidak ada permintaan aktif yang perlu diproses saat ini.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p id="antrean-empty-search" class="hidden text-xs text-gray-400 py-6 text-center">Tidak ada permintaan aktif yang cocok dengan pencarian.</p>
+
+        <!-- Mobile Card View: Tab Antrean (< md / 768px, Pas di Layar HP & Tidak Terpotong) -->
+        <div class="md:hidden p-3.5 sm:p-4 space-y-3 bg-gray-50/60 border-t border-gray-100" id="antrean-cards">
+            {% for r in active_requests %}
+                <div class="antrean-row ui-card !rounded-2xl !p-3.5 shadow-2xs space-y-2.5 transition"
+                     data-search="{{ r.request_no|lower }} {{ r.department|lower }} {{ r.requested_by.name|lower }} {{ r.items_summary|lower }} {{ r.status|lower }}">
+                    <!-- Baris Atas: No. Permintaan & Status -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <a href="{% if is_gudang or is_superadmin %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                               class="font-mono font-extrabold text-[15px] tracking-tight text-utama hover:underline flex items-center gap-1.5 break-all">
+                                <svg class="h-4 w-4 text-utama shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span>{{ r.request_no }}</span>
+                            </a>
+                            <div class="text-[11px] font-medium text-utama/70 mt-0.5 flex items-center gap-1">
+                                <svg class="h-3 w-3 text-utama/70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>{{ r.created_at|date:"d-m-Y H:i" }}</span>
+                            </div>
+                        </div>
+                        <div class="shrink-0">{% badge r.status %}</div>
+                    </div>
+
+                    <!-- Kotak Informasi: Pemohon & Ringkasan Item -->
+                    <div class="rounded-xl bg-utama/[0.06] border border-utama/15 p-2.5 text-xs space-y-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5 text-utama shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            <span class="font-bold text-slate-900 tracking-tight">{{ r.department }}</span>
+                            <span class="text-utama/40 font-bold">·</span>
+                            <span class="font-semibold text-utama/80 truncate">{{ r.requested_by.name }}</span>
+                        </div>
+                        <div class="text-[12.5px] font-medium text-slate-800 leading-snug">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-utama/70">Item: </span>{{ r.items_summary }}
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Responsif HP (Wrap rapi, tidak terpotong) -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                        {% if is_produksi %}
+                            {% if r.status == 'dikirim' %}
+                                <a href="{% url 'handover.receive' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-hijau px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">
+                                    Hitung &amp; Terima →
+                                </a>
+                            {% endif %}
+                        {% elif is_gudang %}
+                            {% if r.status == 'diajukan' %}
+                                <form method="POST" action="{% url 'outbound.process' r.pk %}" class="inline m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs cursor-pointer">Ambil &amp; Proses →</button>
+                                </form>
+                            {% elif r.status == 'diproses' %}
+                                <a href="{% url 'outbound.show' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Alokasi FIFO →</a>
+                            {% elif r.status == 'double_check' %}
+                                <a href="{% url 'outbound.show' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Scan Muatan →</a>
+                            {% elif r.status == 'siap_dikirim' %}
+                                <a href="{% url 'handover.dispatch' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-biru px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Serah Terima →</a>
+                            {% elif r.status == 'dikirim' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-3 py-1 text-[11px] font-bold text-[#3B2A22] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22] animate-pulse"></span>
+                                    Menunggu Konfirmasi Produksi
+                                </span>
+                            {% endif %}
+                        {% else %}
+                            {% if r.status == 'diajukan' %}
+                                <form method="POST" action="{% url 'outbound.process' r.pk %}" class="inline m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs cursor-pointer">Ambil &amp; Proses →</button>
+                                </form>
+                            {% elif r.status == 'diproses' %}
+                                <a href="{% url 'outbound.show' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Alokasi FIFO</a>
+                            {% elif r.status == 'double_check' %}
+                                <a href="{% url 'outbound.show' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Double Check</a>
+                            {% elif r.status == 'siap_dikirim' %}
+                                <a href="{% url 'handover.dispatch' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-biru px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Serah Terima</a>
+                            {% elif r.status == 'dikirim' %}
+                                {% if is_outbound %}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-3 py-1 text-[11px] font-bold text-[#3B2A22] shadow-2xs">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22] animate-pulse"></span>
+                                        Menunggu Konfirmasi Produksi
+                                    </span>
+                                {% else %}
+                                    <a href="{% url 'handover.receive' r.pk %}" class="inline-flex items-center gap-1.5 rounded-xl bg-hijau px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition active:scale-95 shadow-2xs">Terima (Produksi)</a>
+                                {% endif %}
+                            {% endif %}
+                        {% endif %}
+                        </div>
+
+                        <a href="{% if is_gudang or is_superadmin %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                           class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] px-3.5 py-1.5 text-xs font-semibold text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition active:scale-95 shrink-0">
+                            {% icon "eye" "h-4 w-4 shrink-0" %}
+                            <span>Detail</span>
+                        </a>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">
+                    Tidak ada permintaan aktif yang perlu diproses saat ini.
+                </div>
+            {% endfor %}
+        </div>
+        <p id="antrean-empty-search-mobile" class="hidden md:hidden text-xs text-gray-400 py-6 text-center">Tidak ada permintaan aktif yang cocok dengan pencarian.</p>
+    </div>
+</div>
+
+{# ===== TAB 2: RIWAYAT PENGELUARAN ===== #}
+<div id="tab-riwayat" class="{% if active_tab != 'riwayat' and active_tab != 'semua' %}hidden{% endif %} space-y-4">
+    {# Toolbar: Filter Tanggal Harian, Status, & Aksi Cetak Rekap #}
+    <div class="ui-card flex flex-wrap items-center justify-between gap-3 !p-3.5 sm:!p-4 !rounded-2xl shadow-2xs">
+        {# Bagian Kiri: Navigasi Tanggal Cepat & Kalender Picker #}
+        <div class="flex flex-wrap items-center gap-2">
+            <form method="GET" action="" class="flex items-center gap-2 m-0">
+                <input type="hidden" name="tab" value="riwayat">
+                {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+                {% include "partials/date_range_picker.html" with from_val=from_val to_val=to_val hide_label=True placeholder="Pilih Tanggal" align_left=True %}
+            </form>
+        </div>
+
+        {# Bagian Kanan: Tombol Icon Filter Status & Tombol Cetak / Ekspor #}
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="relative" id="req-riwayat-status-dropdown">
+                <button type="button" id="req-riwayat-status-trigger"
+                        class="relative grid h-9 w-9 place-items-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                        {% if status == 'diajukan' or status == 'double_check' %}border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100
+                        {% elif status == 'diproses' %}border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100
+                        {% elif status == 'siap_dikirim' or status == 'selesai' %}border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100
+                        {% elif status == 'dibatalkan' %}border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100
+                        {% else %}border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-400{% endif %}"
+                        title="Filter status{% for key, label, n in filters %}{% if status == key %}: {{ label }}{% endif %}{% endfor %}"
+                        aria-label="Filter status">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    {% if status %}
+                        <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white
+                            {% if status == 'diajukan' or status == 'double_check' %}bg-amber-500
+                            {% elif status == 'diproses' %}bg-sky-500
+                            {% elif status == 'siap_dikirim' or status == 'selesai' %}bg-emerald-500
+                            {% elif status == 'dibatalkan' %}bg-rose-500
+                            {% else %}bg-utama{% endif %}"></span>
+                    {% endif %}
+                </button>
+
+                <div id="req-riwayat-status-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
+                    {% for key, label, n in filters %}
+                        <a href="?tab=riwayat{% if from_val %}&from={{ from_val }}&to={{ to_val|default:from_val }}{% endif %}{% if key %}&status={{ key }}{% endif %}"
+                           class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition
+                           {% if status == key or not status and not key %}bg-utama/10 font-bold text-utama{% else %}font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900{% endif %}">
+                            <span class="flex items-center gap-2">
+                                <span class="h-2 w-2 rounded-full
+                                    {% if key == 'diajukan' or key == 'double_check' %}bg-amber-500
+                                    {% elif key == 'diproses' %}bg-sky-500
+                                    {% elif key == 'siap_dikirim' or key == 'selesai' %}bg-emerald-500
+                                    {% elif key == 'dibatalkan' %}bg-rose-500
+                                    {% else %}bg-utama{% endif %}"></span>
+                                <span>{{ label }}</span>
+                            </span>
+                            <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if status == key or not status and not key %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">
+                                {{ n }}
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+            <script>
+            (function () {
+                const dd = document.getElementById('req-riwayat-status-dropdown');
+                const trigger = document.getElementById('req-riwayat-status-trigger');
+                const menu = document.getElementById('req-riwayat-status-menu');
+                if (!dd || !trigger || !menu) return;
+                trigger.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    menu.classList.toggle('hidden');
+                });
+                document.addEventListener('click', function (e) {
+                    if (!dd.contains(e.target)) menu.classList.add('hidden');
+                });
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') menu.classList.add('hidden');
+                });
+            })();
+            </script>
+
+            {% if is_outbound %}
+            <a href="{% url 'handover.daily_print' %}?date={{ selected_date|date:'Y-m-d'|default:today_str }}"
+               class="group inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-utama/90 hover:shadow-xs transition cursor-pointer"
+               title="Cetak Rekap Harian ({{ selected_date_display }})">
+                <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                    <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+                </svg>
+                <span>Cetak Rekap</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {# Tabel Riwayat Pengeluaran #}
+    <div class="capsule-card rounded-[28px] bg-white p-6 shadow-sm border border-gray-200/80 overflow-x-auto min-w-0 hidden md:block" style="--d:1">
+        <table class="capsule-table w-full min-w-[760px] text-sm border-collapse">
+            <thead class="text-xs">
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">No. Permintaan</th>
+                    <th class="py-3.5 px-3 font-semibold">Bagian / Pemohon</th>
+                    <th class="py-3.5 px-3 font-semibold">Item Diminta</th>
+                    <th class="py-3.5 px-3 font-semibold">Muatan Terkirim</th>
+                    <th class="py-3.5 px-3 font-semibold">Status</th>
+                    <th class="py-3.5 pr-4 font-semibold r rounded-r-2xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in requests %}
+                <tr class="transition hover:bg-gray-50/70">
+                    <td class="whitespace-nowrap font-mono text-xs font-semibold text-utama">
+                        <a href="{% if is_outbound %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}" class="hover:underline">{{ r.request_no }}</a>
+                        <div class="font-sans text-[10.5px] font-normal text-gray-400">{{ r.created_at|date:"d-m-Y H:i" }}</div>
+                    </td>
+                    <td>
+                        <div class="font-medium text-gray-900">{{ r.department }}</div>
+                        <div class="text-[11px] text-gray-400">{{ r.requested_by.name }}</div>
+                    </td>
+                    <td class="text-xs max-w-xs">
+                        <div class="line-clamp-2 text-gray-800">{{ r.items_summary }}</div>
+                    </td>
+                    <td class="text-xs">
+                        {% if r.handover %}
+                            <span class="font-bold text-gray-900">{{ r.handover.expected_boxes }} box</span>
+                            <span class="text-gray-400">·</span>
+                            <span>{{ r.handover.expected_qty|idnum }} unit</span>
+                        {% else %}
+                            <span class="font-semibold text-gray-800">{{ r.total_qty|idnum }} unit</span>
+                            <div class="text-[10px] text-amber-600 font-medium">Permintaan (Tahap Antrean)</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.handover %}
+                            {% if r.handover.status == 'selesai' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-xs font-bold text-[#33401A] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>
+                                    Sesuai
+                                </span>
+                            {% elif r.handover.status == 'selisih' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-xs font-bold text-white shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#FDE3CF]"></span>
+                                    Selisih Terbuka
+                                </span>
+                            {% elif r.handover.status == 'selisih_selesai' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#2D7766] px-2.5 py-0.5 text-xs font-bold text-white shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-white/85"></span>
+                                    Selisih Selesai
+                                </span>
+                            {% elif r.handover.status == 'dikirim' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-xs font-bold text-[#3B2A22] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22]"></span>
+                                    Menunggu Konfirmasi Produksi
+                                </span>
+                            {% else %}
+                                {% badge r.handover.status %}
+                            {% endif %}
+                        {% else %}
+                            {% if r.status == 'dikirim' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-xs font-bold text-[#3B2A22] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22]"></span>
+                                    Menunggu Konfirmasi Produksi
+                                </span>
+                            {% elif r.status == 'diproses' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-xs font-bold text-[#F0F7FB] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>
+                                    Sedang Diproses
+                                </span>
+                            {% elif r.status == 'double_check' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] px-2.5 py-0.5 text-xs font-bold text-[#F3E9D7] shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#F3E9D7]"></span>
+                                    Double Check
+                                </span>
+                            {% elif r.status == 'siap_dikirim' %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#2D7766] px-2.5 py-0.5 text-xs font-bold text-white shadow-2xs">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-white/85"></span>
+                                    Siap Dikirim
+                                </span>
+                            {% else %}
+                                {% badge r.status %}
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="r whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                            {% if r.handover %}
+                                <a href="{% url 'handover.print' r.handover.pk %}"
+                                   class="btn-role-print group grid h-8 w-8 place-items-center rounded-full transition shadow-2xs"
+                                   title="Cetak Bukti Serah Terima"
+                                   aria-label="Cetak Bukti Serah Terima">
+                                    <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                        <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                                        <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+                                    </svg>
+                                </a>
+                            {% endif %}
+                            {% if r.status == 'dikirim' and user.role in 'produksi,kepala' %}
+                                <a href="{% url 'handover.receive' r.pk %}" class="ui-btn ui-btn-sm t-hijau font-semibold">
+                                    Hitung &amp; Terima →
+                                </a>
+                            {% endif %}
+                            {% if is_outbound and r.status in 'diajukan,diproses,double_check,siap_dikirim' %}
+                                <a href="{% url 'outbound.show' r.pk %}" class="ui-btn ui-btn-sm font-semibold" title="Proses pengeluaran barang">
+                                    Proses →
+                                </a>
+                            {% endif %}
+                            <a href="{% if is_outbound %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                               class="bg-[#7A553A] hover:bg-[#5E402B] text-[#F3E9D7] grid h-8 w-8 place-items-center rounded-full transition shadow-2xs"
+                               title="Lihat detail"
+                               aria-label="Detail">
+                                {% icon "eye" "h-4 w-4" %}
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="6" class="px-3 py-10 text-center text-gray-400">
+                        {% if date_str and date_str != 'all' %}
+                            Tidak ada riwayat pengeluaran pada tanggal <b>{{ selected_date_display }}</b>.
+                        {% else %}
+                            Belum ada riwayat pengeluaran pada filter ini.
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Card View: Tab Riwayat -->
+    <div class="md:hidden space-y-3" style="--d:1">
+        {% for r in requests %}
+            <div class="ui-card !rounded-2xl !p-3.5 shadow-2xs space-y-2.5">
+                <!-- Top: No. Permintaan + Status -->
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <a href="{% if is_outbound %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                           class="font-mono font-extrabold text-[15px] tracking-tight text-utama hover:underline block">{{ r.request_no }}</a>
+                        <div class="text-[11px] font-medium text-utama/70 mt-0.5">{{ r.created_at|date:"d-m-Y H:i" }}</div>
+                    </div>
+                    <div class="shrink-0 text-right space-y-1">
+                        {% badge r.status %}
+                        {% if r.handover %}
+                            {% if r.handover.status == 'selesai' %}
+                                <div><span class="inline-flex items-center gap-1 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[10px] font-bold text-[#33401A] shadow-2xs"><span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Sesuai</span></div>
+                            {% elif r.handover.status == 'selisih' %}
+                                <div><span class="inline-flex items-center gap-1 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"><span class="h-1.5 w-1.5 rounded-full bg-[#FDE3CF]"></span>Selisih Terbuka</span></div>
+                            {% elif r.handover.status == 'selisih_selesai' %}
+                                <div><span class="inline-flex items-center gap-1 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[10px] font-bold text-[#F0F7FB] shadow-2xs"><span class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>Selisih Selesai</span></div>
+                            {% elif r.handover.status == 'dikirim' %}
+                                <div><span class="inline-flex items-center gap-1 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[10px] font-bold text-[#3B2A22] shadow-2xs"><span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22]"></span>Menunggu Konfirmasi Produksi</span></div>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+                <!-- Info box -->
+                <div class="rounded-xl bg-utama/[0.06] border border-utama/15 p-2.5 text-xs space-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <svg class="h-3.5 w-3.5 text-utama shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        <span class="font-bold text-slate-900 tracking-tight">{{ r.department }}</span>
+                        <span class="text-utama/40 font-bold">·</span>
+                        <span class="font-semibold text-utama/80">{{ r.requested_by.name }}</span>
+                    </div>
+                    <div class="text-[12.5px] font-medium text-slate-800 leading-snug line-clamp-2">{{ r.items_summary }}</div>
+                    <div class="flex items-center justify-between pt-1.5 border-t border-utama/10">
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-utama/70">Muatan Terkirim</span>
+                        {% if r.handover %}
+                            <span class="font-mono font-extrabold text-[13px] text-slate-900">{{ r.handover.expected_boxes }} box · {{ r.handover.expected_qty|idnum }} unit</span>
+                        {% else %}
+                            <span class="font-mono font-extrabold text-[13px] text-slate-900">{{ r.total_qty|idnum }} unit <span class="font-sans text-[10.5px] font-bold text-utama">(Antrean)</span></span>
+                        {% endif %}
+                    </div>
+                </div>
+                <!-- Actions -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                    {% if r.handover %}
+                        <a href="{% url 'handover.print' r.handover.pk %}"
+                           class="btn-role-print group inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95">
+                            {% icon "printer" "h-4 w-4 shrink-0" %}
+                            Cetak
+                        </a>
+                    {% endif %}
+                    {% if r.status == 'dikirim' and user.role in 'produksi,kepala' %}
+                        <a href="{% url 'handover.receive' r.pk %}" class="inline-flex items-center gap-1.5 rounded-full bg-hijau px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition">Hitung &amp; Terima →</a>
+                    {% endif %}
+                    {% if is_outbound and r.status in 'diajukan,diproses,double_check,siap_dikirim' %}
+                        <a href="{% url 'outbound.show' r.pk %}" class="inline-flex items-center gap-1.5 rounded-full bg-utama px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition">Proses →</a>
+                    {% endif %}
+                    </div>
+                    <a href="{% if is_outbound %}{% url 'outbound.show' r.pk %}{% else %}{% url 'requests.show' r.pk %}{% endif %}"
+                       class="inline-flex items-center gap-1.5 rounded-full bg-[#7A553A] px-3.5 py-1.5 text-xs font-semibold text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition active:scale-95 shrink-0">
+                        {% icon "eye" "h-4 w-4 shrink-0" %}
+                        <span>Detail</span>
+                    </a>
+                </div>
+            </div>
+        {% empty %}
+            <div class="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">
+                {% if date_str and date_str != 'all' %}
+                    Tidak ada riwayat pengeluaran pada tanggal <b>{{ selected_date_display }}</b>.
+                {% else %}
+                    Belum ada riwayat pengeluaran pada filter ini.
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination (Tampil di Desktop & Mobile) -->
+    <div class="pt-2">{% paginate page_obj %}</div>
+</div>
+{% endblock %}
+
+{% block modals %}
+{% if can_create and not is_outbound %}
+{% include "requests/modal_create_request.html" %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        // Tab switching
+        const tabBtns = document.querySelectorAll('#tab-nav .tab-btn');
+        const tabAntrean = document.getElementById('tab-antrean');
+        const tabRiwayat = document.getElementById('tab-riwayat');
+
+        const activeCls = 'tab-btn req-tab on relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 cursor-pointer font-semibold bg-utama text-white shadow-md shadow-utama/30';
+        const inactiveCls = 'tab-btn req-tab relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-xs transition-colors duration-150 cursor-pointer font-semibold bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama';
+
+        if (tabAntrean && tabRiwayat) {
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const target = btn.dataset.tabTarget;
+                    tabBtns.forEach(b => {
+                        b.className = inactiveCls;
+                        const badge = b.querySelector('span:last-child');
+                        if (badge) badge.className = 'inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold bg-utama/10 text-utama';
+                    });
+                    btn.className = activeCls;
+                    const activeBadge = btn.querySelector('span:last-child');
+                    if (activeBadge) activeBadge.className = 'inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold bg-white/20 text-white';
+
+                    if (target === 'antrean') {
+                        tabAntrean.classList.remove('hidden');
+                        tabRiwayat.classList.add('hidden');
+                        try {
+                            const u = new URL(window.location);
+                            u.searchParams.set('tab', 'antrean');
+                            window.history.replaceState({}, '', u);
+                        } catch (err) {}
+                    } else if (target === 'riwayat') {
+                        tabAntrean.classList.add('hidden');
+                        tabRiwayat.classList.remove('hidden');
+                        try {
+                            const u = new URL(window.location);
+                            u.searchParams.set('tab', 'riwayat');
+                            window.history.replaceState({}, '', u);
+                        } catch (err) {}
+                    }
+                });
+            });
+        }
+
+        // Instant search di tabel antrean aktif
+        const searchInput = document.getElementById('antrean-search');
+        const antreanRows = document.querySelectorAll('.antrean-row');
+        const emptySearchMsg = document.getElementById('antrean-empty-search');
+        const emptyMobile = document.getElementById('antrean-empty-search-mobile');
+        const countBadge = document.getElementById('antrean-count');
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                const q = searchInput.value.toLowerCase().trim();
+                let visibleCount = 0;
+                antreanRows.forEach(row => {
+                    const data = row.dataset.search || '';
+                    const match = !q || data.includes(q);
+                    row.classList.toggle('hidden', !match);
+                    if (match && row.tagName === 'TR') visibleCount++;
+                });
+                if (emptySearchMsg) emptySearchMsg.classList.toggle('hidden', visibleCount > 0);
+                if (emptyMobile) emptyMobile.classList.toggle('hidden', visibleCount > 0);
+                if (countBadge) countBadge.textContent = visibleCount;
+            });
+        }
+    })();
+</script>
+{% endblock %}

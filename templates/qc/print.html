@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Checklist Terima Barang - {{ receipt.delivery_note_no|default:receipt.receipt_no }}</title>
+    <style>
+        :root {
+            --role-color: {{ role_color|default:"#b45309" }};
+            --role-hover: color-mix(in srgb, {{ role_color|default:"#b45309" }} 85%, black);
+        }
+        * { box-sizing: border-box; }
+        @page {
+            size: A4 portrait;
+            margin: 8mm 10mm;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            width: 100%;
+        }
+        body { 
+            font-family: Arial, sans-serif; 
+            font-size: 11px; 
+            color: #000; 
+            padding: 10px; 
+        }
+        table { width: 100%; max-width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
+        .no-border { border: none !important; }
+        .text-center { text-align: center; }
+        .font-bold { font-weight: bold; }
+        .section-header { background-color: #eaeaea; font-weight: bold; }
+
+        /* Toolbar Aksi Atas (No-Print) - Layout Tengah & Berbentuk Circle */
+        .print-toolbar-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 5px auto 20px auto;
+            padding: 8px 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9999px;
+            width: fit-content;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .btn-circle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 18px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            line-height: 1;
+        }
+        .btn-circle svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+        .btn-circle:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .btn-circle:active {
+            transform: scale(0.96);
+        }
+        .btn-circle-print {
+            background: var(--role-color);
+            color: #ffffff;
+        }
+        .btn-circle-print:hover {
+            background: var(--role-hover);
+        }
+        .btn-circle-back {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-circle-back:hover {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+        .btn-circle-excel {
+            background: #5b4b8a;
+            color: #ffffff;
+        }
+        .btn-circle-excel:hover {
+            background: #493b70;
+        }
+
+        .print-page {
+            width: 100%;
+            background: #fff;
+            box-sizing: border-box;
+        }
+        .page-break {
+            page-break-before: always;
+            break-before: page;
+        }
+        .attachment-fullpage {
+            width: 100%;
+            height: 100%;
+            min-height: 94vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+        }
+        .attachment-img-full {
+            max-width: 100%;
+            max-height: 95vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+        }
+        .pdf-canvas {
+            max-width: 100%;
+            max-height: 95vh;
+            height: auto;
+            display: none;
+            margin: 0 auto;
+        }
+        .pdf-fallback {
+            width: 100%;
+            height: 95vh;
+        }
+        .attachment-placeholder-clean {
+            text-align: center;
+            border: 2px dashed #cbd5e1;
+            padding: 80px 20px;
+            width: 85%;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .screen-page-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin: 30px auto 16px auto;
+            font-size: 11px;
+            font-weight: bold;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .screen-page-divider::before, .screen-page-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: #cbd5e1;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 10mm;
+            }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print { display: none !important; }
+            .screen-page-divider { display: none !important; }
+            .print-page {
+                page-break-after: always;
+                break-after: page;
+                min-height: 98vh;
+            }
+            .print-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .page-break {
+                page-break-before: always !important;
+                break-before: page !important;
+                margin-top: 0 !important;
+            }
+            .attachment-fullpage {
+                min-height: 98vh !important;
+                height: 98vh !important;
+            }
+            .attachment-img-full {
+                max-width: 100% !important;
+                max-height: 98vh !important;
+            }
+            .pdf-canvas {
+                max-width: 100% !important;
+                max-height: 98vh !important;
+            }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        window.addEventListener('beforeprint', function () {
+            window._origDocTitle = document.title;
+            document.title = '';
+        });
+        window.addEventListener('afterprint', function () {
+            document.title = window._origDocTitle || '';
+        });
+
+        function renderPdf(url, canvasId, fallbackId) {
+            if (!window.pdfjsLib) return;
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjsLib.getDocument(url).promise.then(function (pdf) {
+                pdf.getPage(1).then(function (page) {
+                    var canvas = document.getElementById(canvasId);
+                    if (!canvas) return;
+                    var viewport = page.getViewport({ scale: 1.5 });
+                    var context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    var renderContext = { canvasContext: context, viewport: viewport };
+                    page.render(renderContext).promise.then(function () {
+                        var fb = document.getElementById(fallbackId);
+                        if (fb) fb.style.display = 'none';
+                        canvas.style.display = 'block';
+                    });
+                });
+            }).catch(function (err) {
+                console.warn('PDF.js render fallback:', err);
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', function () {
+            {% if receipt.doc_delivery_note_file and receipt.doc_delivery_note_file.url|lower|slice:"-4:" == ".pdf" %}
+                renderPdf("{{ receipt.doc_delivery_note_file.url }}", "canvas_sj", "fallback_sj");
+            {% endif %}
+            {% if receipt.doc_coa_file and receipt.doc_coa_file.url|lower|slice:"-4:" == ".pdf" %}
+                renderPdf("{{ receipt.doc_coa_file.url }}", "canvas_coa", "fallback_coa");
+            {% endif %}
+
+            setTimeout(function () {
+                window.print();
+            }, 350);
+        });
+
+        function handleGoBack(fallbackUrl) {
+            // Utamakan kembali ke halaman sebelumnya pada tab yang sama
+            if (window.history.length > 1 && document.referrer) {
+                window.history.back();
+                return;
+            }
+            // Jika dibuka di tab baru, tutup tab
+            if (window.opener) {
+                window.close();
+                setTimeout(function () {
+                    window.location.href = fallbackUrl;
+                }, 150);
+                return;
+            }
+            // Fallback langsung ke halaman tujuan
+            window.location.href = fallbackUrl;
+        }
+    </script>
+</head>
+<body>
+
+    <div class="no-print print-toolbar-container">
+        <button onclick="window.print()" class="btn-circle btn-circle-print group" title="Cetak Dokumen Ini">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+            </svg>
+            <span>Cetak Form</span>
+        </button>
+        <a href="{% url 'receipts.show' receipt.pk %}" onclick="handleGoBack('{% url 'receipts.show' receipt.pk %}'); return false;" class="btn-circle btn-circle-back" title="Kembali ke Dokumen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Kembali</span>
+        </a>
+    </div>
+
+    <!-- Halaman 1: Dokumen Checklist Terima Barang -->
+    <div class="print-page page-1">
+    <!-- Kops Surat / Identitas Form -->
+    <table>
+        <tr>
+            <td width="35%" class="text-center font-bold" style="font-size: 13px; padding: 10px;">NAMA PERUSAHAAN</td>
+            <td width="20%" class="text-center font-bold" style="font-size: 12px;">FORM</td>
+            <td width="45%" style="padding: 0;">
+                <table>
+                    <tr><td width="40%" class="no-border" style="border-bottom: 1px solid #000;">No. Dokumen</td><td class="no-border" style="border-bottom: 1px solid #000;">: </td></tr>
+                    <tr><td class="no-border" style="border-bottom: 1px solid #000;">Rev. No</td><td class="no-border" style="border-bottom: 1px solid #000;">: </td></tr>
+                    <tr><td class="no-border" style="border-bottom: 1px solid #000;">Halaman</td><td class="no-border" style="border-bottom: 1px solid #000;">: 1 dari 1</td></tr>
+                    <tr><td class="no-border">Berlaku Tgl</td><td class="no-border">: </td></tr>
+                </table>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="3" class="text-center font-bold section-header" style="font-size: 12px;">Checklist Terima Barang</td>
+        </tr>
+    </table>
+
+    <!-- Informasi Detail Penerimaan & Muatan Batch -->
+    <table>
+        <tr>
+            <td width="62%" style="vertical-align: top; padding: 0;">
+                <table>
+                    <tr><td width="35%">Nomor Surat Jalan</td><td width="65%">: <b>{{ receipt.delivery_note_no|default:'-' }}</b></td></tr>
+                    <tr><td>Tanggal</td><td>: {{ receipt.receipt_date|date:'d-m-Y'|default:receipt.created_at|date:'d-m-Y' }}</td></tr>
+                    <tr><td>Nomor PO</td><td>: {{ receipt.po_number|default:'-' }}</td></tr>
+                    <tr><td>Jenis Barang</td><td>: {{ receipt.material.name|default:'-' }}</td></tr>
+                    <tr><td>Supplier</td><td>: {{ receipt.supplier.name|default:'-' }}</td></tr>
+                    <tr><td>Nama Produsen</td><td>: -</td></tr>
+                    <tr><td>Negara Produsen</td><td>: -</td></tr>
+                    <tr><td>Jumlah Barang</td><td>: {{ receipt.total_qty|idnum }} {{ receipt.material.uom }}</td></tr>
+                    <tr><td>Nomor Kendaraan</td><td>: {{ receipt.vehicle_plate|default:'-' }}</td></tr>
+                    <tr><td>Tanggal Produksi</td><td>: -</td></tr>
+                    <tr><td><b>Jumlah Sampling QC</b></td><td>: <b>{% if total_sampling_qc %}{{ total_sampling_qc|idnum }} {{ receipt.material.uom }}{% elif qc and qc.sample_qty %}{{ qc.sample_qty|idnum }} {{ receipt.material.uom }}{% else %}-{% endif %}</b></td></tr>
+                </table>
+            </td>
+            <td width="38%" style="vertical-align: top; padding: 0;">
+                <table>
+                    <tr class="section-header text-center">
+                        <td width="36%">Nomor Batch</td>
+                        <td width="32%">Jumlah</td>
+                        <td width="32%">Sampel QC</td>
+                    </tr>
+                    {% for sm in samples %}
+                    <tr class="text-center">
+                        <td>{{ sm.batch_no }}</td>
+                        <td>{{ sm.batch_qty|idnum }}</td>
+                        <td class="font-bold">{% if sm.sample_qty and sm.sample_qty != '-' %}{{ sm.sample_qty|idnum }} {{ receipt.material.uom }}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr class="text-center">
+                        <td style="height: 60px; vertical-align: top;">{{ receipt.batch_no|default:'-' }}</td>
+                        <td style="vertical-align: top;">{{ receipt.total_qty|idnum }}</td>
+                        <td style="vertical-align: top;" class="font-bold">{% if total_sampling_qc %}{{ total_sampling_qc|idnum }} {{ receipt.material.uom }}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Tabel Pengecekan Visual & Dokumen -->
+    <table>
+        <tr>
+            <td width="50%" style="vertical-align: top; padding: 0;">
+                <table>
+                    <tr class="section-header"><td colspan="2">Pengecekan Visual*</td></tr>
+                    <tr><td>Kondisi fisik barang sesuai</td><td width="15%" class="text-center font-bold">{% if qc.chk_visual_condition or receipt.chk_visual_condition %}V{% else %}X{% endif %}</td></tr>
+                    <tr><td>Tidak ada kontaminasi</td><td class="text-center font-bold">{% if qc.chk_no_contamination or receipt.chk_no_contamination %}V{% else %}X{% endif %}</td></tr>
+                    <tr><td>Jumlah fisik sesuai SJ</td><td class="text-center font-bold">{% if qc.chk_qty_matches_sj or receipt.chk_qty_matches_sj %}V{% else %}X{% endif %}</td></tr>
+                    <tr><td>Jenis barang sesuai SJ</td><td class="text-center font-bold">{% if qc.chk_type_matches_sj or receipt.chk_type_matches_sj %}V{% else %}X{% endif %}</td></tr>
+                </table>
+            </td>
+            <td width="50%" style="vertical-align: top; padding: 0;">
+                <table>
+                    <tr class="section-header"><td colspan="2">Pengecekan Dokumen*</td></tr>
+                    <tr><td>Tanggal surat jalan</td><td width="15%" class="text-center font-bold">{% if qc.chk_doc_delivery_note or receipt.chk_doc_delivery_note %}V{% else %}X{% endif %}</td></tr>
+                    <tr><td>CoA sesuai</td><td class="text-center font-bold">{% if qc.chk_doc_coa or receipt.chk_doc_coa %}V{% else %}X{% endif %}</td></tr>
+                    <tr><td>Logo Halal</td><td class="text-center font-bold">{% if qc.chk_box_logo or receipt.chk_box_logo %}V{% else %}X{% endif %}</td></tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <table>
+        <tr><td style="font-style: italic; font-size: 10px; background: #fafafa;">* Isi dengan tanda (V) jika sesuai dan (X) jika tidak sesuai dan tulis ketidaksesuaian pada kolom keterangan</td></tr>
+    </table>
+
+    <!-- Catatan -->
+    <table>
+        <tr>
+            <td style="vertical-align: top; height: 50px;">
+                <span class="font-bold">Keterangan:</span><br>
+                {{ qc.notes|default:'-' }}
+                {% if qc.approval_notes %}
+                    <br><b>Catatan Approval:</b> {{ qc.approval_notes }}
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    <!-- Bagian Tanda Tangan -->
+    <table>
+        <tr>
+            <td width="50%" class="text-center font-bold" style="padding-bottom: 5px;">Dibuat Oleh :</td>
+            <td width="50%" class="text-center font-bold" style="padding-bottom: 5px;">Mengetahui :</td>
+        </tr>
+        <tr>
+            <!-- Dibuat Oleh: Ka. Gudang -->
+            <td class="text-center" style="height: 65px; vertical-align: middle; padding: 4px;">
+                {% if receipt.received_by and receipt.received_by.signature %}
+                    <img src="{{ receipt.received_by.signature.url }}" alt="TTD Ka. Gudang" style="max-height: 58px; max-width: 140px; display: block; margin: 0 auto; object-fit: contain;">
+                {% elif qc.inspector and qc.inspector.signature %}
+                    <img src="{{ qc.inspector.signature.url }}" alt="TTD Ka. Gudang" style="max-height: 58px; max-width: 140px; display: block; margin: 0 auto; object-fit: contain;">
+                {% else %}
+                    <div style="height: 58px;"></div>
+                {% endif %}
+            </td>
+            <!-- Mengetahui: WH Supervisor -->
+            <td class="text-center" style="height: 65px; vertical-align: middle; padding: 4px;">
+                {% if receipt.checklist_approval_status == 'disetujui' and receipt.checklist_approved_by and receipt.checklist_approved_by.signature %}
+                    <img src="{{ receipt.checklist_approved_by.signature.url }}" alt="TTD WH Supervisor" style="max-height: 58px; max-width: 140px; display: block; margin: 0 auto; object-fit: contain;">
+                {% elif qc.approval_status == 'disetujui' and qc.approved_by and qc.approved_by.signature %}
+                    <img src="{{ qc.approved_by.signature.url }}" alt="TTD WH Supervisor" style="max-height: 58px; max-width: 140px; display: block; margin: 0 auto; object-fit: contain;">
+                {% else %}
+                    <div style="height: 58px;"></div>
+                {% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="text-center" style="padding: 4px 6px; background: #fafafa;">
+                <div class="font-bold">{% firstof receipt.received_by.name qc.inspector.name '...................................' %}</div>
+                <div style="font-size: 10px; color: #444;">(Ka. Gudang)</div>
+            </td>
+            <td class="text-center" style="padding: 4px 6px; background: #fafafa;">
+                <div class="font-bold">
+                    {% if receipt.checklist_approval_status == 'disetujui' and receipt.checklist_approved_by %}
+                        {{ receipt.checklist_approved_by.name }}
+                    {% elif qc.approved_by %}
+                        {{ qc.approved_by.name }}
+                    {% else %}
+                        ...................................
+                    {% endif %}
+                </div>
+                <div style="font-size: 10px; color: #444;">(WH Supervisor)</div>
+            </td>
+        </tr>
+    </table>
+    </div><!-- Penutup Halaman 1: Checklist Terima Barang -->
+
+    <!-- Halaman 2: Lampiran Dokumen Surat Jalan (SJ) -->
+    <div class="no-print screen-page-divider">Lampiran: Surat Jalan (SJ)</div>
+    <div class="print-page page-break page-2">
+        <div class="attachment-fullpage">
+            {% if receipt.doc_delivery_note_file %}
+                {% if receipt.doc_delivery_note_file.url|lower|slice:"-4:" == ".pdf" %}
+                    <div style="width: 100%; height: 100%; text-align: center;">
+                        <canvas id="canvas_sj" class="pdf-canvas"></canvas>
+                        <div id="fallback_sj" class="pdf-fallback">
+                            <object data="{{ receipt.doc_delivery_note_file.url }}" type="application/pdf" width="100%" height="95vh">
+                                <p style="padding: 20px;">Dokumen Surat Jalan: <a href="{{ receipt.doc_delivery_note_file.url }}" target="_blank">Klik untuk Buka Dokumen PDF</a></p>
+                            </object>
+                        </div>
+                    </div>
+                {% else %}
+                    <img src="{{ receipt.doc_delivery_note_file.url }}" alt="Surat Jalan" class="attachment-img-full">
+                {% endif %}
+            {% else %}
+                <div class="attachment-placeholder-clean">
+                    <p style="font-size: 15px; font-weight: bold; color: #475569; margin: 0 0 6px 0;">LAMPIRAN SURAT JALAN (SJ)</p>
+                    <p style="font-size: 11px; color: #94a3b8; margin: 0;">Tidak ada file digital yang diunggah. Tempelkan salinan fisik Surat Jalan di lembar ini.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Halaman 3: Lampiran Certificate of Analysis (CoA) -->
+    <div class="no-print screen-page-divider">Lampiran: Certificate of Analysis (CoA)</div>
+    <div class="print-page page-break page-3">
+        <div class="attachment-fullpage">
+            {% if receipt.doc_coa_file %}
+                {% if receipt.doc_coa_file.url|lower|slice:"-4:" == ".pdf" %}
+                    <div style="width: 100%; height: 100%; text-align: center;">
+                        <canvas id="canvas_coa" class="pdf-canvas"></canvas>
+                        <div id="fallback_coa" class="pdf-fallback">
+                            <object data="{{ receipt.doc_coa_file.url }}" type="application/pdf" width="100%" height="95vh">
+                                <p style="padding: 20px;">Dokumen CoA: <a href="{{ receipt.doc_coa_file.url }}" target="_blank">Klik untuk Buka Dokumen PDF</a></p>
+                            </object>
+                        </div>
+                    </div>
+                {% else %}
+                    <img src="{{ receipt.doc_coa_file.url }}" alt="Certificate of Analysis (CoA)" class="attachment-img-full">
+                {% endif %}
+            {% else %}
+                <div class="attachment-placeholder-clean">
+                    <p style="font-size: 15px; font-weight: bold; color: #475569; margin: 0 0 6px 0;">LAMPIRAN CERTIFICATE OF ANALYSIS (CoA)</p>
+                    <p style="font-size: 11px; color: #94a3b8; margin: 0;">Tidak ada file digital yang diunggah. Tempelkan salinan fisik CoA di lembar ini.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+</body>
+</html>

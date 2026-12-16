@@ -1,0 +1,725 @@
+{% load static %}<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Masuk — SI-KEMAS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: {
+            colors: { utama: '#3B2A22', background: '#F3E9D7', mocha: '#7A553A', caramel: '#B08968', cappuccino: '#D6BFA6', latte: '#F3E9D7' },
+            fontFamily: { sans: ['"Poppins"', 'system-ui', '-apple-system', 'sans-serif'] }
+        } } }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+    html, body, input, select, textarea, button {
+        font-family: "Poppins", system-ui, -apple-system, sans-serif !important;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+    body { font-weight: 300; }
+    .font-medium { font-weight: 400 !important; }
+    .font-semibold { font-weight: 500 !important; }
+    .font-bold, .font-extrabold, .font-black, strong, b { font-weight: 600 !important; }
+    /* Tema Superadmin SI-KEMAS: Espresso #3B2A22 · Mocha #7A553A · Caramel #B08968 · Cappuccino #D6BFA6 · Latte #F3E9D7 */
+    :root {
+        --utama: #3B2A22;
+        --utama-deep: #241812;
+        --utama-input: #271B15;
+        --mocha: #7A553A;
+        --caramel: #B08968;
+        --cappuccino: #D6BFA6;
+        --latte: #F3E9D7;
+        --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        background: linear-gradient(145deg, #3B2A22 0%, #2D1F18 100%);
+        overflow-x: hidden;
+    }
+
+    /* Fullscreen split melengkung menyatu dengan background */
+    .lg-shell {
+        position: relative;
+        width: 100%;
+        min-height: 100vh;
+        background: linear-gradient(145deg, #3B2A22 0%, #2D1F18 100%);
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+    }
+    .lg-shell.shake .lg-form-wrap {
+        animation: lg-shake .48s cubic-bezier(.36, .07, .19, .97) both;
+    }
+
+    /* Kurva gelombang organik putih sisi kiri (desktop) */
+    .lg-wave-desktop {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    /* Panel kiri: logo + ilustrasi + copyright */
+    .lg-left {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 2.5rem 3.5rem 2rem 3.25rem;
+        overflow: hidden;
+    }
+
+    /* Aksen bulat abstrak di pinggiran (tidak menabrak ilustrasi tengah) */
+    .lg-orb {
+        position: absolute;
+        border-radius: 9999px;
+        pointer-events: none;
+        z-index: 1;
+    }
+    .lg-orb.l1 { width: 210px; height: 210px; top: -115px; left: 30%; background: rgba(243, 233, 215, .75); }
+    .lg-orb.l2 { width: 130px; height: 130px; top: 34%; left: -78px; background: rgba(214, 191, 166, .34); }
+    .lg-orb.l3 { width: 240px; height: 240px; bottom: -125px; left: -80px; background: rgba(243, 233, 215, .82); }
+    .lg-orb.l4 { width: 46px; height: 46px; top: 14%; right: 20%; background: rgba(214, 191, 166, .30); }
+    .lg-orb.l5 { width: 64px; height: 64px; bottom: 11%; right: 16%; background: rgba(243, 233, 215, .85); }
+    .lg-orb.l6 { width: 22px; height: 22px; bottom: 24%; right: 11%; background: rgba(176, 137, 104, .22); }
+
+    .lg-orb.r1 { width: 260px; height: 260px; top: -110px; right: -90px; background: rgba(214, 191, 166, .065); }
+    .lg-orb.r2 { width: 180px; height: 180px; bottom: -85px; right: 14%; background: rgba(176, 137, 104, .07); }
+    .lg-orb.r3 { width: 52px; height: 52px; top: 18%; right: 12%; background: rgba(214, 191, 166, .055); }
+
+    .lg-brand, .lg-copy-left {
+        position: relative;
+        z-index: 2;
+    }
+
+    .lg-brand {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+    }
+    .lg-brand-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: .9rem;
+        background: var(--utama);
+        color: var(--latte);
+        display: grid;
+        place-items: center;
+        flex: none;
+        box-shadow: 0 8px 18px -10px rgba(59, 42, 34, .65);
+    }
+    .lg-brand-icon svg { width: 22px; height: 22px; }
+    .lg-brand-name {
+        font-size: 1.05rem;
+        font-weight: 800;
+        letter-spacing: .04em;
+        color: var(--utama);
+        line-height: 1.1;
+    }
+    .lg-brand-sub {
+        font-size: .7rem;
+        font-weight: 600;
+        color: var(--mocha);
+        margin-top: .15rem;
+    }
+
+    /* Area ilustrasi bersih di atas latar putih */
+    .lg-stage {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: .75rem 0;
+        padding: .5rem 3.5rem .5rem 0;
+    }
+
+    .lg-illus {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 500px;
+        height: auto;
+        display: block;
+        user-select: none;
+    }
+
+    .lg-copy-left {
+        font-size: .75rem;
+        line-height: 1.45;
+        color: #8F7A68;
+    }
+    .lg-copy-left strong {
+        color: var(--utama);
+        font-weight: 700;
+    }
+
+    /* Panel kanan: form login gelap tema superadmin */
+    .lg-right {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 3rem 3.5rem 2rem 3rem;
+        color: var(--latte);
+        overflow: hidden;
+    }
+
+    .lg-form-wrap {
+        position: relative;
+        z-index: 2;
+        margin: auto 0;
+        width: 100%;
+        max-width: 340px;
+        margin-left: auto;
+        margin-right: auto;
+        animation: lg-in .45s var(--ease) both;
+    }
+
+    .lg-title {
+        font-size: 1.9rem;
+        font-weight: 800;
+        letter-spacing: -.015em;
+        color: #FFFFFF;
+        margin: 0;
+        line-height: 1.15;
+    }
+    .lg-subtitle {
+        margin: .45rem 0 1.65rem;
+        font-size: .82rem;
+        color: rgba(243, 233, 215, .72);
+    }
+
+    .lg-err {
+        display: flex;
+        gap: .55rem;
+        align-items: flex-start;
+        border-radius: .9rem;
+        padding: .65rem .85rem;
+        margin-bottom: 1.1rem;
+        font-size: .78rem;
+        line-height: 1.4;
+        background: rgba(220, 38, 38, .18);
+        color: #FECACA;
+        border: 1px solid rgba(248, 113, 113, .38);
+    }
+    .lg-err svg { flex: none; width: 17px; height: 17px; margin-top: .05rem; }
+
+    .lg-field {
+        position: relative;
+        margin-bottom: 1.05rem;
+    }
+    .lg-field .lg-m-ic {
+        display: none;
+    }
+    .lg-field label {
+        display: block;
+        margin-bottom: .4rem;
+        padding-left: .25rem;
+        font-size: .76rem;
+        font-weight: 600;
+        color: rgba(243, 233, 215, .88);
+    }
+    .lg-field input {
+        width: 100%;
+        border-radius: 9999px;
+        border: 1px solid rgba(214, 191, 166, .18);
+        background: var(--utama-input);
+        padding: .72rem 2.8rem .72rem 1.15rem;
+        font: inherit;
+        font-size: .88rem;
+        color: #FFFDF9;
+        transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+    .lg-field input::placeholder {
+        color: rgba(214, 191, 166, .48);
+    }
+    .lg-field input:hover {
+        border-color: rgba(214, 191, 166, .35);
+    }
+    .lg-field input:focus {
+        outline: none;
+        border-color: var(--cappuccino);
+        background: #201510;
+        box-shadow: 0 0 0 3px rgba(214, 191, 166, .18);
+    }
+    .lg-field input[type="password"]::-ms-reveal,
+    .lg-field input[type="password"]::-ms-clear {
+        display: none;
+    }
+    /* Fix autofill warna browser agar tetap menyatu di input gelap */
+    .lg-field input:-webkit-autofill,
+    .lg-field input:-webkit-autofill:hover,
+    .lg-field input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #FFFDF9;
+        -webkit-box-shadow: 0 0 0 1000px #271B15 inset;
+        transition: background-color 5000s ease-in-out 0s;
+    }
+
+    .lg-eye {
+        position: absolute;
+        right: .45rem;
+        bottom: .36rem;
+        width: 34px;
+        height: 34px;
+        border: 0;
+        background: none;
+        border-radius: 9999px;
+        cursor: pointer;
+        color: rgba(214, 191, 166, .72);
+        display: grid;
+        place-items: center;
+        transition: background .18s, color .18s;
+    }
+    .lg-eye:hover {
+        background: rgba(214, 191, 166, .14);
+        color: #FFFDF9;
+    }
+    .lg-eye:active { transform: scale(.93); }
+    .lg-eye svg { width: 18px; height: 18px; }
+    .lg-eye .off { display: none; }
+    .lg-eye.on .off { display: block; }
+    .lg-eye.on .see { display: none; }
+
+    /* Tombol pill utama (aksen Cappuccino / Caramel Superadmin) */
+    .lg-btn {
+        width: 100%;
+        margin-top: 1.2rem;
+        border: 0;
+        cursor: pointer;
+        border-radius: 9999px;
+        background: linear-gradient(135deg, #D6BFA6 0%, #C2A07E 100%);
+        color: #2A1D17;
+        font: inherit;
+        font-size: .9rem;
+        font-weight: 800;
+        letter-spacing: .01em;
+        padding: .8rem 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .5rem;
+        box-shadow: 0 12px 24px -14px rgba(0, 0, 0, .55);
+        transition: transform .2s var(--ease), filter .2s, box-shadow .2s;
+    }
+    .lg-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.06);
+        box-shadow: 0 16px 28px -14px rgba(0, 0, 0, .65);
+    }
+    .lg-btn:active { transform: scale(.98); }
+    .lg-btn svg.arrow { width: 16px; height: 16px; transition: transform .22s var(--ease); }
+    .lg-btn:hover svg.arrow { transform: translateX(3px); }
+    .lg-btn .spin {
+        display: none;
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        border: 2.5px solid rgba(42, 29, 23, .25);
+        border-top-color: #2A1D17;
+        animation: lg-spin .7s linear infinite;
+    }
+    .lg-btn.loading { pointer-events: none; opacity: .88; }
+    .lg-btn.loading .spin { display: block; }
+    .lg-btn.loading .arrow { display: none; }
+
+    .lg-foot-right {
+        display: none;
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        font-size: .7rem;
+        color: rgba(243, 233, 215, .72);
+    }
+
+    /* Motif biji kopi sidebar di bagian bawah area cokelat */
+    .lg-beans {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 11.5rem;
+        object-fit: cover;
+        object-position: bottom;
+        opacity: .72;
+        pointer-events: none;
+        z-index: 1;
+        -webkit-mask-image: linear-gradient(to top, #000 48%, transparent 100%);
+        mask-image: linear-gradient(to top, #000 48%, transparent 100%);
+    }
+
+    /* Header tetesan cokelat khusus layar HP */
+    .lg-mobile-drip {
+        display: none;
+    }
+
+    /* Responsif tablet & HP: header cokelat menetes di atas latar putih (pas 1 layar tanpa scroll) */
+    @media (max-width: 860px) {
+        html, body {
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background: #FFFFFF;
+        }
+        .lg-shell {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto 1fr;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+            background: #FFFFFF;
+        }
+        .lg-wave-desktop,
+        .lg-left,
+        .lg-right .lg-orb,
+        .lg-right .lg-beans {
+            display: none;
+        }
+        .lg-mobile-drip {
+            display: block;
+            position: relative;
+            width: 100%;
+            background: transparent;
+            flex-shrink: 0;
+        }
+        .lg-mobile-drip-top {
+            position: relative;
+            background: linear-gradient(180deg, #3B2A22 0%, #2D1F18 100%);
+            padding: 1.5rem 1.25rem .9rem;
+            text-align: center;
+            overflow: hidden;
+        }
+        .lg-mobile-drip-beans {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: bottom;
+            opacity: .22;
+            pointer-events: none;
+        }
+        .lg-mobile-drip-brand {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: .35rem;
+        }
+        .lg-mobile-drip-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: .85rem;
+            background: rgba(243, 233, 215, .14);
+            border: 1px solid rgba(214, 191, 166, .28);
+            color: #F3E9D7;
+            display: grid;
+            place-items: center;
+        }
+        .lg-mobile-drip-logo svg { width: 20px; height: 20px; }
+        .lg-mobile-drip-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: .04em;
+            color: #FFFFFF;
+            line-height: 1.1;
+        }
+        .lg-mobile-drip-sub {
+            font-size: .7rem;
+            font-weight: 500;
+            color: rgba(243, 233, 215, .75);
+        }
+        .lg-mobile-drip-svg {
+            display: block;
+            width: 100%;
+            height: 52px;
+            margin-top: -1px;
+            filter: drop-shadow(0 5px 7px rgba(59, 42, 34, .16));
+        }
+
+        .lg-right {
+            background: #FFFFFF;
+            color: #3B2A22;
+            padding: .75rem 1.65rem 1rem;
+            justify-content: space-between;
+            min-height: 0;
+        }
+        .lg-form-wrap {
+            max-width: 340px;
+            margin: auto;
+            width: 100%;
+        }
+        .lg-title {
+            font-size: 1.4rem;
+            text-align: center;
+            color: #3B2A22;
+        }
+        .lg-subtitle {
+            text-align: center;
+            color: #8F7A68;
+            margin: .25rem 0 1.25rem;
+            font-size: .78rem;
+        }
+        .lg-err {
+            background: #FEF2F2;
+            color: #B91C1C;
+            border-color: #FECACA;
+            padding: .5rem .75rem;
+            margin-bottom: .85rem;
+        }
+        .lg-field {
+            margin-bottom: 1rem;
+        }
+        .lg-field label {
+            color: #5C4639;
+            padding-left: 0;
+            font-size: .72rem;
+            margin-bottom: .15rem;
+        }
+        .lg-field .lg-m-ic {
+            display: block;
+            position: absolute;
+            left: .15rem;
+            bottom: .58rem;
+            width: 16px;
+            height: 16px;
+            color: #9B8776;
+            pointer-events: none;
+            transition: color .2s;
+        }
+        .lg-field:focus-within .lg-m-ic {
+            color: #3B2A22;
+        }
+        .lg-field input {
+            border-radius: 0;
+            border: 0;
+            border-bottom: 1.5px solid #D6BFA6;
+            background: transparent;
+            padding: .52rem 2.3rem .52rem 1.7rem;
+            color: #2A1D17;
+            font-size: .88rem;
+        }
+        .lg-field input::placeholder {
+            color: #B5A393;
+        }
+        .lg-field input:hover {
+            border-bottom-color: #B08968;
+        }
+        .lg-field input:focus {
+            background: transparent;
+            border-bottom-color: #3B2A22;
+            box-shadow: none;
+        }
+        .lg-field input:-webkit-autofill,
+        .lg-field input:-webkit-autofill:hover,
+        .lg-field input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #2A1D17;
+            -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+        }
+        .lg-eye {
+            right: 0;
+            bottom: .18rem;
+            color: #9B8776;
+        }
+        .lg-eye:hover {
+            background: rgba(59, 42, 34, .08);
+            color: #3B2A22;
+        }
+        .lg-btn {
+            margin-top: 1.25rem;
+            padding: .72rem 1rem;
+            border-radius: .7rem;
+            background: linear-gradient(135deg, #3B2A22 0%, #4E372C 100%);
+            color: #F3E9D7;
+            box-shadow: 0 10px 22px -12px rgba(59, 42, 34, .65);
+        }
+        .lg-btn .spin {
+            border-color: rgba(243, 233, 215, .3);
+            border-top-color: #F3E9D7;
+        }
+        .lg-foot-right {
+            display: block;
+            text-align: center;
+            margin-top: .75rem;
+            color: #9B8776;
+        }
+    }
+
+    @keyframes lg-in {
+        from { opacity: 0; transform: translateY(14px) scale(.985); }
+        to   { opacity: 1; transform: none; }
+    }
+    @keyframes lg-shake {
+        10%, 90% { transform: translateX(-2px); }
+        20%, 80% { transform: translateX(4px); }
+        30%, 50%, 70% { transform: translateX(-7px); }
+        40%, 60% { transform: translateX(7px); }
+    }
+    @keyframes lg-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: .001ms !important;
+            transition-duration: .001ms !important;
+        }
+    }
+    </style>
+</head>
+<body>
+    <main class="lg-shell{% if error %} shake{% endif %}">
+        {# Kurva gelombang organik putih sisi kiri (seperti referensi) #}
+        <svg class="lg-wave-desktop" viewBox="0 0 960 560" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 0,0 L 365,0 C 385,135 505,215 515,352 C 522,442 480,510 445,560 L 0,560 Z" fill="#FFFFFF"/>
+        </svg>
+
+        {# ================= HEADER TETESAN COKELAT KHUSUS LAYAR HP ================= #}
+        <header class="lg-mobile-drip">
+            <div class="lg-mobile-drip-top">
+                <img class="lg-mobile-drip-beans" src="{% static 'img/sidebar-beans.svg' %}" alt="" aria-hidden="true">
+                <div class="lg-mobile-drip-brand">
+                    <div class="lg-mobile-drip-logo" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8zM6 2v3M10 2v3M14 2v3"/>
+                        </svg>
+                    </div>
+                    <div class="lg-mobile-drip-title">SI-KEMAS</div>
+                    <div class="lg-mobile-drip-sub">Sistem Gudang Bahan Kemas</div>
+                </div>
+            </div>
+            <svg class="lg-mobile-drip-svg" viewBox="0 0 390 88" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,0 L390,0 L390,26 C372,26 364,6 346,6 C326,6 322,64 290,64 C260,64 256,22 226,22 C196,22 192,72 156,72 C122,72 118,24 88,24 C62,24 54,48 28,48 C12,48 6,34 0,24 Z" fill="#2D1F18"/>
+            </svg>
+        </header>
+
+        {# ================= SISI KIRI: BRAND + ILUSTRASI + COPYRIGHT ================= #}
+        <section class="lg-left">
+            <span class="lg-orb l1" aria-hidden="true"></span>
+            <span class="lg-orb l2" aria-hidden="true"></span>
+            <span class="lg-orb l3" aria-hidden="true"></span>
+            <span class="lg-orb l4" aria-hidden="true"></span>
+            <span class="lg-orb l5" aria-hidden="true"></span>
+            <span class="lg-orb l6" aria-hidden="true"></span>
+
+            <div class="lg-brand">
+                <div class="lg-brand-icon" aria-hidden="true">
+                    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8zM6 2v3M10 2v3M14 2v3"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="lg-brand-name">SI-KEMAS</div>
+                    <div class="lg-brand-sub">Sistem Gudang Bahan Kemas</div>
+                </div>
+            </div>
+
+            <div class="lg-stage">
+                <img class="lg-illus" src="{% static 'img/login-warehouse.jpg' %}" alt="Ilustrasi operasional gudang SI-KEMAS">
+            </div>
+
+            <div class="lg-copy-left">
+                © {% now "Y" %} <strong>SI-KEMAS</strong>
+            </div>
+        </section>
+
+        {# ================= SISI KANAN: FORM LOGIN SUPERADMIN ================= #}
+        <section class="lg-right">
+            <span class="lg-orb r1" aria-hidden="true"></span>
+            <span class="lg-orb r2" aria-hidden="true"></span>
+            <span class="lg-orb r3" aria-hidden="true"></span>
+            <img class="lg-beans" src="{% static 'img/sidebar-beans.svg' %}" alt="" aria-hidden="true">
+
+            <form id="login-form" method="POST" action="{% url 'login' %}" class="lg-form-wrap">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+
+                <h1 class="lg-title">Selamat datang</h1>
+                <p class="lg-subtitle">Masuk dengan akun Anda untuk melanjutkan.</p>
+
+                {% if error %}
+                <div class="lg-err" role="alert">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+                    <span>{{ error }}</span>
+                </div>
+                {% endif %}
+
+                <div class="lg-field">
+                    <label for="username">Username</label>
+                    <svg class="lg-m-ic" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21a8 8 0 0116 0"/></svg>
+                    <input id="username" name="username" type="text" value="{{ username }}" required autofocus autocomplete="username">
+                </div>
+
+                <div class="lg-field">
+                    <label for="password">Password</label>
+                    <svg class="lg-m-ic" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>
+                    <input id="password" name="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
+                    <button type="button" class="lg-eye" id="toggle-pw" aria-label="Tampilkan password" title="Tampilkan password">
+                        <svg class="see" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="off" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4M6.5 6.6A17 17 0 002 12s3.6 7 10 7a9.7 9.7 0 004.1-.9M9.9 9.9a3 3 0 004.2 4.2"/></svg>
+                    </button>
+                </div>
+
+                <button id="submit-btn" type="submit" class="lg-btn">
+                    <span class="label">Masuk</span>
+                    <svg class="arrow" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+                    <span class="spin"></span>
+                </button>
+            </form>
+
+            <div class="lg-foot-right">
+                © {% now "Y" %} SI-KEMAS
+            </div>
+        </section>
+    </main>
+
+<script>
+(function () {
+    /* Reset state sidebar agar saat login defaultnya masuk dashboard tanpa sidebar */
+    try {
+        localStorage.setItem('wms_sidebar_collapsed', '1');
+        sessionStorage.setItem('wms_just_logged_in', '1');
+    } catch (e) {}
+
+    var pw = document.getElementById('password'), eye = document.getElementById('toggle-pw');
+    eye.addEventListener('click', function () {
+        var show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        eye.classList.toggle('on', show);
+        eye.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+        pw.focus();
+    });
+
+    var form = document.getElementById('login-form'), btn = document.getElementById('submit-btn');
+    form.addEventListener('submit', function () {
+        btn.classList.add('loading');
+        btn.querySelector('.label').textContent = 'Memeriksa…';
+        try {
+            localStorage.setItem('wms_sidebar_collapsed', '1');
+            sessionStorage.setItem('wms_just_logged_in', '1');
+        } catch (e) {}
+    });
+
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) {
+            btn.classList.remove('loading');
+            btn.querySelector('.label').textContent = 'Masuk';
+        }
+    });
+
+    if (document.querySelector('.lg-err')) { pw.value = ''; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,627 @@
+{% extends "base.html" %}
+{% block title %}Palet Permanen{% endblock %}
+{% block heading %}Master Data — Palet Permanen{% endblock %}
+
+{% block content %}
+<div class="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+    <div class="flex items-center max-w-full">
+        <nav class="ui-card inline-flex flex-nowrap items-center gap-1 sm:gap-1.5 !rounded-full !p-1 sm:!p-1.5 shadow-sm max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Jenis master data">
+            {% for k, t in tabs %}
+                <a href="{% if k == 'palet' %}{% url 'master.pallets' %}{% elif k == 'lokasi' %}{% url 'master.locations' %}{% else %}{% url 'master.index' k %}{% endif %}"
+                   class="mt-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 font-semibold
+                          {% if type == k or not type and k == 'palet' %}on bg-utama text-white shadow-md shadow-utama/30
+                          {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+                    <span>{{ t }}</span>
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+
+    <button type="button" id="btn-open-pallet-modal"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-utama px-4 py-2 text-xs font-semibold text-white shadow-md shadow-utama/25 transition hover:brightness-105 active:scale-95 cursor-pointer whitespace-nowrap"
+            title="Buat Palet Baru">
+        <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </span>
+        <span>Tambah Palet</span>
+    </button>
+</div>
+
+<!-- Tabel Daftar Palet & Filter (Full Width) -->
+<div class="capsule-card !rounded-3xl !p-3.5 sm:!p-5 shadow-xs space-y-3.5 sm:space-y-4">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-utama/15 pb-3.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                {% icon "pallet" "h-4 w-4" %}
+            </span>
+            <h2 class="text-sm font-extrabold text-gray-900 truncate">Palet Permanen</h2>
+            <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ total }}</span>
+        </div>
+
+        <form method="GET" action="{% url 'master.pallets' %}" class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full lg:w-auto">
+            {% if color_filter %}<input type="hidden" name="color" value="{{ color_filter }}">{% endif %}
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                {# Kotak Pencarian Kapsul #}
+                <div class="relative flex-1 sm:w-52 sm:flex-initial">
+                    <input type="text" name="q" value="{{ q }}" placeholder="Cari palet…" autocomplete="off"
+                           class="h-9 w-full rounded-full border border-utama/25 bg-white/90 pl-4 pr-9 text-xs font-medium text-gray-800 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                    <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-utama hover:opacity-80 transition cursor-pointer" title="Cari" aria-label="Cari">
+                        {% icon "search" "h-4 w-4 pointer-events-none" %}
+                    </button>
+                </div>
+
+                {# Tombol Icon Filter Warna Palet #}
+                <div class="relative shrink-0" id="pallet-color-dropdown">
+                <button type="button" id="pallet-color-trigger"
+                        class="relative grid h-9 w-9 place-items-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                        {% if color_filter == 'PK' %}border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100
+                        {% elif color_filter == 'PB' %}border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100
+                        {% elif color_filter == 'PM' %}border-red-300 bg-red-50 text-red-700 hover:bg-red-100
+                        {% elif color_filter == 'PA' %}border-gray-400 bg-gray-100 text-gray-700 hover:bg-gray-200
+                        {% elif color_filter == 'PH' %}border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100
+                        {% elif color_filter %}border-utama/40 bg-utama/10 text-utama hover:bg-utama/15
+                        {% else %}border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-400{% endif %}"
+                        title="Filter warna palet{% if color_filter %}: {{ color_filter }}{% endif %}"
+                        aria-label="Filter warna palet">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    {% if color_filter %}
+                        <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white
+                            {% if color_filter == 'PK' %}bg-amber-500
+                            {% elif color_filter == 'PB' %}bg-blue-500
+                            {% elif color_filter == 'PM' %}bg-red-500
+                            {% elif color_filter == 'PA' %}bg-gray-500
+                            {% elif color_filter == 'PH' %}bg-emerald-500
+                            {% else %}bg-utama{% endif %}"></span>
+                    {% endif %}
+                </button>
+
+                <div id="pallet-color-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
+                    <a href="?{% query_replace request color='' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if not color_filter %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-utama"></span><span>Semua Warna</span></span>
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if not color_filter %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ total }}</span>
+                    </a>
+                    <a href="?{% query_replace request color='PK' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == 'PK' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-amber-500"></span><span>Kuning (PK)</span></span>
+                        {% if color_counts.PK %}<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == 'PK' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ color_counts.PK }}</span>{% endif %}
+                    </a>
+                    <a href="?{% query_replace request color='PB' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == 'PB' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-blue-500"></span><span>Biru (PB)</span></span>
+                        {% if color_counts.PB %}<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == 'PB' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ color_counts.PB }}</span>{% endif %}
+                    </a>
+                    <a href="?{% query_replace request color='PM' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == 'PM' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-red-500"></span><span>Merah (PM)</span></span>
+                        {% if color_counts.PM %}<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == 'PM' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ color_counts.PM }}</span>{% endif %}
+                    </a>
+                    <a href="?{% query_replace request color='PA' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == 'PA' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-gray-500"></span><span>Abu-abu (PA)</span></span>
+                        {% if color_counts.PA %}<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == 'PA' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ color_counts.PA }}</span>{% endif %}
+                    </a>
+                    <a href="?{% query_replace request color='PH' page='' %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == 'PH' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                        <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>Hijau (PH)</span></span>
+                        {% if color_counts.PH %}<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == 'PH' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ color_counts.PH }}</span>{% endif %}
+                    </a>
+                    {% for p, cnt in color_counts.items %}
+                        {% if p not in "PK,PB,PM,PA,PH,LAIN" %}
+                            <a href="?{% query_replace request color=p page='' %}"
+                               class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if color_filter == p %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                                <span class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-purple-500"></span><span>{{ p }}</span></span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if color_filter == p %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ cnt }}</span>
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+                {% if color_filter or q %}
+                    <a href="{% url 'master.pallets' %}" class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#EC6426]/15 hover:bg-[#EC6426] hover:text-white px-3 text-xs font-semibold text-[#EC6426] transition" title="Reset filter">
+                        Reset
+                    </a>
+                {% endif %}
+            </div>
+
+            <a href="{% url 'master.pallets.labels' %}" target="_blank"
+               class="w-full sm:w-auto inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] px-3.5 text-xs font-semibold text-[#F3E9D7] shadow-2xs transition active:scale-95 whitespace-nowrap"
+               title="Cetak semua label palet aktif">
+                {% icon "printer" "h-4 w-4 shrink-0" %}
+                <span>Cetak Label</span>
+            </a>
+        </form>
+    </div>
+
+    <!-- Action Bar Saat Palet Dipilih (Select) -->
+    <div id="selection-bar" class="hidden flex-wrap items-center justify-between gap-2.5 bg-utama/10 border border-utama/30 rounded-2xl sm:rounded-full px-3.5 sm:px-4 py-2.5 transition">
+        <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-utama text-white text-xs font-bold" id="selected-count">0</span>
+            <span class="text-xs font-semibold text-utama">Palet dipilih</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-print-selected" class="inline-flex items-center gap-1.5 rounded-full bg-utama px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-utama/90 transition cursor-pointer">
+                {% icon "printer" "h-4 w-4 shrink-0" %}
+                <span>Cetak Terpilih</span>
+            </button>
+            <form method="POST" action="{% url 'master.pallets' %}" id="form-bulk-delete" class="inline" onsubmit="return confirmBulkDelete()">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="bulk_delete">
+                <input type="hidden" name="bulk_ids" id="bulk-delete-ids" value="">
+                <button type="submit" id="btn-delete-selected" class="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-red-700 transition cursor-pointer">
+                    {% icon "trash" "h-4 w-4 shrink-0" %}
+                    <span>Hapus Terpilih</span>
+                </button>
+            </form>
+            <button type="button" id="btn-clear-selection" class="rounded-full bg-gray-200 hover:bg-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 transition cursor-pointer">
+                Batal
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Card View (Zero Overflow di HP) -->
+    <div class="md:hidden space-y-2.5">
+        {% for p in pallets %}
+            <div class="rounded-2xl border border-utama/15 bg-utama/[0.05] p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <label class="flex items-center gap-2.5 min-w-0 cursor-pointer">
+                        <input type="checkbox" name="selected_pallets" value="{{ p.pk }}" data-barcode="{{ p.barcode }}" data-empty="{{ p.is_empty|yesno:'1,0' }}" class="pallet-cb h-4 w-4 shrink-0 rounded border-gray-300 text-utama focus:ring-utama cursor-pointer">
+                        <a class="font-mono text-sm font-extrabold text-gray-900 tracking-tight hover:text-utama hover:underline truncate" href="{% url 'pallets.check' %}?code={{ p.barcode }}">{{ p.barcode }}</a>
+                    </label>
+
+                    {% if p.is_active %}
+                        <span class="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[10.5px] font-bold text-[#33401A] shadow-2xs">
+                            <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aktif
+                        </span>
+                    {% else %}
+                        <span class="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#64748B] px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-2xs">
+                            <span class="h-1.5 w-1.5 rounded-full bg-white/80"></span>Nonaktif
+                        </span>
+                    {% endif %}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-utama/10">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border {{ p.color_style.badge }}">
+                            <span class="h-1.5 w-1.5 rounded-full {{ p.color_style.dot }}"></span>
+                            {{ p.color_name }} ({{ p.prefix }})
+                        </span>
+                        {% if p.load %}
+                            <span class="rounded-full bg-utama/10 px-2.5 py-0.5 text-[11px] font-bold text-utama">{{ p.load }} muatan</span>
+                        {% else %}
+                            <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-500">Kosong</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="inline-flex items-center gap-1.5 shrink-0">
+                        <a href="{% url 'master.pallets.labels' %}?ids={{ p.pk }}" target="_blank"
+                           class="h-8 w-8 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer"
+                           title="Cetak label barcode {{ p.barcode }}" aria-label="Cetak label barcode {{ p.barcode }}">
+                            {% icon "printer" "h-3.5 w-3.5" %}
+                        </a>
+                        <form method="POST" action="{% url 'master.pallets.toggle' p.pk %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="h-8 w-8 rounded-full flex items-center justify-center shadow-2xs transition cursor-pointer {% if p.is_active %}bg-[#F8A91F] text-[#3B2A22] hover:opacity-90{% else %}bg-[#A4C639] text-[#33401A] hover:opacity-90{% endif %}"
+                                    title="{% if p.is_active %}Nonaktifkan palet {{ p.barcode }}{% else %}Aktifkan palet {{ p.barcode }}{% endif %}"
+                                    aria-label="{% if p.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}">
+                                {% if p.is_active %}
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                                {% else %}
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                {% endif %}
+                            </button>
+                        </form>
+                        {% if p.is_empty %}
+                        <form method="POST" action="{% url 'master.pallets.destroy' p.pk %}" class="inline" onsubmit="return confirm('Hapus palet {{ p.barcode }} secara permanen?')">
+                            {% csrf_token %}
+                            <button type="submit" class="h-8 w-8 rounded-full flex items-center justify-center bg-[#EC6426] text-white hover:opacity-90 shadow-2xs transition cursor-pointer" title="Hapus palet {{ p.barcode }}" aria-label="Hapus">
+                                {% icon "trash" "h-3.5 w-3.5" %}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="rounded-2xl border border-dashed border-utama/25 bg-utama/[0.04] px-4 py-8 text-center text-xs text-gray-500">
+                Belum ada palet terdaftar untuk filter ini.
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="hidden md:block overflow-x-auto [scrollbar-width:thin]">
+    <table class="capsule-table w-full text-xs border-collapse">
+        <thead>
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] uppercase tracking-wider font-semibold" style="background-color: var(--utama);">
+                <th class="w-11 py-3 pl-4 text-center rounded-l-xl">
+                    <input type="checkbox" id="check-all-pallets" class="h-3.5 w-3.5 rounded border-white/50 text-utama focus:ring-white bg-white/20 cursor-pointer" title="Pilih Semua">
+                </th>
+                <th class="py-3 px-3 text-left font-bold">Kode Barcode</th>
+                <th class="py-3 px-3 text-left font-bold">Warna Palet</th>
+                <th class="py-3 px-3 text-left font-bold">Isi Muatan</th>
+                <th class="py-3 px-3 text-center font-bold">Status</th>
+                <th class="py-3 pr-4 text-right font-bold rounded-r-xl">Aksi</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100/90">
+        {% for p in pallets %}
+            <tr class="hover:bg-utama/[0.03] transition-colors">
+                <td class="pl-4 py-2.5 text-center">
+                    <input type="checkbox" name="selected_pallets" value="{{ p.pk }}" data-barcode="{{ p.barcode }}" data-empty="{{ p.is_empty|yesno:'1,0' }}" class="pallet-cb rounded border-gray-300 text-utama focus:ring-utama cursor-pointer">
+                </td>
+                <td class="px-3 py-2.5 font-mono text-xs font-bold text-gray-900 whitespace-nowrap">
+                    <a class="hover:text-utama hover:underline" href="{% url 'pallets.check' %}?code={{ p.barcode }}">{{ p.barcode }}</a>
+                </td>
+                <td class="px-3 py-2.5 text-xs whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border {{ p.color_style.badge }}">
+                        <span class="h-1.5 w-1.5 rounded-full {{ p.color_style.dot }}"></span>
+                        {{ p.color_name }} ({{ p.prefix }})
+                    </span>
+                </td>
+                <td class="px-3 py-2.5 text-xs whitespace-nowrap">
+                    {% if p.load %}
+                        <span class="font-semibold text-utama">{{ p.load }} muatan</span>
+                    {% else %}
+                        <span class="text-gray-400">Kosong</span>
+                    {% endif %}
+                </td>
+                <td class="px-3 py-2.5 text-center text-xs whitespace-nowrap">
+                    {% if p.is_active %}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[11px] font-bold text-[#33401A] shadow-2xs">
+                            <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aktif
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#64748B] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                            <span class="h-1.5 w-1.5 rounded-full bg-white/80"></span>Nonaktif
+                        </span>
+                    {% endif %}
+                </td>
+                <td class="py-2.5 pr-4 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                        <a href="{% url 'master.pallets.labels' %}?ids={{ p.pk }}" target="_blank"
+                           class="h-7 w-7 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer"
+                           title="Cetak label barcode {{ p.barcode }}" aria-label="Cetak label barcode {{ p.barcode }}">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        </a>
+                        <form method="POST" action="{% url 'master.pallets.toggle' p.pk %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="h-7 w-7 rounded-full flex items-center justify-center shadow-2xs transition cursor-pointer {% if p.is_active %}bg-[#F8A91F] text-[#3B2A22] hover:opacity-90{% else %}bg-[#A4C639] text-[#33401A] hover:opacity-90{% endif %}"
+                                    title="{% if p.is_active %}Nonaktifkan palet {{ p.barcode }}{% else %}Aktifkan palet {{ p.barcode }}{% endif %}"
+                                    aria-label="{% if p.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}">
+                                {% if p.is_active %}
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                                {% else %}
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                {% endif %}
+                            </button>
+                        </form>
+                        {% if p.is_empty %}
+                        <form method="POST" action="{% url 'master.pallets.destroy' p.pk %}" class="inline" onsubmit="return confirm('Hapus palet {{ p.barcode }} secara permanen?')">
+                            {% csrf_token %}
+                            <button type="submit" class="h-7 w-7 rounded-full flex items-center justify-center bg-[#EC6426] text-white hover:opacity-90 shadow-2xs transition cursor-pointer" title="Hapus palet {{ p.barcode }}" aria-label="Hapus">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6" class="px-3 py-10 text-center text-gray-400">Belum ada palet terdaftar untuk filter ini.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+        <div class="pt-3 border-t border-gray-100">{% paginate page_obj %}</div>
+    {% endif %}
+</div>
+
+<script>
+function getPalletModal() {
+    return document.getElementById('pallet-modal');
+}
+
+function openPalletModal() {
+    var modal = getPalletModal();
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closePalletModal() {
+    var modal = getPalletModal();
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+// Global click delegation agar tombol Tambah Palet, Tutup, dan Backdrop selalu aktif
+document.addEventListener('click', function (e) {
+    if (e.target.closest('#btn-open-pallet-modal')) {
+        e.preventDefault();
+        openPalletModal();
+    } else if (e.target.closest('#pallet-close-modal') || e.target.id === 'pallet-modal-backdrop') {
+        e.preventDefault();
+        closePalletModal();
+    }
+});
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var modal = getPalletModal();
+        if (modal && !modal.classList.contains('hidden')) {
+            closePalletModal();
+        }
+        document.getElementById('pallet-color-menu')?.classList.add('hidden');
+    }
+});
+
+// Toggle popover filter warna palet
+(function () {
+    var wrap = document.getElementById('pallet-color-dropdown');
+    var trig = document.getElementById('pallet-color-trigger');
+    var menu = document.getElementById('pallet-color-menu');
+    if (!wrap || !trig || !menu) return;
+    trig.addEventListener('click', function (e) {
+        e.stopPropagation();
+        menu.classList.toggle('hidden');
+    });
+    document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target)) menu.classList.add('hidden');
+    });
+})();
+
+function switchMode(mode) {
+    var genForm = document.getElementById('form-generate');
+    var manForm = document.getElementById('form-manual');
+    var btnGen = document.getElementById('tab-btn-gen');
+    var btnMan = document.getElementById('tab-btn-man');
+    if (mode === 'generate') {
+        if (genForm) genForm.classList.remove('hidden');
+        if (manForm) manForm.classList.add('hidden');
+        if (btnGen) btnGen.className = 'flex-1 rounded-full bg-white py-1.5 font-bold text-gray-800 shadow-md transition-all duration-300 ease-out active:scale-95 cursor-pointer scale-[1.02]';
+        if (btnMan) btnMan.className = 'flex-1 rounded-full py-1.5 font-medium text-gray-600 transition-all duration-300 ease-out active:scale-95 hover:text-gray-900 hover:bg-white/50 cursor-pointer';
+    } else {
+        if (genForm) genForm.classList.add('hidden');
+        if (manForm) manForm.classList.remove('hidden');
+        if (btnMan) btnMan.className = 'flex-1 rounded-full bg-white py-1.5 font-bold text-gray-800 shadow-md transition-all duration-300 ease-out active:scale-95 cursor-pointer scale-[1.02]';
+        if (btnGen) btnGen.className = 'flex-1 rounded-full py-1.5 font-medium text-gray-600 transition-all duration-300 ease-out active:scale-95 hover:text-gray-900 hover:bg-white/50 cursor-pointer';
+    }
+}
+
+function updateCodePreview() {
+    var sel = document.getElementById('sel_prefix');
+    var inp = document.getElementById('custom_prefix_input');
+    var prev = document.getElementById('code_preview');
+    if (!prev) return;
+    var prefix = 'PK';
+    if (sel) {
+        if (sel.value === '__custom__') {
+            prefix = (inp && inp.value.trim()) ? inp.value.trim().toUpperCase() : 'KODE';
+        } else {
+            prefix = sel.value;
+        }
+    }
+    prev.textContent = prefix + '-0001, ' + prefix + '-0002...';
+}
+
+function toggleCustomPrefix(val) {
+    var wrap = document.getElementById('custom_prefix_wrapper');
+    var inp = document.getElementById('custom_prefix_input');
+    if (val === '__custom__') {
+        if (wrap) wrap.classList.remove('hidden');
+        if (inp) {
+            inp.required = true;
+            inp.focus();
+        }
+    } else {
+        if (wrap) wrap.classList.add('hidden');
+        if (inp) inp.required = false;
+    }
+    updateCodePreview();
+}
+
+// Logic Multi-Select Palet
+(function () {
+    var checkAll = document.getElementById('check-all-pallets');
+    var checkboxes = document.querySelectorAll('.pallet-cb');
+    var selectionBar = document.getElementById('selection-bar');
+    var selectedCount = document.getElementById('selected-count');
+    var btnPrint = document.getElementById('btn-print-selected');
+    var btnClear = document.getElementById('btn-clear-selection');
+    var bulkDeleteIds = document.getElementById('bulk-delete-ids');
+
+    function getSelected() {
+        var map = {};
+        var selected = [];
+        checkboxes.forEach(function (cb) {
+            if (cb.checked && !map[cb.value]) {
+                map[cb.value] = true;
+                selected.push({
+                    id: cb.value,
+                    barcode: cb.dataset.barcode,
+                    isEmpty: cb.dataset.empty === '1'
+                });
+            }
+        });
+        return selected;
+    }
+
+    function getUniqueTotal() {
+        var map = {};
+        var total = 0;
+        checkboxes.forEach(function (cb) {
+            if (!map[cb.value]) { map[cb.value] = true; total++; }
+        });
+        return total;
+    }
+
+    function updateSelectionUI() {
+        var selected = getSelected();
+        var count = selected.length;
+        var totalUnique = getUniqueTotal();
+        if (selectedCount) selectedCount.textContent = count;
+        if (selectionBar) {
+            if (count > 0) {
+                selectionBar.classList.remove('hidden');
+                selectionBar.classList.add('flex');
+            } else {
+                selectionBar.classList.add('hidden');
+                selectionBar.classList.remove('flex');
+            }
+        }
+        if (checkAll) {
+            checkAll.checked = (count > 0 && count === totalUnique);
+            checkAll.indeterminate = (count > 0 && count < totalUnique);
+        }
+        if (bulkDeleteIds) {
+            bulkDeleteIds.value = selected.map(function (s) { return s.id; }).join(',');
+        }
+    }
+
+    if (checkAll) {
+        checkAll.addEventListener('change', function () {
+            var checked = this.checked;
+            checkboxes.forEach(function (cb) {
+                cb.checked = checked;
+            });
+            updateSelectionUI();
+        });
+    }
+
+    checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            var val = this.value;
+            var state = this.checked;
+            checkboxes.forEach(function (other) {
+                if (other.value === val) other.checked = state;
+            });
+            updateSelectionUI();
+        });
+    });
+
+    if (btnClear) {
+        btnClear.addEventListener('click', function () {
+            if (checkAll) checkAll.checked = false;
+            checkboxes.forEach(function (cb) { cb.checked = false; });
+            updateSelectionUI();
+        });
+    }
+
+    if (btnPrint) {
+        btnPrint.addEventListener('click', function () {
+            var selected = getSelected();
+            if (selected.length === 0) return;
+            var ids = selected.map(function (s) { return s.id; }).join(',');
+            var url = "{% url 'master.pallets.labels' %}?ids=" + ids;
+            window.open(url, '_blank');
+        });
+    }
+
+    window.confirmBulkDelete = function () {
+        var selected = getSelected();
+        if (selected.length === 0) {
+            alert('Pilih minimal satu palet untuk dihapus.');
+            return false;
+        }
+        var notEmpty = selected.filter(function (s) { return !s.isEmpty; });
+        if (notEmpty.length > 0) {
+            var busyCodes = notEmpty.map(function (s) { return s.barcode; }).join(', ');
+            alert('Tidak dapat menghapus: Palet ' + busyCodes + ' masih berisi muatan aktif!\nHanya palet kosong yang dapat dihapus.');
+            return false;
+        }
+        return confirm('Hapus ' + selected.length + ' palet terpilih secara permanen?');
+    };
+})();
+</script>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal Pop-Up Buat / Tambah Palet -->
+<div id="pallet-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="pallet-modal-title">
+    <div id="pallet-modal-backdrop" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"></div>
+
+    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200 my-auto text-left flex flex-col max-h-[90vh] overflow-hidden">
+        <!-- Header (shrink-0) -->
+        <div class="sikemas-modal-head shrink-0 flex items-center justify-between gap-2 px-5 py-4">
+            <div class="flex items-center gap-2.5">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </span>
+                <div>
+                    <h2 id="pallet-modal-title" class="text-sm sm:text-base font-extrabold tracking-tight">Buat Palet Baru</h2>
+                    <p class="text-[11px] opacity-80">Barcode permanen sesuai kode warna (PK, PB, PM, PA, PH)</p>
+                </div>
+            </div>
+            <button type="button" id="pallet-close-modal" class="sikemas-modal-close" title="Tutup" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Body (flex-1 overflow-y-auto) -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 [scrollbar-width:thin]">
+            <!-- Toggle Mode -->
+            <div class="flex rounded-full bg-gray-100/90 p-1 text-xs border border-gray-200/60 shadow-inner">
+                <button type="button" id="tab-btn-gen" class="flex-1 rounded-full bg-white py-1.5 font-bold text-gray-800 shadow-md transition-all duration-300 ease-out active:scale-95 cursor-pointer scale-[1.02]" onclick="switchMode('generate')">Generate Warna</button>
+                <button type="button" id="tab-btn-man" class="flex-1 rounded-full py-1.5 font-medium text-gray-600 transition-all duration-300 ease-out active:scale-95 hover:text-gray-900 hover:bg-white/50 cursor-pointer" onclick="switchMode('manual')">Input Manual</button>
+            </div>
+
+            <!-- Mode 1: Generate Berdasarkan Warna -->
+            <form method="POST" action="{% url 'master.pallets' %}" id="form-generate" class="space-y-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="generate">
+                <div>
+                    <label class="text-xs font-semibold text-gray-700">Warna Palet</label>
+                    <select name="prefix" id="sel_prefix" class="no-custom-select mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-800 transition focus:border-utama focus:outline-none cursor-pointer" onchange="toggleCustomPrefix(this.value)">
+                        <option value="PK" selected>Kuning (PK)</option>
+                        <option value="PB">Biru (PB)</option>
+                        <option value="PM">Merah (PM)</option>
+                        <option value="PA">Abu-abu (PA)</option>
+                        <option value="PH">Hijau (PH)</option>
+                        <option value="__custom__">+ Tambah Kode Baru...</option>
+                    </select>
+                </div>
+                <div id="custom_prefix_wrapper" class="hidden">
+                    <label class="text-xs font-semibold text-gray-700">Kode Warna Baru (cth: PO, PP, PC)</label>
+                    <input name="custom_prefix" id="custom_prefix_input" type="text" maxlength="6" placeholder="cth: PO" oninput="this.value = this.value.toUpperCase(); updateCodePreview();" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase font-semibold">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-700 block mb-1">Jumlah Palet (Maks. {{ max_generate }})</label>
+                    <div class="ui-stepper">
+                        <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                        <input name="count" type="number" min="1" max="{{ max_generate }}" value="5" required class="stepper-input w-24 text-sm font-bold text-gray-800">
+                        <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-1">Otomatis men-generate nomor berikutnya (cth: <span id="code_preview" class="font-mono font-semibold text-utama">PK-0001, PK-0002...</span>)</p>
+                </div>
+                <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                    <button class="flex-1 rounded-xl bg-utama py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-utama/90 transition active:scale-[.98] cursor-pointer">Buat &amp; Cetak Label</button>
+                    <button type="button" onclick="closePalletModal()" class="rounded-xl border border-gray-200 bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-200 transition cursor-pointer">Batal</button>
+                </div>
+            </form>
+
+            <!-- Mode 2: Input Manual -->
+            <form method="POST" action="{% url 'master.pallets' %}" id="form-manual" class="space-y-3 hidden">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="manual">
+                <div>
+                    <label class="text-xs font-semibold text-gray-700">Kode Palet Spesifik</label>
+                    <input name="barcode" type="text" placeholder="cth: PK-0025, PB-0099" required oninput="this.value = this.value.toUpperCase()" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase font-semibold">
+                    <p class="text-[11px] text-gray-500 mt-1">Gunakan untuk mendaftarkan palet fisik yang sudah memiliki label kode tertentu.</p>
+                </div>
+                <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                    <button class="flex-1 rounded-xl bg-utama py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-utama/90 transition active:scale-[.98] cursor-pointer">Daftarkan Palet</button>
+                    <button type="button" onclick="closePalletModal()" class="rounded-xl border border-gray-200 bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-200 transition cursor-pointer">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

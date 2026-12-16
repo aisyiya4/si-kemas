@@ -1,0 +1,1383 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Stok — SI-KEMAS{% endblock %}
+{% block heading %}Stok{% endblock %}
+
+{% block content %}
+<style>
+.stk-tab.on i{animation:stk-dot 1.8s ease-out infinite}
+@keyframes stk-dot{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%,100%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.stk-tab i{animation:none!important}}
+</style>
+
+<div class="space-y-5">
+    {# Tab Switcher Navigation + Tombol Sinkron Google Sheets #}
+    <div class="flex flex-wrap items-center justify-between gap-2 max-w-full">
+        <nav class="ui-card inline-flex flex-nowrap items-center gap-1 sm:gap-1.5 !rounded-full !p-1 sm:!p-1.5 shadow-sm max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" id="stock-tabs" aria-label="Navigasi Stok, Mutasi, dan Cek Palet">
+            <button type="button" id="tab-btn-stok" onclick="switchTab('stok')"
+                    class="stk-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold
+                           {% if active_tab == 'stok' %}on bg-utama text-white shadow-md shadow-utama/30
+                           {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+                {% icon "box" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Stok</span>
+                <span class="inline-grid h-4.5 sm:h-5 min-w-[18px] sm:min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold {% if active_tab == 'stok' %}bg-white/20 text-white{% else %}bg-utama/10 text-utama{% endif %}">
+                    {{ rows|length }}
+                </span>
+            </button>
+
+            <button type="button" id="tab-btn-riwayat" onclick="switchTab('riwayat')"
+                    class="stk-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold
+                           {% if active_tab == 'riwayat' %}on bg-utama text-white shadow-md shadow-utama/30
+                           {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+                {% icon "clock" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Riwayat</span>
+                <span class="inline-grid h-4.5 sm:h-5 min-w-[18px] sm:min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold {% if active_tab == 'riwayat' %}bg-white/20 text-white{% else %}bg-utama/10 text-utama{% endif %}">
+                    {{ history_total }}
+                </span>
+            </button>
+
+            <button type="button" id="tab-btn-sheets" onclick="switchTab('sheets')"
+                    class="stk-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold
+                           {% if active_tab == 'sheets' %}on bg-utama text-white shadow-md shadow-utama/30
+                           {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+                <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span>Spreadsheet</span>
+            </button>
+
+            <a href="{% url 'pallets.check' %}"
+               class="stk-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama">
+                {% icon "pallet" "h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" %}
+                <span>Cek Palet</span>
+            </a>
+        </nav>
+
+        {% if user|has_role:"gudang,kepala,spv" %}
+        <button type="button" id="btn-sync-gsheets"
+                class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white hover:bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+                title="Sinkronkan sheet Outstanding, Barang Masuk, dan Barang Keluar ke Google Sheets">
+            <svg id="gsheets-sync-icon" class="h-3.5 w-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Sinkron Sheets</span>
+        </button>
+        {% endif %}
+    </div>
+    <div id="gsheets-sync-banner" class="hidden rounded-2xl border px-3.5 py-2 text-xs font-medium"></div>
+
+    {# ======================================================== TAB 1: POSISI STOK ======================================================== #}
+    <div id="panel-stok" class="space-y-5 {% if active_tab != 'stok' %}hidden{% endif %}">
+        {# 4 Kartu KPI Ringkasan Stok (Seragam dengan Warna KPI Dashboard Tiap Role) #}
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {# KPI 1: Stok Tersedia #}
+            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
+                {% if user.role == 'gudang' %}bg-[#33401A] ring-1 ring-[#33401A]/20
+                {% elif user.role == 'qc' %}bg-[#F8A91F] ring-1 ring-[#632713]/15
+                {% elif user.role == 'produksi' %}bg-[#132441] ring-1 ring-[#132441]/25
+                {% else %}bg-[#461010] ring-1 ring-[#461010]/20{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold
+                        {% if user.role == 'gudang' %}text-[#A4C639]
+                        {% elif user.role == 'qc' %}text-[#632713]/85
+                        {% elif user.role == 'produksi' %}text-[#87BBD7]
+                        {% else %}text-[#F8EAC7]{% endif %}">Stok Tersedia</span>
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
+                        {% if user.role == 'gudang' %}bg-[#A4C639]/20 text-[#F4F8E9]
+                        {% elif user.role == 'qc' %}bg-[#632713]/15 text-[#632713]
+                        {% elif user.role == 'produksi' %}bg-[#87BBD7]/15 text-[#87BBD7]
+                        {% else %}bg-white/12 text-[#FFC000]{% endif %}">
+                        {% icon "check-circle" "h-4 w-4" %}
+                    </span>
+                </div>
+                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
+                    {% if user.role == 'gudang' %}text-[#F4F8E9]
+                    {% elif user.role == 'qc' %}text-[#632713]
+                    {% elif user.role == 'produksi' %}text-[#DAF561]
+                    {% else %}text-white{% endif %}">{{ total_available|idnum }}</div>
+            </div>
+
+            {# KPI 2: Total Fisik #}
+            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
+                {% if user.role == 'gudang' %}bg-[#A4C639] ring-1 ring-[#33401A]/15
+                {% elif user.role == 'qc' %}bg-[#EC6426] ring-1 ring-[#EC6426]/20
+                {% elif user.role == 'produksi' %}bg-[#3451A3] ring-1 ring-[#132441]/15
+                {% else %}bg-[#FFC000] ring-1 ring-[#461010]/15{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold
+                        {% if user.role == 'gudang' %}text-[#33401A]/85
+                        {% elif user.role == 'qc' %}text-[#FDE3CF]/90
+                        {% elif user.role == 'produksi' %}text-[#87BBD7]
+                        {% else %}text-[#461010]/85{% endif %}">Total Fisik</span>
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
+                        {% if user.role == 'gudang' %}bg-[#33401A]/15 text-[#33401A]
+                        {% elif user.role == 'qc' %}bg-[#FDE3CF]/20 text-[#FDE3CF]
+                        {% elif user.role == 'produksi' %}bg-white/15 text-[#DAF561]
+                        {% else %}bg-[#461010]/12 text-[#461010]{% endif %}">
+                        {% icon "box" "h-4 w-4" %}
+                    </span>
+                </div>
+                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
+                    {% if user.role == 'gudang' %}text-[#33401A]
+                    {% elif user.role == 'qc' %}text-[#FDE3CF]
+                    {% elif user.role == 'produksi' %}text-white
+                    {% else %}text-[#461010]{% endif %}">{{ total_physical|idnum }}</div>
+            </div>
+
+            {# KPI 3: Dialokasikan (Seragam dengan Total Fisik) #}
+            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
+                {% if user.role == 'gudang' %}bg-[#A4C639] ring-1 ring-[#33401A]/15
+                {% elif user.role == 'qc' %}bg-[#EC6426] ring-1 ring-[#EC6426]/20
+                {% elif user.role == 'produksi' %}bg-[#3451A3] ring-1 ring-[#132441]/15
+                {% else %}bg-[#FFC000] ring-1 ring-[#461010]/15{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold
+                        {% if user.role == 'gudang' %}text-[#33401A]/85
+                        {% elif user.role == 'qc' %}text-[#FDE3CF]/90
+                        {% elif user.role == 'produksi' %}text-[#87BBD7]
+                        {% else %}text-[#461010]/85{% endif %}">Dialokasikan</span>
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
+                        {% if user.role == 'gudang' %}bg-[#33401A]/15 text-[#33401A]
+                        {% elif user.role == 'qc' %}bg-[#FDE3CF]/20 text-[#FDE3CF]
+                        {% elif user.role == 'produksi' %}bg-white/15 text-[#DAF561]
+                        {% else %}bg-[#461010]/12 text-[#461010]{% endif %}">
+                        {% icon "truck" "h-4 w-4" %}
+                    </span>
+                </div>
+                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
+                    {% if user.role == 'gudang' %}text-[#33401A]
+                    {% elif user.role == 'qc' %}text-[#FDE3CF]
+                    {% elif user.role == 'produksi' %}text-white
+                    {% else %}text-[#461010]{% endif %}">{{ total_allocated|idnum }}</div>
+            </div>
+
+            {# KPI 4: Di Bawah Min #}
+            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
+                {% if user.role == 'gudang' %}{% if count_low > 0 %}bg-[#33401A] ring-1 ring-[#A4C639]/40{% else %}bg-[#F4F8E9] ring-1 ring-[#33401A]/15{% endif %}
+                {% elif user.role == 'qc' %}{% if count_low > 0 %}bg-[#EC6426] ring-1 ring-[#F8A91F]/40{% else %}bg-[#FDE3CF] ring-1 ring-[#EC6426]/20{% endif %}
+                {% elif user.role == 'produksi' %}{% if count_low > 0 %}bg-[#132441] ring-1 ring-[#DAF561]/40{% else %}bg-[#EEF5FA] ring-1 ring-[#3451A3]/20{% endif %}
+                {% else %}{% if count_low > 0 %}bg-[#461010] ring-1 ring-[#FFC000]/45{% else %}bg-[#FCFBF9] ring-1 ring-[#461010]/12{% endif %}{% endif %}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold
+                        {% if user.role == 'gudang' %}{% if count_low > 0 %}text-[#A4C639]{% else %}text-[#33401A]/80{% endif %}
+                        {% elif user.role == 'qc' %}{% if count_low > 0 %}text-[#FDE3CF]{% else %}text-[#632713]/80{% endif %}
+                        {% elif user.role == 'produksi' %}{% if count_low > 0 %}text-[#87BBD7]{% else %}text-[#132441]/80{% endif %}
+                        {% else %}{% if count_low > 0 %}text-[#F8EAC7]{% else %}text-[#461010]/80{% endif %}{% endif %}">Di Bawah Min</span>
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
+                        {% if user.role == 'gudang' %}{% if count_low > 0 %}bg-[#A4C639] text-[#33401A]{% else %}bg-[#A4C639]/25 text-[#33401A]{% endif %}
+                        {% elif user.role == 'qc' %}{% if count_low > 0 %}bg-[#F8A91F] text-[#632713]{% else %}bg-[#EC6426]/15 text-[#EC6426]{% endif %}
+                        {% elif user.role == 'produksi' %}{% if count_low > 0 %}bg-[#DAF561] text-[#132441]{% else %}bg-[#132441]/12 text-[#132441]{% endif %}
+                        {% else %}{% if count_low > 0 %}bg-[#FFC000] text-[#461010]{% else %}bg-[#F8EAC7] text-[#461010]{% endif %}{% endif %}">
+                        {% icon "alert-triangle" "h-4 w-4" %}
+                    </span>
+                </div>
+                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
+                    {% if user.role == 'gudang' %}{% if count_low > 0 %}text-[#F4F8E9]{% else %}text-[#33401A]{% endif %}
+                    {% elif user.role == 'qc' %}{% if count_low > 0 %}text-[#FDE3CF]{% else %}text-[#632713]{% endif %}
+                    {% elif user.role == 'produksi' %}{% if count_low > 0 %}text-[#DAF561]{% else %}text-[#132441]{% endif %}
+                    {% else %}{% if count_low > 0 %}text-[#FFC000]{% else %}text-[#461010]{% endif %}{% endif %}">{{ count_low }}</div>
+            </div>
+        </div>
+
+        {# Tabel Lengkap Rincian Posisi Stok #}
+        <div class="capsule-card rounded-2xl bg-white shadow-sm border border-gray-200/80 p-4 sm:p-5 flex flex-col">
+            <div class="border-b border-gray-100 pb-3.5 mb-4 flex flex-nowrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama">
+                        {% icon "box" "h-4 w-4" %}
+                    </span>
+                    <h3 class="text-xs sm:text-sm font-bold text-gray-900 truncate">Posisi Stok Gudang</h3>
+                    <span class="shrink-0 rounded-full bg-utama/10 text-utama px-2 py-0.5 text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap">{{ rows|length }} Item</span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto [scrollbar-width:thin] hidden md:block">
+                <table class="capsule-table w-full min-w-[700px] text-xs border-collapse" id="table-stok-lengkap">
+                    <thead>
+                        <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] uppercase tracking-wider font-semibold shadow-xs" style="background-color: var(--utama);">
+                            <th class="py-3 pl-4 text-left font-bold rounded-l-xl">Item &amp; Kode</th>
+                            <th class="py-3 px-3 text-right font-bold">Fisik</th>
+                            <th class="py-3 px-3 text-right font-bold">Dialokasikan</th>
+                            <th class="py-3 px-3 text-right font-bold" title="Sampel fisik yang sedang berada di ruangan QC (belum diretur)">Di QC</th>
+                            <th class="py-3 px-3 text-right font-bold">Reject</th>
+                            <th class="w-36 py-3 px-3 text-right font-bold">Tersedia</th>
+                            <th class="py-3 px-4 text-center font-bold">Status</th>
+                            <th class="py-3 pr-4 text-center font-bold rounded-r-xl">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100/90">
+                        {% for r in rows %}
+                            <tr class="transition-colors duration-150 hover:bg-utama/[0.03]">
+                                <td class="px-4 py-3.5">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-gray-900 leading-snug" title="{{ r.material.code }} - {{ r.material.name }}">
+                                            {{ r.material.name }}
+                                        </div>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-gray-400">
+                                            <span class="font-mono text-gray-500">{{ r.material.code }}</span>
+                                            {% if r.material.category %}<span>·</span><span>{{ r.material.category.name }}</span>{% endif %}
+                                            <span>·</span><span class="text-gray-500">{{ r.material.uom }}</span>
+                                            {% if r.material.min_stock %}<span>·</span><span>Min {{ r.material.min_stock|idnum }}</span>{% endif %}
+                                            {% if r.material.max_stock %}<span>·</span><span>Maks {{ r.material.max_stock|idnum }}</span>{% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-3 py-3.5 text-right font-mono font-semibold text-gray-800 tabular-nums">{{ r.physical|idnum }}</td>
+                                <td class="px-3 py-3.5 text-right font-mono text-gray-500 tabular-nums">{{ r.allocated|idnum }}</td>
+                                <td class="px-3 py-3.5 text-right font-mono tabular-nums">
+                                    {% if r.qc_samples %}
+                                        <span class="inline-block rounded-full px-2 py-0.5 font-bold
+                                            {% if user.role == 'gudang' %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60
+                                            {% elif user.role == 'qc' %}bg-[#F8A91F]/22 text-[#632713] ring-1 ring-[#F8A91F]/55
+                                            {% elif user.role == 'produksi' %}bg-[#EDF2FF] text-[#1E3A8A] ring-1 ring-[#7FA2FE]/50
+                                            {% else %}bg-[#FFC000] text-[#461010] shadow-2xs{% endif %}">{{ r.qc_samples|idnum }}</span>
+                                    {% else %}
+                                        <span class="text-gray-300">–</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-3 py-3.5 text-right font-mono tabular-nums">
+                                    {% if r.quarantine %}
+                                        <span class="inline-block rounded-full px-2 py-0.5 font-bold
+                                            {% if user.role == 'gudang' %}bg-[#33401A] text-[#A4C639]
+                                            {% elif user.role == 'qc' %}bg-[#FDE3CF] text-[#EC6426] ring-1 ring-[#EC6426]/35
+                                            {% elif user.role == 'produksi' %}bg-[#132441] text-[#DAF561]
+                                            {% else %}bg-[#3B2A22] text-[#F3E9D7]{% endif %}">{{ r.quarantine|idnum }}</span>
+                                    {% else %}
+                                        <span class="text-gray-300">–</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-3 py-3.5">
+                                    <div class="text-right font-mono text-sm font-extrabold text-utama tabular-nums">{{ r.available|idnum }}</div>
+                                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full {% if user.role == 'gudang' %}bg-[#33401A]/12{% elif user.role == 'kepala' or user.role == 'spv' %}bg-[#3B2A22]/15{% else %}bg-gray-100{% endif %}">
+                                        <div class="h-full rounded-full transition-all duration-300
+                                            {% if user.role == 'gudang' %}{% if r.available < r.material.min_stock %}bg-[#33401A]{% else %}bg-[#A4C639]{% endif %}
+                                            {% elif user.role == 'kepala' or user.role == 'spv' %}{% if r.available < r.material.min_stock %}bg-[#3B2A22]{% else %}bg-[#B08968]{% endif %}
+                                            {% else %}{% if r.available < r.material.min_stock %}bg-[#EC6426]{% else %}bg-utama{% endif %}{% endif %}"
+                                             style="width:{% widthratio r.available r.physical 100 %}%"></div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                                    {% if r.available <= 0 %}
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-white/90"></span>Habis
+                                        </span>
+                                    {% elif r.available < r.material.min_stock %}
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2A22] shadow-2xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-[#3B2A22]"></span>Di bawah min
+                                        </span>
+                                    {% elif r.material.max_stock and r.available > r.material.max_stock %}
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[11px] font-bold text-[#F0F7FB] shadow-2xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>Melebihi maks
+                                        </span>
+                                    {% else %}
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[11px] font-bold text-[#33401A] shadow-2xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aman
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3.5 text-center">
+                                    <a href="{% url 'inventory.stock' %}?tab=riwayat&material_id={{ r.material.id }}"
+                                       class="group/btn inline-flex items-center gap-1 rounded-full bg-[#7A553A] px-3 py-1 text-[11px] font-semibold text-[#F3E9D7] shadow-2xs hover:bg-[#5E402B] transition-all active:scale-95"
+                                       title="Lihat riwayat mutasi / kartu stok item ini">
+                                        <span>Mutasi</span>
+                                        <span class="transition-transform duration-150 group-hover/btn:translate-x-0.5">→</span>
+                                    </a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="8" class="py-12 text-center text-gray-400">
+                                    Tidak ada item bahan kemas yang cocok dengan pencarian.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Card View: Posisi Stok (< md / 768px) -->
+            <div class="md:hidden space-y-3">
+                {% for r in rows %}
+                    <div class="relative overflow-hidden rounded-2xl bg-white border border-utama/12 pl-4 pr-3.5 py-3.5 shadow-sm space-y-3">
+                        <!-- Strip Aksen Status Kiri -->
+                        <span class="absolute left-0 top-0 bottom-0 w-1
+                            {% if r.available <= 0 %}bg-[#EC6426]
+                            {% elif r.available < r.material.min_stock %}bg-[#FFC000]
+                            {% elif r.material.max_stock and r.available > r.material.max_stock %}bg-[#3451A3]
+                            {% else %}bg-[#A4C639]{% endif %}"></span>
+
+                        <!-- Item header -->
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-gray-900 text-sm leading-snug">{{ r.material.name }}</div>
+                                <div class="mt-0.5 text-[11px] text-gray-500 font-mono">
+                                    {{ r.material.code }} · <span class="font-sans text-gray-500">{{ r.material.uom }}</span>
+                                </div>
+                            </div>
+                            <div class="shrink-0">
+                                {% if r.available <= 0 %}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-2xs">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-white/90"></span>Habis
+                                    </span>
+                                {% elif r.available < r.material.min_stock %}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFC000] px-2.5 py-0.5 text-[10.5px] font-bold text-[#461010] shadow-2xs">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-[#461010]"></span>Di bawah min
+                                    </span>
+                                {% elif r.material.max_stock and r.available > r.material.max_stock %}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[10.5px] font-bold text-[#F0F7FB] shadow-2xs">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>Melebihi maks
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] px-2.5 py-0.5 text-[10.5px] font-bold text-[#33401A] shadow-2xs">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-[#33401A]"></span>Aman
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Stat bar 4 kolom ringkas (dengan aksen warna per role) -->
+                        <div class="grid grid-cols-4 gap-1.5 rounded-xl px-2 py-2 text-center
+                            {% if user.role == 'gudang' %}bg-[#F4F8E9] ring-1 ring-[#33401A]/12
+                            {% elif user.role == 'qc' %}bg-[#FFF6E5] ring-1 ring-[#F8A91F]/25
+                            {% elif user.role == 'produksi' %}bg-[#EEF5FA] ring-1 ring-[#3451A3]/15
+                            {% else %}bg-[#F8EAC7]/45 ring-1 ring-[#461010]/10{% endif %}">
+                            <div class="flex flex-col justify-center py-1">
+                                <div class="text-[10px] text-gray-500">Fisik</div>
+                                <div class="mt-0.5 font-mono text-xs font-semibold text-gray-800 tabular-nums">{{ r.physical|idnum }}</div>
+                            </div>
+                            <div class="flex flex-col justify-center rounded-lg py-1 shadow-xs
+                                {% if user.role == 'gudang' %}bg-[#33401A] text-[#F4F8E9]
+                                {% elif user.role == 'qc' %}bg-[#632713] text-[#FDE3CF]
+                                {% elif user.role == 'produksi' %}bg-[#132441] text-white
+                                {% else %}bg-[#461010] text-white{% endif %}">
+                                <div class="text-[9.5px] font-semibold
+                                    {% if user.role == 'gudang' %}text-[#A4C639]
+                                    {% elif user.role == 'qc' %}text-[#F8A91F]
+                                    {% elif user.role == 'produksi' %}text-[#DAF561]
+                                    {% else %}text-[#FFC000]{% endif %}">Tersedia</div>
+                                <div class="mt-0.5 font-mono text-[13px] font-extrabold tabular-nums">{{ r.available|idnum }}</div>
+                            </div>
+                            <div class="flex flex-col justify-center py-1">
+                                <div class="text-[10px] text-gray-500">Alokasi</div>
+                                <div class="mt-0.5 font-mono text-xs font-medium text-gray-700 tabular-nums">{{ r.allocated|idnum }}</div>
+                            </div>
+                            <div class="flex flex-col justify-center py-1">
+                                <div class="text-[10px] text-gray-500">Di QC / Rej</div>
+                                <div class="mt-0.5 font-mono text-xs font-medium tabular-nums">
+                                    {% if r.qc_samples %}<span class="{% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#461010]{% endif %} font-semibold">{{ r.qc_samples|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}<span class="text-gray-400">/</span>{% if r.quarantine %}<span class="{% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#EC6426]{% endif %} font-semibold">{{ r.quarantine|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress + Action 1 baris -->
+                        <div class="flex items-center gap-3">
+                            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F6F3EF]">
+                                <div class="h-full rounded-full transition-all duration-300
+                                    {% if r.available <= 0 %}bg-[#EC6426]
+                                    {% elif r.available < r.material.min_stock %}bg-[#FFC000]
+                                    {% elif r.material.max_stock and r.available > r.material.max_stock %}bg-[#3451A3]
+                                    {% else %}bg-[#A4C639]{% endif %}"
+                                     style="width:{% widthratio r.available r.physical 100 %}%"></div>
+                            </div>
+                            <a href="{% url 'inventory.stock' %}?tab=riwayat&material_id={{ r.material.id }}"
+                               class="shrink-0 inline-flex items-center gap-1 rounded-full bg-utama px-3 py-1 text-[11px] font-semibold shadow-2xs hover:brightness-110 transition active:scale-95"
+                               style="color: var(--morph-ink);">
+                                Mutasi →
+                            </a>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="py-8 text-center text-xs text-gray-400">
+                        Tidak ada item bahan kemas yang cocok dengan pencarian.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# ======================================================== TAB 2: RIWAYAT IN/OUT (MUTASI) ======================================================== #}
+    <div id="panel-riwayat" class="space-y-4 {% if active_tab != 'riwayat' %}hidden{% endif %}">
+        {# Kartu Stok Banner (Bila 1 Bahan Kemas Dipilih) #}
+        {% if selected_material_obj %}
+            <div class="rounded-2xl bg-gradient-to-r from-utama/10 via-utama/5 to-white px-4 py-3.5 border border-utama/20 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-md bg-utama/15 px-2 py-0.5 font-mono text-[11px] font-bold text-utama">{{ selected_material_obj.code }}</span>
+                        <span class="font-bold text-gray-900 text-sm">{{ selected_material_obj.name }}</span>
+                    </div>
+                    <div class="text-xs text-gray-500 mt-1">
+                        {{ selected_material_obj.category.name|default:"-" }} · Satuan {{ selected_material_obj.uom }} · Min {{ selected_material_obj.min_stock|idnum }}
+                    </div>
+                </div>
+                <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-utama border border-utama/20 shadow-2xs font-mono">
+                    {{ history_total }} Mutasi
+                </span>
+            </div>
+        {% endif %}
+
+        {# Card Terpadu: Toolbar Filter + Tabel Riwayat In/Out #}
+        <div class="capsule-card rounded-2xl shadow-sm border p-4 sm:p-5 flex flex-col">
+            <div class="border-b border-gray-100 pb-3.5 mb-4 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <h3 class="text-sm font-bold text-gray-900 truncate">
+                        {% if selected_material_obj %}Kartu Stok{% else %}Riwayat Mutasi{% endif %}
+                    </h3>
+                    <span class="hidden md:inline text-xs font-medium text-gray-400 whitespace-nowrap">({{ history_page_obj.start_index }}–{{ history_page_obj.end_index }} / {{ history_total }})</span>
+                </div>
+
+                <form method="GET" action="{% url 'inventory.stock' %}" class="flex flex-nowrap items-center gap-2 sm:gap-2.5 shrink-0 ml-auto">
+                    <input type="hidden" name="tab" value="riwayat">
+                    {% if f.type %}<input type="hidden" name="type" value="{{ f.type }}">{% endif %}
+                    {% if f.material_id %}<input type="hidden" name="material_id" value="{{ f.material_id }}">{% endif %}
+
+                    {# 1 Tombol Icon Filter Gabungan (Jenis Mutasi & Bahan Kemas) — Gaya Card Filter seperti Pengguna #}
+                    <div class="relative shrink-0" id="riwayat-filter-dropdown">
+                        <button type="button" id="riwayat-filter-trigger"
+                                class="relative grid h-9 w-9 place-items-center rounded-xl border border-gray-300 bg-white text-gray-600 transition shadow-2xs hover:bg-gray-50 hover:border-gray-400 cursor-pointer active:scale-95"
+                                title="Filter Riwayat Mutasi"
+                                aria-label="Filter Riwayat Mutasi">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                            </svg>
+                            {% if f.type or f.material_id %}
+                                <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-utama ring-2 ring-white"></span>
+                            {% endif %}
+                        </button>
+
+                        <div id="riwayat-filter-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                            <div class="mb-3 flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                                <button type="button" id="riwayat-filter-close"
+                                        class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                        title="Tutup" aria-label="Tutup">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+
+                            <div class="rounded-2xl border border-gray-100 divide-y divide-gray-100">
+                                {# Section 1: Filter berdasarkan Jenis Mutasi #}
+                                <div class="p-3.5">
+                                    <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Jenis Mutasi</div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <a href="?{% query_replace request type='' page='' tab='riwayat' %}"
+                                           class="rounded-xl border px-3 py-1.5 text-xs transition {% if not f.type %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                            Semua
+                                        </a>
+                                        {% for k, l in types %}
+                                            <a href="?{% query_replace request type=k page='' tab='riwayat' %}"
+                                               class="rounded-xl border px-3 py-1.5 text-xs transition {% if f.type == k %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                                {{ l }}
+                                            </a>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                {# Section 2: Filter berdasarkan Bahan Kemas #}
+                                <div class="p-3.5">
+                                    <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Bahan Kemas</div>
+                                    <div class="flex flex-wrap gap-2 max-h-52 overflow-y-auto [scrollbar-width:thin] pr-0.5">
+                                        <a href="?{% query_replace request material_id='' page='' tab='riwayat' %}"
+                                           class="rounded-xl border px-3 py-1.5 text-xs transition {% if not f.material_id %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}">
+                                            Semua
+                                        </a>
+                                        {% for m in all_materials %}
+                                            <a href="?{% query_replace request material_id=m.id page='' tab='riwayat' %}"
+                                               class="rounded-xl border px-3 py-1.5 text-xs transition max-w-full truncate {% if f.material_id == m.id|stringformat:'s' %}border-utama/30 bg-utama/10 font-semibold text-utama{% else %}border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50{% endif %}"
+                                               title="{{ m.name }} ({{ m.code }})">
+                                                {{ m.name }}
+                                            </a>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="shrink-0 [&_.v-drp-trigger]:h-9 [&_.v-drp-trigger]:!min-w-0 [&_.v-drp-trigger]:!w-9 [&_.v-drp-text-zone]:hidden [&_.v-drp-icon-zone]:w-full [&_.v-drp-icon-zone]:!px-0 sm:[&_.v-drp-text-zone]:flex sm:[&_.v-drp-text-zone]:py-0 sm:[&_.v-drp-icon-zone]:w-auto sm:[&_.v-drp-icon-zone]:!px-3 sm:[&_.v-drp-trigger]:!w-auto sm:[&_.v-drp-trigger]:!min-w-[170px]">
+                        {% include "partials/date_range_picker.html" with from_val=f.from to_val=f.to hide_label=True placeholder="Pilih Tanggal" %}
+                    </div>
+
+                    {% if f.type or f.material_id or f.from or f.to %}
+                        <a href="{% url 'inventory.stock' %}?tab=riwayat" 
+                           class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-gray-200 bg-gray-50 hover:bg-rose-50 hover:border-rose-200 px-2.5 text-xs font-medium text-gray-500 hover:text-rose-600 transition"
+                           title="Reset semua filter">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            <span>Reset</span>
+                        </a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="overflow-x-auto [scrollbar-width:thin] hidden md:block">
+                <table class="capsule-table w-full min-w-[650px] text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] uppercase tracking-wider font-semibold" style="background-color: var(--utama);">
+                            <th class="py-3 pl-4 text-left font-bold rounded-l-xl">Waktu</th>
+                            <th class="py-3 px-3 text-left font-bold">Jenis</th>
+                            <th class="py-3 px-4 text-left font-bold">Item &amp; Kode</th>
+                            <th class="py-3 px-3 text-right font-bold">Qty Mutasi</th>
+                            {% if saldo is not None %}
+                                <th class="py-3 px-3 text-right font-bold">Saldo</th>
+                            {% endif %}
+                            <th class="py-3 px-4 text-left font-bold">Referensi</th>
+                            <th class="py-3 pr-4 text-center font-bold w-16 rounded-r-xl">Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in movements %}
+                            <tr class="transition-colors duration-150">
+                                <td class="px-4 py-3 text-gray-500 whitespace-nowrap font-mono text-[11px] tabular-nums">
+                                    {{ m.created_at|date:"d-m-Y H:i" }}
+                                </td>
+                                <td class="px-3 py-3 whitespace-nowrap">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold {% if user.role == 'gudang' %}{% if m.type == 'inbound' %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60{% elif m.type == 'outbound' %}bg-[#33401A] text-[#A4C639]{% else %}bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25{% endif %}{% else %}{{ type_classes|get_item:m.type }}{% endif %}">
+                                        {{ type_labels|get_item:m.type }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-gray-900 leading-snug">{{ m.material.name }}</div>
+                                    <div class="font-mono text-[11px] text-gray-400">{{ m.material.code }}</div>
+                                </td>
+                                <td class="px-3 py-3 text-right whitespace-nowrap">
+                                    <span class="inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums {% if user.role == 'gudang' %}{% if m.qty < 0 %}bg-[#33401A] text-[#A4C639]{% else %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60{% endif %}{% else %}{% if m.qty < 0 %}bg-[#FDE3CF] text-[#EC6426]{% else %}bg-[#A4C639]/25 text-[#33401A]{% endif %}{% endif %}">
+                                        {{ m.qty|signed }}
+                                    </span>
+                                </td>
+                                {% if saldo is not None %}
+                                    <td class="px-3 py-3 text-right font-mono text-xs font-bold bg-gray-50/50 text-gray-900 whitespace-nowrap tabular-nums">
+                                        {{ saldo|get_item:m.id|idnum }}
+                                    </td>
+                                {% endif %}
+                                <td class="px-4 py-3 text-[11px] font-medium text-gray-700 whitespace-nowrap">
+                                    {{ m.reference|default:"-" }}
+                                </td>
+                                <td class="px-3 py-3 text-center whitespace-nowrap">
+                                    <button type="button"
+                                            class="js-btn-mutasi-detail inline-grid h-7 w-7 place-items-center rounded-full bg-gray-100 text-gray-600 hover:bg-utama hover:text-white transition cursor-pointer active:scale-90"
+                                            data-id="{{ m.id }}"
+                                            data-waktu="{{ m.created_at|date:'d-m-Y H:i' }}"
+                                            data-jenis="{{ type_labels|get_item:m.type }}"
+                                            data-type="{{ m.type }}"
+                                            data-item="{{ m.material.name }}"
+                                            data-kode="{{ m.material.code|default:'' }}"
+                                            data-uom="{{ m.material.uom|default:'Pcs' }}"
+                                            data-muatan="{{ m.stock_box.barcode|default:'-' }}"
+                                            data-qty="{{ m.qty|signed }}"
+                                            data-is-negative="{% if m.qty < 0 %}true{% else %}false{% endif %}"
+                                            data-saldo="{% if saldo is not None %}{{ saldo|get_item:m.id|idnum }}{% else %}-{% endif %}"
+                                            data-has-saldo="{% if saldo is not None %}true{% else %}false{% endif %}"
+                                            data-referensi="{{ m.reference|default:'-' }}"
+                                            data-catatan="{{ m.notes|default:'-' }}"
+                                            data-petugas="{{ m.user.name|default:'-' }}"
+                                            title="Lihat detail lengkap mutasi ini"
+                                            aria-label="Lihat detail">
+                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </button>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="{% if saldo is not None %}7{% else %}6{% endif %}" class="py-12 text-center text-gray-400">
+                                    Belum ada catatan mutasi yang cocok dengan filter yang dipilih.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Card View: Riwayat Mutasi (< md / 768px) -->
+            <div class="md:hidden space-y-2.5">
+                {% for m in movements %}
+                    <div class="rounded-2xl border border-utama/15 border-l-4 {% if user.role == 'gudang' %}{% if m.type == 'inbound' %}border-l-[#A4C639]{% elif m.type == 'outbound' %}border-l-[#33401A]{% else %}border-l-[#33401A]/40{% endif %}{% else %}{% if m.type == 'inbound' %}border-l-[#A4C639]{% elif m.type == 'outbound' %}border-l-[#EC6426]{% else %}border-l-[#F8A91F]{% endif %}{% endif %} bg-utama/[0.06] p-3.5 shadow-2xs space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-2xs {% if m.type == 'inbound' %}bg-[#A4C639] text-[#33401A]{% elif m.type == 'outbound' %}bg-[#EC6426] text-white{% else %}bg-[#F8A91F] text-[#3B2A22]{% endif %}">
+                                {{ type_labels|get_item:m.type }}
+                            </span>
+                            <span class="font-mono text-[11px] text-gray-500 tabular-nums">{{ m.created_at|date:"d-m-Y H:i" }}</span>
+                        </div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-gray-900 text-xs leading-snug">{{ m.material.name }}</div>
+                                <div class="font-mono text-[11px] text-gray-500">{{ m.material.code }}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums shadow-2xs {% if m.qty < 0 %}bg-[#EC6426] text-white{% else %}bg-[#A4C639] text-[#33401A]{% endif %}">{{ m.qty|signed }}</span>
+                                {% if saldo is not None %}
+                                    <div class="mt-0.5 font-mono text-[10px] text-gray-500 tabular-nums">Saldo {{ saldo|get_item:m.id|idnum }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-utama/12">
+                            <span class="text-[11px] text-gray-500 truncate">{{ m.reference|default:"-" }}</span>
+                            <button type="button"
+                                    class="js-btn-mutasi-detail shrink-0 inline-flex items-center gap-1 rounded-full bg-[#7A553A] px-3.5 py-1 text-[11px] font-semibold text-[#F3E9D7] shadow-2xs hover:bg-[#5E402B] transition cursor-pointer active:scale-95"
+                                    data-id="{{ m.id }}"
+                                    data-waktu="{{ m.created_at|date:'d-m-Y H:i' }}"
+                                    data-jenis="{{ type_labels|get_item:m.type }}"
+                                    data-type="{{ m.type }}"
+                                    data-item="{{ m.material.name }}"
+                                    data-kode="{{ m.material.code|default:'' }}"
+                                    data-uom="{{ m.material.uom|default:'Pcs' }}"
+                                    data-muatan="{{ m.stock_box.barcode|default:'-' }}"
+                                    data-qty="{{ m.qty|signed }}"
+                                    data-is-negative="{% if m.qty < 0 %}true{% else %}false{% endif %}"
+                                    data-saldo="{% if saldo is not None %}{{ saldo|get_item:m.id|idnum }}{% else %}-{% endif %}"
+                                    data-has-saldo="{% if saldo is not None %}true{% else %}false{% endif %}"
+                                    data-referensi="{{ m.reference|default:'-' }}"
+                                    data-catatan="{{ m.notes|default:'-' }}"
+                                    data-petugas="{{ m.user.name|default:'-' }}">
+                                Detail
+                            </button>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="py-8 text-center text-xs text-gray-400">
+                        Belum ada catatan mutasi yang cocok dengan filter yang dipilih.
+                    </div>
+                {% endfor %}
+            </div>
+
+            {% if history_page_obj.paginator.num_pages > 1 %}
+                <div class="border-t border-utama/12 pt-3.5 mt-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <nav class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-utama/[0.08] border border-utama/15 shadow-2xs text-xs" aria-label="Halaman Riwayat">
+                        {% if history_page_obj.has_previous %}
+                            <a href="?{% query_replace request page=history_page_obj.previous_page_number tab='riwayat' %}"
+                               class="h-7 px-2.5 rounded-full inline-flex items-center justify-center font-semibold text-utama/80 transition hover:bg-utama/15 hover:text-utama active:scale-95">
+                                ‹ Sebelumnya
+                            </a>
+                        {% endif %}
+                        {% for n in history_page_obj.paginator.page_range %}
+                            {% if n == history_page_obj.number %}
+                                <span aria-current="page" class="h-7 min-w-[28px] px-2.5 rounded-full bg-utama inline-flex items-center justify-center font-mono font-bold shadow-xs" style="background-color: var(--utama); color: var(--morph-ink);">{{ n }}</span>
+                            {% elif n <= 2 or n > history_page_obj.paginator.num_pages|add:"-2" or n >= history_page_obj.number|add:"-2" and n <= history_page_obj.number|add:"2" %}
+                                <a href="?{% query_replace request page=n tab='riwayat' %}"
+                                   class="h-7 min-w-[28px] px-2 rounded-full inline-flex items-center justify-center font-mono font-semibold text-utama/80 transition hover:bg-utama/15 hover:text-utama active:scale-95">
+                                    {{ n }}
+                                </a>
+                            {% endif %}
+                        {% endfor %}
+                        {% if history_page_obj.has_next %}
+                            <a href="?{% query_replace request page=history_page_obj.next_page_number tab='riwayat' %}"
+                               class="h-7 px-2.5 rounded-full inline-flex items-center justify-center font-semibold text-utama/80 transition hover:bg-utama/15 hover:text-utama active:scale-95">
+                                Berikutnya ›
+                            </a>
+                        {% endif %}
+                    </nav>
+                    <span class="font-mono text-xs font-semibold text-utama/70">{{ history_page_obj.start_index }}–{{ history_page_obj.end_index }} dari {{ history_total }}</span>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ======================================================== TAB 3: REKAP SPREADSHEET (MODE LIHAT + FILTER) ======================================================== #}
+    <div id="panel-sheets" class="space-y-4 {% if active_tab != 'sheets' %}hidden{% endif %}">
+        <div class="capsule-card rounded-2xl bg-white shadow-sm border border-gray-200/80 p-4 sm:p-5 flex flex-col">
+            {# Header + Sub-tab Switcher #}
+            <div class="border-b border-gray-100 pb-3.5 mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-gray-900 truncate">Rekap Data Gudang</h3>
+                            <span id="sheets-total-pill" class="shrink-0 rounded-full bg-utama/10 text-utama px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap">0 Data</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400">Mode lihat dengan filter langsung dari data SI-KEMAS</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-nowrap items-center gap-2 shrink-0 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div class="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-100 p-1">
+                        <button type="button" data-sheet-sub="masuk" onclick="switchSheetSubtab('masuk')"
+                                class="sheet-sub-btn whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer bg-utama text-white shadow-xs">
+                            Barang Masuk
+                        </button>
+                        <button type="button" data-sheet-sub="keluar" onclick="switchSheetSubtab('keluar')"
+                                class="sheet-sub-btn whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer text-gray-600 hover:text-gray-900">
+                            Barang Keluar
+                        </button>
+                        <button type="button" data-sheet-sub="outstanding" onclick="switchSheetSubtab('outstanding')"
+                                class="sheet-sub-btn whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer text-gray-600 hover:text-gray-900">
+                            Outstanding
+                        </button>
+                    </div>
+
+                    {% if gsheets_embed_url %}
+                    <a href="{{ gsheets_embed_url }}" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-utama hover:brightness-95 px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-95">
+                        <span>Buka Sheets</span>
+                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 5H4a2 2 0 00-2 2v13a2 2 0 002 2h13a2 2 0 002-2v-1"/></svg>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# Filter Toolbar Horizontal Rapi — Seragam dengan Riwayat Mutasi #}
+            <div class="mb-3.5 flex flex-wrap items-center gap-2 sm:gap-2.5 rounded-2xl border border-gray-100 bg-gray-50/70 p-2.5 sm:p-3">
+                <div class="relative flex-1 min-w-[200px]">
+                    <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                    <input type="text" id="sheets-filter-q" placeholder="Cari No. PO, No. SJ, Supplier, Barang, Batch..."
+                           class="h-9 w-full rounded-full border border-gray-300 bg-white pl-9 pr-3.5 text-xs text-gray-800 placeholder:text-gray-400 focus:border-utama focus:outline-none">
+                </div>
+
+                {# Dropdown Filter Status / Departemen — Gaya Riwayat Mutasi #}
+                <div class="relative shrink-0" id="sheets-filter-dropdown">
+                    <button type="button" id="sheets-filter-trigger"
+                            class="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition shadow-2xs hover:bg-gray-50 hover:border-gray-400 cursor-pointer active:scale-95"
+                            title="Filter Status" aria-label="Filter Status">
+                        <svg class="h-3.5 w-3.5 text-gray-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                        </svg>
+                        <span id="sheets-filter-trigger-text" class="max-w-[130px] truncate">Semua Status</span>
+                        <span id="sheets-filter-dot" class="hidden h-2 w-2 rounded-full bg-utama"></span>
+                    </button>
+
+                    <div id="sheets-filter-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl">
+                        <div class="mb-3 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                            <button type="button" id="sheets-filter-close"
+                                    class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                    title="Tutup" aria-label="Tutup">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        <div class="rounded-2xl border border-gray-100 p-3.5">
+                            <div id="sheets-filter-status-label" class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Status</div>
+                            <div id="sheets-filter-chips" class="flex flex-wrap gap-2 max-h-56 overflow-y-auto [scrollbar-width:thin] pr-0.5"></div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Date Range Picker — Sama Persis seperti Riwayat Mutasi #}
+                <div id="sheets-date-picker-wrap" class="shrink-0 [&_.v-drp-trigger]:h-9 [&_.v-drp-trigger]:!min-w-0 [&_.v-drp-trigger]:!w-9 [&_.v-drp-text-zone]:hidden [&_.v-drp-icon-zone]:w-full [&_.v-drp-icon-zone]:!px-0 sm:[&_.v-drp-text-zone]:flex sm:[&_.v-drp-text-zone]:py-0 sm:[&_.v-drp-icon-zone]:w-auto sm:[&_.v-drp-icon-zone]:!px-3 sm:[&_.v-drp-trigger]:!w-auto sm:[&_.v-drp-trigger]:!min-w-[170px]">
+                    {% include "partials/date_range_picker.html" with from_name="sheets_from" to_name="sheets_to" hide_label=True placeholder="Pilih Tanggal" %}
+                </div>
+
+                <button type="button" id="sheets-reset-btn" onclick="resetSheetsFilters()"
+                        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gray-200 bg-white hover:bg-rose-50 hover:border-rose-200 px-3 text-xs font-semibold text-gray-600 hover:text-rose-700 transition cursor-pointer active:scale-95"
+                        title="Hapus semua filter">
+                    <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                    <span>Reset</span>
+                </button>
+            </div>
+
+            {# Ringkasan Dinamis Mengikuti Filter #}
+            <div id="sheets-summary-bar" class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div id="sheets-summary-items" class="flex flex-wrap items-center gap-2 font-semibold text-gray-700">
+                    <span class="rounded-full bg-gray-100 px-2.5 py-1 text-[11px]">Memuat data...</span>
+                </div>
+                <span id="sheets-range-info" class="font-mono text-[11px] font-semibold text-gray-400"></span>
+            </div>
+
+            {# Tabel Data Seragam Capsule Table #}
+            <div class="overflow-x-auto [scrollbar-width:thin]">
+                <table class="capsule-table w-full min-w-[780px] text-xs border-collapse">
+                    <thead id="sheets-table-head"></thead>
+                    <tbody id="sheets-table-body" class="divide-y divide-gray-100/90 text-gray-800">
+                        <tr><td class="px-4 py-8 text-center text-gray-400">Memuat data rekap...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            {# Pagination #}
+            <div id="sheets-pagination" class="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="sheets-page-label" class="font-mono text-xs font-semibold text-utama/70"></span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="sheets-prev-btn" onclick="changeSheetsPage(-1)"
+                            class="h-7 px-3 rounded-full border border-gray-200 inline-flex items-center justify-center font-semibold text-utama/80 transition hover:bg-utama/10 hover:text-utama disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">
+                        ‹ Sebelumnya
+                    </button>
+                    <button type="button" id="sheets-next-btn" onclick="changeSheetsPage(1)"
+                            class="h-7 px-3 rounded-full border border-gray-200 inline-flex items-center justify-center font-semibold text-utama/80 transition hover:bg-utama/10 hover:text-utama disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">
+                        Berikutnya ›
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const sheetsState = {
+        sheet: 'masuk',
+        status: '',
+        page: 1,
+        numPages: 1,
+        loaded: false,
+        timer: null,
+    };
+
+    function fmtIdNum(n) {
+        return Number(n || 0).toLocaleString('id-ID');
+    }
+
+    function fmtIdDate(val) {
+        const s = String(val || '').trim();
+        const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}:\d{2}))?/);
+        if (!m) return s;
+        return m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] : '');
+    }
+
+    function getSheetsDateInputs() {
+        const wrap = document.getElementById('sheets-date-picker-wrap');
+        return {
+            fromEl: wrap ? wrap.querySelector('.v-drp-from') : null,
+            toEl: wrap ? wrap.querySelector('.v-drp-to') : null,
+            clearBtn: wrap ? wrap.querySelector('.v-drp-clear') : null,
+        };
+    }
+
+    function updateSheetsResetVisibility() {
+        const q = (document.getElementById('sheets-filter-q')?.value || '').trim();
+        const { fromEl, toEl } = getSheetsDateInputs();
+        const hasFilter = Boolean(q || sheetsState.status || (fromEl && fromEl.value) || (toEl && toEl.value));
+        const resetBtn = document.getElementById('sheets-reset-btn');
+        if (resetBtn) {
+            resetBtn.className = hasFilter
+                ? 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/80 hover:bg-rose-100 px-3 text-xs font-semibold text-rose-700 transition cursor-pointer active:scale-95'
+                : 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gray-200 bg-white hover:bg-rose-50 hover:border-rose-200 px-3 text-xs font-semibold text-gray-500 hover:text-rose-700 transition cursor-pointer active:scale-95';
+        }
+    }
+
+    function switchSheetSubtab(sheetKey) {
+        sheetsState.sheet = sheetKey;
+        sheetsState.status = '';
+        sheetsState.page = 1;
+        document.querySelectorAll('.sheet-sub-btn').forEach(function (btn) {
+            const on = btn.dataset.sheetSub === sheetKey;
+            btn.className = on
+                ? 'sheet-sub-btn rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer bg-utama text-white shadow-xs'
+                : 'sheet-sub-btn rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer text-gray-600 hover:text-gray-900';
+        });
+        loadSheetsData(1);
+    }
+
+    function selectSheetsStatus(val) {
+        sheetsState.status = val || '';
+        const menu = document.getElementById('sheets-filter-menu');
+        if (menu) menu.classList.add('hidden');
+        loadSheetsData(1);
+    }
+
+    function resetSheetsFilters() {
+        const qEl = document.getElementById('sheets-filter-q');
+        if (qEl) qEl.value = '';
+        sheetsState.status = '';
+        const wrap = document.getElementById('sheets-date-picker-wrap');
+        const { fromEl, toEl, clearBtn } = getSheetsDateInputs();
+        const popupClear = wrap ? wrap.querySelector('.v-drp-btn-clear') : null;
+        if (clearBtn) {
+            clearBtn.click();
+            return;
+        }
+        if (popupClear) {
+            popupClear.click();
+            return;
+        }
+        if (fromEl) fromEl.value = '';
+        if (toEl) toEl.value = '';
+        loadSheetsData(1);
+    }
+
+    function changeSheetsPage(delta) {
+        const next = sheetsState.page + delta;
+        if (next >= 1 && next <= sheetsState.numPages) {
+            loadSheetsData(next);
+        }
+    }
+
+    async function loadSheetsData(page) {
+        sheetsState.page = page || 1;
+        sheetsState.loaded = true;
+        updateSheetsResetVisibility();
+
+        const q = (document.getElementById('sheets-filter-q')?.value || '').trim();
+        const status = sheetsState.status || '';
+        const { fromEl, toEl } = getSheetsDateInputs();
+        const from = fromEl ? (fromEl.value || '') : '';
+        const to = toEl ? (toEl.value || '') : '';
+
+        const params = new URLSearchParams({
+            sheet: sheetsState.sheet,
+            page: String(sheetsState.page),
+        });
+        if (q) params.set('q', q);
+        if (status) params.set('status', status);
+        if (from) params.set('from', from);
+        if (to) params.set('to', to);
+
+        const tbody = document.getElementById('sheets-table-body');
+        const thead = document.getElementById('sheets-table-head');
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="12" class="px-4 py-8 text-center text-utama/60">Memuat data...</td></tr>';
+        }
+
+        try {
+            const res = await fetch("{% url 'inventory.stock.sheets' %}?" + params.toString(), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal memuat data.');
+
+            sheetsState.numPages = data.num_pages || 1;
+
+            // Update chips filter Status / Departemen gaya Riwayat Mutasi
+            const stLabel = document.getElementById('sheets-filter-status-label');
+            const chipsEl = document.getElementById('sheets-filter-chips');
+            const trigTxt = document.getElementById('sheets-filter-trigger-text');
+            const trigDot = document.getElementById('sheets-filter-dot');
+            const fLabel = data.filter_label || 'Status';
+            if (stLabel) stLabel.textContent = 'Filter berdasarkan ' + fLabel;
+
+            const opts = [{ value: '', label: 'Semua' }].concat(data.filter_options || []);
+            let activeLabel = 'Semua ' + fLabel;
+            if (chipsEl) {
+                chipsEl.innerHTML = '';
+                opts.forEach(function (opt) {
+                    const isOn = (sheetsState.status || '') === opt.value;
+                    if (isOn && opt.value) activeLabel = opt.label;
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer ' +
+                        (isOn
+                            ? 'border-utama/30 bg-utama/10 font-semibold text-utama'
+                            : 'border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50');
+                    b.textContent = opt.label;
+                    b.addEventListener('click', function () { selectSheetsStatus(opt.value); });
+                    chipsEl.appendChild(b);
+                });
+            }
+            if (trigTxt) trigTxt.textContent = activeLabel;
+            if (trigDot) trigDot.classList.toggle('hidden', !sheetsState.status);
+
+            // Update ringkasan dinamis & pill total
+            const totalPill = document.getElementById('sheets-total-pill');
+            if (totalPill) totalPill.textContent = fmtIdNum(data.total_rows) + ' Data';
+
+            const sumEl = document.getElementById('sheets-summary-items');
+            if (sumEl) {
+                const parts = ['<span class="rounded-full bg-utama/10 text-utama px-2.5 py-1 text-[11px]">Baris: <strong class="font-mono">' + fmtIdNum(data.total_rows) + '</strong></span>'];
+                (data.summary || []).forEach(function (s) {
+                    parts.push('<span class="rounded-full bg-gray-100 text-gray-700 px-2.5 py-1 text-[11px]">' + s.label + ': <strong class="font-mono">' + fmtIdNum(s.value) + '</strong></span>');
+                });
+                sumEl.innerHTML = parts.join('');
+            }
+
+            const rangeEl = document.getElementById('sheets-range-info');
+            if (rangeEl) {
+                rangeEl.textContent = data.total_rows > 0
+                    ? (data.start_index + '–' + data.end_index + ' dari ' + fmtIdNum(data.total_rows))
+                    : '0 data';
+            }
+
+            // Render header capsule-table seragam dengan Tab Stok
+            const dateCols = new Set(data.date_cols || []);
+            const qtyCols = new Set(data.qty_cols || []);
+            if (thead) {
+                const hdrs = data.headers || [];
+                const tr = document.createElement('tr');
+                tr.className = 'bg-utama text-white text-[11px] uppercase tracking-wider font-semibold shadow-xs';
+                tr.style.backgroundColor = 'var(--utama)';
+                hdrs.forEach(function (h, idx) {
+                    const th = document.createElement('th');
+                    const edge = (idx === 0 ? 'rounded-l-xl pl-4 ' : '') + (idx === hdrs.length - 1 ? 'rounded-r-xl pr-4 ' : '');
+                    const align = qtyCols.has(idx) ? 'text-right' : (dateCols.has(idx) ? 'text-center' : 'text-left');
+                    th.className = 'whitespace-nowrap py-3 px-3 font-bold ' + edge + align;
+                    th.textContent = h;
+                    tr.appendChild(th);
+                });
+                thead.innerHTML = '';
+                thead.appendChild(tr);
+            }
+
+            // Render rows
+            if (tbody) {
+                tbody.innerHTML = '';
+                const rows = data.rows || [];
+                if (rows.length === 0) {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.colSpan = Math.max(1, (data.headers || []).length);
+                    td.className = 'px-4 py-10 text-center text-utama/55';
+                    td.textContent = 'Tidak ada data yang cocok dengan filter.';
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                } else {
+                    rows.forEach(function (row, rIdx) {
+                        const tr = document.createElement('tr');
+                        const st = (data.row_styles || [])[rIdx] || '';
+                        if (st === 'tukar_guling') {
+                            tr.className = 'bg-[#FEF08A] text-[#713F12] font-semibold';
+                        } else if (st === 'retur') {
+                            tr.className = 'bg-[#FEE2E2] text-[#7F1D1D] font-semibold';
+                        } else if (st === 'done') {
+                            tr.className = 'bg-[#DCFCE7]/70 text-[#166534]';
+                        } else if (st === 'open') {
+                            tr.className = 'bg-[#FFEDD5]/60 text-[#9A3412]';
+                        } else {
+                            tr.className = (rIdx % 2 === 0 ? 'bg-white' : 'bg-[#FAF7F4]') + ' hover:bg-utama/5';
+                        }
+
+                        row.forEach(function (cell, cIdx) {
+                            const td = document.createElement('td');
+                            let cls = 'px-3 py-2 whitespace-nowrap ';
+                            let txt = cell === null || cell === undefined ? '' : String(cell);
+                            if (qtyCols.has(cIdx)) {
+                                cls += 'text-right font-mono tabular-nums';
+                                txt = fmtIdNum(cell);
+                            } else if (dateCols.has(cIdx)) {
+                                cls += 'text-center font-mono';
+                                txt = fmtIdDate(cell);
+                            } else {
+                                cls += 'text-left';
+                            }
+                            td.className = cls;
+                            td.textContent = txt;
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                }
+            }
+
+            // Update pagination
+            const pLabel = document.getElementById('sheets-page-label');
+            const prevBtn = document.getElementById('sheets-prev-btn');
+            const nextBtn = document.getElementById('sheets-next-btn');
+            if (pLabel) pLabel.textContent = 'Halaman ' + data.page + ' dari ' + data.num_pages;
+            if (prevBtn) prevBtn.disabled = data.page <= 1;
+            if (nextBtn) nextBtn.disabled = data.page >= data.num_pages;
+        } catch (err) {
+            if (tbody) {
+                tbody.innerHTML = '<tr><td colspan="12" class="px-4 py-8 text-center text-rose-600">' + (err.message || 'Gagal memuat data.') + '</td></tr>';
+            }
+        }
+    }
+
+    function switchTab(tab) {
+        const activeCls = 'stk-tab on relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold bg-utama text-white shadow-md shadow-utama/30';
+        const inactiveCls = 'stk-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 cursor-pointer font-semibold bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama';
+        const activeBadge = 'inline-grid h-4.5 sm:h-5 min-w-[18px] sm:min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold bg-white/20 text-white';
+        const inactiveBadge = 'inline-grid h-4.5 sm:h-5 min-w-[18px] sm:min-w-[20px] place-items-center rounded-full px-1.5 text-[10px] font-bold bg-utama/10 text-utama';
+
+        ['stok', 'riwayat', 'sheets'].forEach(function (name) {
+            const btn = document.getElementById('tab-btn-' + name);
+            const panel = document.getElementById('panel-' + name);
+            if (!btn || !panel) return;
+            const isActive = (name === tab);
+            panel.classList.toggle('hidden', !isActive);
+            btn.className = isActive ? activeCls : inactiveCls;
+            if (name !== 'sheets') {
+                const badge = btn.querySelector('span:last-child');
+                if (badge) badge.className = isActive ? activeBadge : inactiveBadge;
+            }
+        });
+
+        if (tab === 'sheets' && !sheetsState.loaded) {
+            loadSheetsData(1);
+        }
+
+        // Sinkronisasi query param ?tab= tanpa reload penuh halaman
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', tab);
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const qEl = document.getElementById('sheets-filter-q');
+        const { fromEl } = getSheetsDateInputs();
+
+        if (qEl) {
+            qEl.addEventListener('input', function () {
+                clearTimeout(sheetsState.timer);
+                sheetsState.timer = setTimeout(function () { loadSheetsData(1); }, 250);
+            });
+        }
+        if (fromEl) {
+            fromEl.addEventListener('change', function () { loadSheetsData(1); });
+        }
+
+        // Toggle popover filter Status / Departemen
+        const trig = document.getElementById('sheets-filter-trigger');
+        const menu = document.getElementById('sheets-filter-menu');
+        const closeBtn = document.getElementById('sheets-filter-close');
+        const wrap = document.getElementById('sheets-filter-dropdown');
+        if (trig && menu) {
+            trig.addEventListener('click', function (e) {
+                e.stopPropagation();
+                menu.classList.toggle('hidden');
+            });
+            if (closeBtn) closeBtn.addEventListener('click', function () { menu.classList.add('hidden'); });
+            document.addEventListener('click', function (e) {
+                if (wrap && !wrap.contains(e.target)) menu.classList.add('hidden');
+            });
+        }
+
+        if ("{{ active_tab }}" === "sheets") {
+            loadSheetsData(1);
+        }
+    });
+
+    function initDetailModal() {
+        const modal = document.getElementById('modal-detail-mutasi');
+        if (modal && modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDetailModal);
+    } else {
+        initDetailModal();
+    }
+
+    function openDetailMutasi(btn) {
+        initDetailModal();
+        const ds = btn.dataset;
+        document.getElementById('mdl-id-waktu').textContent = 'ID #' + ds.id + ' • ' + ds.waktu;
+        document.getElementById('mdl-item').textContent = ds.item;
+        document.getElementById('mdl-kode').textContent = ds.kode || '-';
+        document.getElementById('mdl-uom').textContent = ds.uom || '-';
+        document.getElementById('mdl-muatan').textContent = ds.muatan || '-';
+        document.getElementById('mdl-referensi').textContent = ds.referensi || '-';
+        document.getElementById('mdl-petugas').textContent = ds.petugas || '-';
+        document.getElementById('mdl-catatan').textContent = (ds.catatan && ds.catatan !== '-') ? ds.catatan : 'Tidak ada catatan tambahan.';
+
+        // Qty Mutasi
+        const elQty = document.getElementById('mdl-qty');
+        elQty.textContent = ds.qty;
+        elQty.className = 'text-lg font-bold font-mono tracking-tight ' + (ds.isNegative === 'true' ? 'text-rose-600' : 'text-emerald-700');
+
+        // Saldo Berjalan
+        const boxSaldo = document.getElementById('mdl-box-saldo');
+        if (ds.hasSaldo === 'true' && ds.saldo !== '-') {
+            boxSaldo.classList.remove('hidden');
+            document.getElementById('mdl-saldo').textContent = ds.saldo;
+        } else {
+            boxSaldo.classList.add('hidden');
+        }
+
+        // Badge Jenis
+        const badge = document.getElementById('mdl-badge-jenis');
+        const dot = document.getElementById('mdl-dot-jenis');
+        const txt = document.getElementById('mdl-text-jenis');
+        txt.textContent = ds.jenis;
+
+        if (ds.type === 'inbound') {
+            badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            dot.className = 'h-1.5 w-1.5 rounded-full bg-emerald-500';
+        } else if (ds.type === 'outbound') {
+            badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+            dot.className = 'h-1.5 w-1.5 rounded-full bg-rose-500';
+        } else {
+            badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+            dot.className = 'h-1.5 w-1.5 rounded-full bg-amber-500';
+        }
+
+        const modal = document.getElementById('modal-detail-mutasi');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+    }
+
+    function closeDetailMutasi() {
+        const modal = document.getElementById('modal-detail-mutasi');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    // Event delegation untuk tombol detail
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('.js-btn-mutasi-detail');
+        if (btn) {
+            e.preventDefault();
+            openDetailMutasi(btn);
+        }
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeDetailMutasi();
+            document.getElementById('riwayat-filter-menu')?.classList.add('hidden');
+        }
+    });
+
+    // Toggle popover filter gabungan Riwayat In/Out (Gaya Card Filter seperti Pengguna)
+    (function () {
+        const wrap = document.getElementById('riwayat-filter-dropdown');
+        const trig = document.getElementById('riwayat-filter-trigger');
+        const menu = document.getElementById('riwayat-filter-menu');
+        const btnClose = document.getElementById('riwayat-filter-close');
+        if (!wrap || !trig || !menu) return;
+
+        trig.addEventListener('click', (e) => {
+            e.stopPropagation();
+            menu.classList.toggle('hidden');
+        });
+        if (btnClose) {
+            btnClose.addEventListener('click', (e) => {
+                e.stopPropagation();
+                menu.classList.add('hidden');
+            });
+        }
+        document.addEventListener('click', (e) => {
+            if (!wrap.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+    })();
+</script>
+{% endblock %}
+
+{% block modals %}
+{# Modal Pop-up Detail Mutasi Stok #}
+<div id="modal-detail-mutasi" class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-gray-900/60 backdrop-blur-sm transition-opacity hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="mdl-title">
+    <div id="modal-detail-backdrop" class="fixed inset-0 cursor-pointer" onclick="closeDetailMutasi()"></div>
+    
+    <div class="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-100 z-10 my-auto text-left animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+        {# Header Modal dengan Gradient Utama (shrink-0) #}
+        <div class="shrink-0 bg-gradient-to-r from-utama to-utama/90 px-5 py-3.5 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="grid h-8 w-8 place-items-center rounded-xl bg-white/20 text-white backdrop-blur-sm shrink-0">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="mdl-title" class="text-sm font-bold tracking-wide truncate">Rincian Mutasi Stok</h3>
+                    <p class="text-[11px] text-white/80 font-mono truncate" id="mdl-id-waktu">ID # • Waktu</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="mdl-badge-jenis" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+                    <span id="mdl-dot-jenis" class="h-1.5 w-1.5 rounded-full"></span>
+                    <span id="mdl-text-jenis">Jenis</span>
+                </span>
+                <button type="button" onclick="closeDetailMutasi()" class="grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/25 text-white transition cursor-pointer" title="Tutup">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        {# Body Modal (Scrollable, never clipped) #}
+        <div class="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto text-sm [scrollbar-width:thin]">
+            {# Ringkasan Kuantiti & Saldo #}
+            <div class="grid grid-cols-2 gap-3 rounded-xl border border-gray-200/80 bg-gray-50/80 p-3.5">
+                <div>
+                    <span class="text-gray-500 text-[11px] block font-medium">Kuantitas Mutasi:</span>
+                    <div id="mdl-qty" class="text-lg font-bold font-mono tracking-tight mt-0.5"></div>
+                </div>
+                <div id="mdl-box-saldo" class="text-right">
+                    <span class="text-gray-500 text-[11px] block font-medium">Saldo Berjalan:</span>
+                    <div id="mdl-saldo" class="text-gray-900 font-bold text-lg font-mono tracking-tight mt-0.5"></div>
+                </div>
+            </div>
+
+            {# Detail Item Barang #}
+            <div class="rounded-xl border border-gray-200 p-3.5 space-y-2 bg-white">
+                <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">Item Bahan Kemas</span>
+                <div id="mdl-item" class="font-bold text-gray-900 text-sm break-words"></div>
+                <div class="pt-2 border-t border-gray-100 flex items-center gap-3 text-xs text-gray-500">
+                    <div>Kode: <span id="mdl-kode" class="font-mono font-semibold text-gray-800"></span></div>
+                    <span>•</span>
+                    <div>Satuan: <span id="mdl-uom" class="font-semibold text-gray-800"></span></div>
+                </div>
+            </div>
+
+            {# Informasi Muatan, Referensi & Petugas #}
+            <div class="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-xs">
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Muatan (Barcode Box):</span>
+                    <span id="mdl-muatan" class="font-mono font-bold text-gray-900 text-right truncate"></span>
+                </div>
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Dokumen Referensi:</span>
+                    <span id="mdl-referensi" class="font-semibold text-gray-900 text-right truncate"></span>
+                </div>
+                <div class="flex items-center justify-between p-3 gap-2">
+                    <span class="text-gray-500 font-medium shrink-0">Petugas Pemroses:</span>
+                    <span id="mdl-petugas" class="font-semibold text-gray-900 text-right truncate"></span>
+                </div>
+            </div>
+
+            {# Catatan / Keterangan Lengkap #}
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-1">
+                <div class="flex items-center gap-1.5 text-amber-900 text-[10.5px] font-bold uppercase tracking-wider">
+                    <svg class="h-3.5 w-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Catatan / Keterangan</span>
+                </div>
+                <p id="mdl-catatan" class="text-xs text-amber-950 leading-relaxed break-words whitespace-pre-line"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var btn = document.getElementById('btn-sync-gsheets');
+    var icon = document.getElementById('gsheets-sync-icon');
+    var banner = document.getElementById('gsheets-sync-banner');
+    if (!btn) return;
+
+    function getCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function showBanner(ok, text) {
+        if (!banner) return;
+        banner.className = ok
+            ? 'rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-3.5 py-2 text-xs font-semibold'
+            : 'rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 px-3.5 py-2 text-xs font-semibold';
+        banner.textContent = text;
+        banner.classList.remove('hidden');
+    }
+
+    btn.addEventListener('click', async function () {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        if (icon) icon.classList.add('animate-spin');
+        try {
+            var res = await fetch("{% url 'api.gsheets.sync' %}", {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Accept': 'application/json'
+                }
+            });
+            var data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error((data && data.error) || 'Gagal sinkronisasi ke Google Sheets.');
+            }
+            showBanner(true, data.message || 'Sinkronisasi Google Sheets berhasil.');
+            if (typeof sheetsState !== 'undefined' && sheetsState.loaded) {
+                loadSheetsData(sheetsState.page);
+            }
+        } catch (err) {
+            showBanner(false, err.message || 'Gagal sinkronisasi ke Google Sheets.');
+        } finally {
+            btn.disabled = false;
+            if (icon) icon.classList.remove('animate-spin');
+        }
+    });
+})();
+</script>
+{% endblock %}

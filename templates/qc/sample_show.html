@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Dokumen Serah Terima — {{ latest_return.number|default:h.number }}{% endblock %}
+{% block heading %}Dokumen Serah Terima — {{ latest_return.number|default:h.number }}{% endblock %}
+
+{% block content %}
+{% if problems %}
+<div class="al mb-4" style="--c:#dc2626"><span class="ic"><svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg></span>
+    <div><b>PERINGATAN: data dokumen serah terima sampel tidak lagi sesuai dengan segelnya</b>{% for p in problems %}<span class="t block">{{ p }}</span>{% endfor %}</div></div>
+{% endif %}
+
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <div class="ui-card capsule-card rounded-[28px] lg:col-span-2">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm"><b>{{ receipt.delivery_note_no|default:receipt.receipt_no }}</b> · {{ receipt.material.name }} · {{ receipt.supplier.name }}</div>
+            {% if latest_return %}
+                {% if latest_return.status == 'disetujui' %}
+                    <span class="stamp" style="--c:#1f7a3d">✓ Disetujui Gudang / Selesai</span>
+                {% elif latest_return.status == 'ditolak' %}
+                    <span class="stamp" style="--c:#dc2626">✕ Ditolak Gudang</span>
+                {% else %}
+                    <span class="stamp" style="--c:#d97706">⏳ Menunggu Persetujuan Gudang</span>
+                {% endif %}
+            {% else %}
+                <span class="stamp" style="--c:#6b7280">Sampel Belum Dikembalikan</span>
+            {% endif %}
+        </div>
+
+        <div class="mb-4 grid grid-cols-2 gap-3 text-center">
+            <div class="rounded-xl bg-gray-50 p-3">
+                <div class="text-[11px] text-gray-500">Sisa Sampel Dikembalikan (QC)</div>
+                <div class="text-xl font-extrabold text-gray-900">
+                    {% if latest_return %}{{ latest_return.return_qty|idnum }}{% else %}{{ h.sent_qty|idnum }}{% endif %}
+                    <small class="text-xs font-medium text-gray-400"> {{ uom }}</small>
+                </div>
+            </div>
+            <div class="rounded-xl p-3 {% if latest_return and latest_return.status == 'disetujui' %}bg-emerald-50 text-emerald-700{% elif latest_return and latest_return.status == 'ditolak' %}bg-rose-50 text-rose-700{% else %}bg-amber-50 text-amber-700{% endif %}">
+                <div class="text-[11px]">Persetujuan Gudang</div>
+                {% if latest_return and latest_return.status == 'disetujui' %}
+                    <div class="text-xl font-extrabold">{{ latest_return.return_qty|idnum }}<small class="text-xs font-medium"> {{ uom }}</small></div>
+                {% elif latest_return and latest_return.status == 'menunggu' %}
+                    <div class="text-xl font-extrabold text-amber-500">⏳</div>
+                    <div class="text-[11px]">Menunggu persetujuan</div>
+                {% elif latest_return and latest_return.status == 'ditolak' %}
+                    <div class="text-xl font-extrabold text-rose-500">✕</div>
+                    <div class="text-[11px]">Pengembalian ditolak</div>
+                {% else %}
+                    <div class="text-xl font-extrabold text-gray-400">—</div>
+                    <div class="text-[11px] text-gray-500">Belum ada pengembalian</div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if latest_return.notes %}<div class="mb-2 rounded-xl bg-gray-50 px-3 py-2 text-xs"><b>Catatan Pengembalian QC:</b> {{ latest_return.notes }}</div>{% endif %}
+        {% if latest_return.approval_notes %}<div class="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900"><b>Catatan Persetujuan Gudang:</b> {{ latest_return.approval_notes }}</div>{% endif %}
+
+        <div class="overflow-x-auto">
+        <table class="capsule-table w-full text-sm border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="rounded-l-2xl py-3.5 pl-4 font-semibold whitespace-nowrap" style="width: 25%;">Batch</th>
+                    <th class="py-3.5 px-3 font-semibold r text-right whitespace-nowrap" style="width: 22%;">Jumlah Diambil</th>
+                    <th class="py-3.5 px-3 font-semibold r text-right whitespace-nowrap" style="width: 25%;">Jumlah Dikembalikan</th>
+                    <th class="rounded-r-2xl py-3.5 pr-4 font-semibold whitespace-nowrap">Catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% if latest_return and latest_return.lines.all %}
+                {% for l in latest_return.lines.all %}
+                    <tr>
+                        <td class="font-mono font-bold text-gray-900">{{ l.batch_no }}</td>
+                        <td class="r text-right whitespace-nowrap font-semibold text-gray-700">
+                            {% if l.qty_taken %}{{ l.qty_taken|idnum }}{% elif l.qty_sent %}{{ l.qty_sent|idnum }}{% else %}—{% endif %} <span class="text-xs font-normal text-gray-500">{{ uom }}</span>
+                        </td>
+                        <td class="r text-right whitespace-nowrap font-bold text-emerald-700">
+                            {{ l.qty|idnum }} <span class="text-xs font-medium text-emerald-600">{{ uom }}</span>
+                        </td>
+                        <td class="text-xs text-gray-600">{{ l.note|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            {% else %}
+                {% for l in lines %}
+                    <tr>
+                        <td class="font-mono font-bold text-gray-900">{{ l.batch_no }}</td>
+                        <td class="r text-right whitespace-nowrap font-semibold text-gray-700">
+                            {{ l.qty_sent|idnum }} <span class="text-xs font-normal text-gray-500">{{ uom }}</span>
+                        </td>
+                        <td class="r text-right whitespace-nowrap font-bold text-gray-400">—</td>
+                        <td class="text-xs text-gray-600">{{ l.note|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+            {% endif %}
+            </tbody>
+            <tfoot>
+                <tr class="border-t-2 border-gray-200 bg-gray-50/70 font-semibold text-gray-900">
+                    <td class="font-bold">Total</td>
+                    <td class="r text-right whitespace-nowrap font-bold text-gray-900">
+                        {{ total_taken|idnum }} <span class="text-xs font-normal text-gray-500">{{ uom }}</span>
+                    </td>
+                    <td class="r text-right whitespace-nowrap font-bold text-emerald-700">
+                        {% if latest_return %}{{ latest_return.return_qty|idnum }} <span class="text-xs font-medium text-emerald-600">{{ uom }}</span>{% else %}—{% endif %}
+                    </td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+
+        {# Tombol Aksi Persetujuan Pengembalian #}
+        <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4">
+            {% if can_approve and latest_return and latest_return.status == 'menunggu' %}
+                <form method="post" action="{% url 'qc.sample.return.approve' latest_return.pk %}" class="inline-block" onsubmit="return confirm('Setujui pengembalian sampel ini?');">
+                    {% csrf_token %}
+                    <button type="submit" class="ui-btn" style="background-color: #10b981; border-color: #10b981;">
+                        ✓ Setujui Pengembalian Sampel
+                    </button>
+                </form>
+                <form method="post" action="{% url 'qc.sample.return.reject' latest_return.pk %}" class="inline-block" onsubmit="return confirm('Tolak pengembalian sampel ini?');">
+                    {% csrf_token %}
+                    <button type="submit" class="ui-btn ghost text-rose-600 border-rose-300 hover:bg-rose-50">
+                        ✕ Tolak Pengembalian
+                    </button>
+                </form>
+            {% elif not latest_return and user.role in 'qc,kepala,spv' %}
+                <form method="post" action="{% url 'qc.sample.return.create' receipt.pk %}" class="inline-block" onsubmit="return confirm('Kembalikan seluruh sisa sampel untuk {{ receipt.delivery_note_no|default:receipt.receipt_no }} ke gudang?');">
+                    {% csrf_token %}
+                    <button type="submit" class="ui-btn" style="background-color: #10b981; border-color: #10b981;">
+                        Kembalikan Sisa Sampel ke Gudang
+                    </button>
+                </form>
+            {% endif %}
+
+            <a href="{% url 'qc.queue' %}" class="text-xs text-utama underline ml-auto">← Kembali ke Antrean QC</a>
+        </div>
+    </div>
+
+    <div class="space-y-4">
+        <div class="ui-card">
+            <h2 class="mb-2 text-sm font-semibold">Diserahkan / Dikembalikan oleh (QC)</h2>
+            <div class="text-xs text-gray-600">
+                <b class="text-sm text-gray-900 block mb-1">
+                    {% if latest_return %}
+                        {{ latest_return.returner_name|default:"—" }}
+                    {% else %}
+                        {{ h.sender_name }}
+                    {% endif %}
+                </b>
+                Waktu Penyerahan:<br>
+                <b>{% if latest_return %}{{ latest_return.created_at|date:"d-m-Y H:i" }}{% else %}{{ h.created_at|date:"d-m-Y H:i" }}{% endif %}</b>
+                {% if h.sender_seal %}<br><span class="font-mono text-[10px] text-gray-400">Segel {{ h.sender_seal|slice:":16" }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="ui-card">
+            <h2 class="mb-2 text-sm font-semibold">Diterima &amp; Disetujui oleh (Gudang)</h2>
+            {% if latest_return and latest_return.status == 'disetujui' %}
+            <div class="text-xs text-gray-600">
+                <b class="text-sm text-gray-900 block mb-1">
+                    {{ latest_return.approver_name|default:"—" }}
+                </b>
+                Waktu Persetujuan:<br>
+                <b>{{ latest_return.approved_at|date:"d-m-Y H:i" }}</b>
+                <div class="mt-2 text-emerald-700 font-semibold">✓ Fisik sampel telah diterima dan disetujui staf gudang.</div>
+            </div>
+            {% elif latest_return and latest_return.status == 'menunggu' %}
+            <div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                <b>Menunggu Persetujuan Gudang.</b><br>
+                Staf Gudang dapat memeriksa fisik sampel lalu menekan tombol <b>✓ Setujui Pengembalian Sampel</b>.
+            </div>
+            {% elif latest_return and latest_return.status == 'ditolak' %}
+            <div class="rounded-xl bg-rose-50 p-3 text-xs text-rose-900">
+                <b>Pengembalian Ditolak oleh Gudang.</b><br>
+                {{ latest_return.approval_notes|default:"Sampel tidak sesuai atau rusak." }}
+            </div>
+            {% else %}
+            <div class="rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+                Sampel masih berada di QC (belum diajukan pengembalian ke gudang).
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{# Tabel Riwayat Pengembalian Sampel jika lebih dari satu #}
+{% if sample_returns and sample_returns|length > 1 %}
+<div class="ui-card capsule-card rounded-[28px] mt-4">
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="ui-title text-sm">Riwayat Seluruh Pengembalian Sampel</h3>
+        <span class="text-xs font-semibold text-emerald-700">Total Dikembalikan: {{ total_returned|idnum }} {{ uom }}</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="capsule-table w-full text-xs border-collapse">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="rounded-l-2xl py-3.5 pl-4 font-semibold">No. Pengembalian</th>
+                    <th class="py-3.5 px-3 font-semibold">Waktu Diajukan</th>
+                    <th class="py-3.5 px-3 font-semibold">Diajukan QC</th>
+                    <th class="py-3.5 px-3 font-semibold text-right">Jumlah Kembali</th>
+                    <th class="py-3.5 px-3 font-semibold">Status</th>
+                    <th class="py-3.5 px-3 font-semibold">Disetujui Gudang</th>
+                    <th class="rounded-r-2xl py-3.5 pr-4 font-semibold text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in sample_returns %}
+                <tr>
+                    <td class="font-mono font-bold text-utama">{{ r.number }}</td>
+                    <td>{{ r.created_at|date:"d-m-Y H:i" }}</td>
+                    <td>{{ r.returner_name|default:"—" }}</td>
+                    <td class="text-right font-bold text-emerald-700">{{ r.return_qty|idnum }} {{ uom }}</td>
+                    <td>
+                        {% if r.status == 'disetujui' %}<span class="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">Disetujui</span>
+                        {% elif r.status == 'menunggu' %}<span class="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800">Menunggu Gudang</span>
+                        {% elif r.status == 'ditolak' %}<span class="rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-800">Ditolak</span>
+                        {% else %}{{ r.status }}{% endif %}
+                    </td>
+                    <td>
+                        {% if r.approved_by %}
+                            <b>{{ r.approver_name|default:"—" }}</b>
+                            <div class="text-[10px] text-gray-500">{{ r.approved_at|date:"d-m-Y H:i" }}</div>
+                        {% else %}
+                            <span class="text-gray-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">
+                        {% if r.status == 'menunggu' and user.role in 'gudang,kepala,spv' %}
+                            <form method="post" action="{% url 'qc.sample.return.approve' r.pk %}" class="inline-block" onsubmit="return confirm('Setujui pengembalian sampel ini?');">
+                                {% csrf_token %}
+                                <button type="submit" class="rounded bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700">✓ Setujui</button>
+                            </form>
+                        {% else %}
+                            <span class="text-gray-400">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-aliases="selesai lolos disetujui ok">
+  <circle cx="12" cy="12" r="9.5"/>
+  <path d="m8.5 12 2.5 2.5 4.5-4.5" data-role="detail"/>
+  <circle cx="12" cy="12" r="9.5" data-role="silhouette"/>
+</svg>

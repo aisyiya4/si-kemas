@@ -1,0 +1,679 @@
+{% extends "base.html" %}
+{% block title %}Retur Supplier{% endblock %}
+{% block heading %}Manajemen Retur Supplier{% endblock %}
+{% block head %}{% endblock %}
+
+{% block content %}
+<div class="ui-card capsule-card rounded-[28px]">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <h2 class="ui-title">
+            <span class="ico">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg>
+            </span>
+            Daftar retur <span class="ui-count t-utama">{{ page_obj.paginator.count }}</span>
+        </h2>
+
+        <!-- Dropdown Filter Status Retur (Seragam dengan Kedatangan Barang) -->
+        <div class="relative" id="retur-status-dd-wrap">
+            <button type="button" id="retur-status-dd-btn" onclick="toggleReturStatusMenu()"
+                    class="relative grid h-9 w-9 place-items-center rounded-full border transition shadow-2xs cursor-pointer active:scale-95
+                    {% if status == 'diproses' %}border-[#F8A91F]/60 bg-[#F8A91F]/20 text-[#632713] hover:bg-[#F8A91F]/30
+                    {% elif status == 'diretur' or status == 'tukar_guling' %}border-[#2D7766]/50 bg-[#2D7766]/15 text-[#2D7766] hover:bg-[#2D7766]/25
+                    {% else %}border-utama/25 text-white hover:brightness-110{% endif %}"
+                    {% if not status %}style="background-color: var(--utama); color: var(--morph-ink, #ffffff);"{% endif %}
+                    title="Filter status retur"
+                    aria-label="Filter status retur"
+                    aria-expanded="false" aria-haspopup="listbox">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M6 12h12M10 18h4"/>
+                </svg>
+                {% if status %}
+                    <span class="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white
+                        {% if status == 'diproses' %}bg-[#F8A91F]
+                        {% elif status == 'diretur' or status == 'tukar_guling' %}bg-[#2D7766]
+                        {% else %}bg-utama{% endif %}"></span>
+                {% endif %}
+            </button>
+
+            <div id="retur-status-dd-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl space-y-0.5">
+                <a href="{% url 'qc.returns' %}"
+                   class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if not status %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-utama"></span>
+                        <span>Semua Status</span>
+                    </span>
+                    <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if not status %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ counts.all }}</span>
+                </a>
+                <a href="{% url 'qc.returns' %}?status=diproses"
+                   class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if status == 'diproses' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-[#F8A91F]"></span>
+                        <span>Diproses</span>
+                    </span>
+                    <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if status == 'diproses' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ counts.diproses }}</span>
+                </a>
+                <a href="{% url 'qc.returns' %}?status=diretur"
+                   class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if status == 'diretur' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-[#2D7766]"></span>
+                        <span>Sudah Diretur</span>
+                    </span>
+                    <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if status == 'diretur' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ counts.diretur }}</span>
+                </a>
+                <a href="{% url 'qc.returns' %}?status=tukar_guling"
+                   class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if status == 'tukar_guling' %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-[#2D7766]"></span>
+                        <span>Tukar Guling</span>
+                    </span>
+                    <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if status == 'tukar_guling' %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ counts.tukar_guling }}</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tampilan List Ramping Mobile (Compact List Row ~50px/baris) -->
+    <div class="md:hidden rounded-2xl border border-utama/15 bg-white overflow-hidden shadow-2xs">
+        {% for x in returns %}
+            <div class="flex items-center gap-2.5 px-3 py-2 border-b border-b-utama/10 last:border-b-0 border-l-[3px] {% if x.status == 'tukar_guling' or x.status == 'diretur' %}border-l-[#2D7766] bg-[#2D7766]/[0.02]{% else %}border-l-[#F8A91F] bg-[#F8A91F]/[0.04]{% endif %}">
+                <!-- Kiri: 2 Baris Padat (Nama Item + SJ · Qty · Status) -->
+                <div class="flex-1 min-w-0">
+                    <div class="text-[11.5px] font-bold text-gray-900 leading-tight truncate" title="{{ x.receipt.material.name }}">
+                        {{ x.receipt.material.name }}
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-1.5 text-[10px] text-gray-500 truncate">
+                        <a class="font-mono font-semibold text-gray-700 hover:text-utama hover:underline shrink-0" href="{% url 'receipts.show' x.receipt.pk %}?next={% url 'qc.returns' %}">
+                            {{ x.receipt.delivery_note_no|default:x.receipt.receipt_no }}
+                        </a>
+                        <span class="text-gray-300">·</span>
+                        <span class="font-mono font-bold text-utama shrink-0">{{ x.qty|idnum }} {{ x.receipt.material.uom }}</span>
+                        <span class="text-gray-300">·</span>
+                        {% if x.status == 'tukar_guling' %}
+                            <span class="font-semibold text-[#2D7766] truncate">✓ Tukar Guling</span>
+                        {% elif x.status == 'diretur' %}
+                            <span class="font-semibold text-[#2D7766] truncate">Diretur</span>
+                        {% else %}
+                            <span class="font-semibold text-[#3451A3] truncate">Diproses</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Kanan: Tombol Tukar Guling + Ikon Detail -->
+                <div class="shrink-0 flex items-center gap-1.5">
+                    {% if x.status != 'tukar_guling' and user|has_role:"gudang,kepala,spv" %}
+                        <button type="button"
+                                class="js-btn-tukar-guling inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-2xs transition hover:brightness-110 active:scale-95 cursor-pointer whitespace-nowrap"
+                                style="background-color: var(--utama); color: var(--morph-ink, #ffffff);"
+                                data-return-id="{{ x.pk }}"
+                                data-candidates-url="{% url 'qc.return.candidates' x.pk %}"
+                                data-exchange-url="{% url 'qc.return.exchange' x.pk %}"
+                                data-material-name="{{ x.receipt.material.name }}"
+                                data-supplier-name="{{ x.receipt.supplier.name }}"
+                                data-sj="{{ x.receipt.delivery_note_no|default:x.receipt.receipt_no }}"
+                                data-qty="{{ x.qty|idnum }} {{ x.receipt.material.uom }}">
+                            <svg class="h-2.5 w-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                            <span>Tukar Guling</span>
+                        </button>
+                    {% endif %}
+                    <button type="button"
+                            class="js-btn-retur-detail grid h-7 w-7 place-items-center rounded-full bg-[#2D7766] text-white hover:bg-[#235F51] transition shadow-2xs active:scale-95 cursor-pointer"
+                            data-receipt-no="{{ x.receipt.receipt_no }}"
+                            data-sj="{{ x.receipt.delivery_note_no|default:'' }}"
+                            data-po="{{ x.receipt.po_number|default:'' }}"
+                            data-material-name="{{ x.receipt.material.name }}"
+                            data-material-code="{{ x.receipt.material.code|default:'' }}"
+                            data-supplier-name="{{ x.receipt.supplier.name }}"
+                            data-qty="{{ x.qty|idnum }} {{ x.receipt.material.uom }}"
+                            data-reason="{{ x.reason }}"
+                            data-status="{{ x.status }}"
+                            data-created="{{ x.created_at|date:'d-m-Y H:i' }}"
+                            data-returned="{{ x.returned_at|date:'d-m-Y H:i'|default:'' }}"
+                            data-photo="{% if x.photo %}{{ x.photo.url }}{% endif %}"
+                            {% if x.status == 'diproses' and user|has_role:"gudang,kepala,spv" %}data-mark-url="{% url 'qc.returned' x.pk %}"{% endif %}
+                            title="Lihat detail retur"
+                            aria-label="Detail Retur">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    </button>
+                </div>
+            </div>
+        {% empty %}
+            <div class="ui-empty"><span class="ic"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></span>Belum ada data retur barang.</div>
+        {% endfor %}
+    </div>
+
+    <!-- Tampilan Tabel Desktop -->
+    <div class="hidden md:block ui-scroll">
+    <table class="capsule-table w-full">
+        <thead>
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">Surat Jalan</th>
+                <th class="py-3.5 px-3 font-semibold">Barang / supplier</th>
+                <th class="py-3.5 px-3 font-semibold r">Qty</th>
+                <th class="py-3.5 px-3 font-semibold">Alasan</th>
+                <th class="py-3.5 px-3 font-semibold">Status</th>
+                <th class="py-3.5 pr-4 font-semibold r rounded-r-2xl">Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for x in returns %}
+            <tr style="--d:{{ forloop.counter0 }}">
+                <td class="whitespace-nowrap text-xs font-medium">
+                    <a class="text-utama font-semibold hover:underline" href="{% url 'receipts.show' x.receipt.pk %}?next={% url 'qc.returns' %}" title="Buka detail dokumen">
+                        {{ x.receipt.delivery_note_no|default:x.receipt.receipt_no }}
+                    </a>
+                    {% if x.receipt.po_number %}
+                        <div class="text-[10.5px] font-normal text-gray-400">PO: {{ x.receipt.po_number }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="font-medium text-gray-900">{{ x.receipt.material.name }}</div>
+                    <div class="text-[11px] text-gray-500">{{ x.receipt.supplier.name }}</div>
+                </td>
+                <td class="r whitespace-nowrap font-semibold">
+                    {{ x.qty|idnum }} <span class="text-xs font-normal text-gray-500">{{ x.receipt.material.uom }}</span>
+                </td>
+                <td class="text-xs max-w-xs">
+                    <div class="font-medium text-gray-800 line-clamp-2" title="{{ x.reason }}">{{ x.reason }}</div>
+                    <div class="text-[10.5px] text-gray-400 mt-0.5">Diajukan: {{ x.created_at|date:"d-m-Y H:i" }}</div>
+                </td>
+                <td class="whitespace-nowrap">
+                    <div>{% badge x.status %}</div>
+                    {% if x.returned_at %}
+                        <div class="text-[10.5px] text-gray-500 mt-0.5" title="Waktu pengiriman fisik ke supplier">Dikirim: {{ x.returned_at|date:"d-m-Y H:i" }}</div>
+                    {% endif %}
+                </td>
+                <td class="r whitespace-nowrap">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                        {% if x.status == 'diproses' and user|has_role:"gudang,kepala,spv" %}
+                            <form method="POST" action="{% url 'qc.returned' x.pk %}" class="inline">
+                                {% csrf_token %}
+                                <button type="button"
+                                        data-wms-confirm="Tandai retur {{ x.qty|idnum }} {{ x.receipt.material.uom }} sudah dikirim?"
+                                        data-wms-confirm-sub="{% if x.receipt.status == 'rejected' and x.qty >= x.receipt.total_qty %}Seluruh muatan akan dikosongkan dan palet dibebaskan.{% else %}Sisa stok barang baik tetap aman di gudang.{% endif %}"
+                                        data-wms-confirm-ok="Ya, Diretur"
+                                        data-wms-confirm-level="warn"
+                                        class="rounded-full bg-[#3451A3] text-[#F0F7FB] hover:bg-[#284086] px-3 py-1 text-xs font-bold transition shadow-2xs active:scale-95 cursor-pointer">
+                                    Tandai diretur
+                                </button>
+                            </form>
+                        {% endif %}
+                        {% if x.status != 'tukar_guling' and user|has_role:"gudang,kepala,spv" %}
+                            <button type="button"
+                                    class="js-btn-tukar-guling inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold shadow-2xs transition hover:brightness-110 active:scale-95 cursor-pointer"
+                                    style="background-color: var(--utama); color: var(--morph-ink, #ffffff);"
+                                    data-return-id="{{ x.pk }}"
+                                    data-candidates-url="{% url 'qc.return.candidates' x.pk %}"
+                                    data-exchange-url="{% url 'qc.return.exchange' x.pk %}"
+                                    data-material-name="{{ x.receipt.material.name }}"
+                                    data-supplier-name="{{ x.receipt.supplier.name }}"
+                                    data-sj="{{ x.receipt.delivery_note_no|default:x.receipt.receipt_no }}"
+                                    data-qty="{{ x.qty|idnum }} {{ x.receipt.material.uom }}"
+                                    title="Terima barang pengganti (Tukar Guling)">
+                                <svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                                <span>Tukar Guling</span>
+                            </button>
+                        {% endif %}
+                        <button type="button"
+                                class="js-btn-retur-detail grid h-8 w-8 place-items-center rounded-full bg-[#2D7766] text-white hover:bg-[#235F51] transition shadow-2xs active:scale-95 cursor-pointer"
+                                data-receipt-no="{{ x.receipt.receipt_no }}"
+                                data-sj="{{ x.receipt.delivery_note_no|default:'' }}"
+                                data-po="{{ x.receipt.po_number|default:'' }}"
+                                data-material-name="{{ x.receipt.material.name }}"
+                                data-material-code="{{ x.receipt.material.code|default:'' }}"
+                                data-supplier-name="{{ x.receipt.supplier.name }}"
+                                data-qty="{{ x.qty|idnum }} {{ x.receipt.material.uom }}"
+                                data-reason="{{ x.reason }}"
+                                data-status="{{ x.status }}"
+                                data-created="{{ x.created_at|date:'d-m-Y H:i' }}"
+                                data-returned="{{ x.returned_at|date:'d-m-Y H:i'|default:'' }}"
+                                data-photo="{% if x.photo %}{{ x.photo.url }}{% endif %}"
+                                title="Lihat detail retur"
+                                aria-label="Detail Retur">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6"><div class="ui-empty"><span class="ic"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></span>Belum ada data retur barang.</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div class="mt-3">{% paginate page_obj %}</div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal Pop-up Detail Retur (SI-KEMAS Modal Design System) -->
+<div id="modal-retur-detail" class="fixed inset-0 z-[100] hidden items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="m-modal-title">
+    <div id="modal-retur-backdrop" class="fixed inset-0 cursor-pointer"></div>
+    <div class="sikemas-modal-card relative w-full max-w-xl overflow-hidden shadow-2xl z-10 my-auto text-left modal-enter flex flex-col max-h-[90vh]">
+        <!-- Header Modal Melengkung Bertema Role -->
+        <div class="sikemas-modal-head shrink-0 px-5 py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="grid h-9 w-9 place-items-center rounded-2xl bg-white/15 shrink-0">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="m-modal-title" class="text-sm sm:text-base font-extrabold tracking-wide truncate">Rincian Retur Barang</h3>
+                    <p class="text-[11px] opacity-80 font-mono truncate" id="m-receipt-no">Surat Jalan</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeReturModal()" class="sikemas-modal-close shrink-0" title="Tutup" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Body Modal (Scrollable) -->
+        <div class="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto text-sm [scrollbar-width:thin]">
+            <!-- Ringkasan Status & Kuantiti Retur -->
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-utama/20 bg-utama/[0.08] p-3.5">
+                <div>
+                    <span class="text-gray-600 text-[11px] block font-semibold">Status Pengiriman Retur:</span>
+                    <div id="m-status-badge" class="mt-1"></div>
+                </div>
+                <div class="text-right">
+                    <span class="text-gray-600 text-[11px] block font-semibold">Jumlah Diretur:</span>
+                    <div id="m-qty" class="text-[#EC6426] font-extrabold text-base font-mono mt-0.5"></div>
+                </div>
+            </div>
+
+            <!-- Detail Item & Supplier -->
+            <div class="rounded-2xl border border-utama/15 bg-white/95 p-4 space-y-2.5 shadow-2xs">
+                <div>
+                    <span class="text-[10px] text-utama/75 font-bold uppercase tracking-wider block">Item Barang</span>
+                    <div id="m-material-name" class="font-extrabold text-gray-900 text-sm mt-0.5 break-words"></div>
+                    <div id="m-material-code" class="text-xs font-mono text-gray-500 mt-0.5"></div>
+                </div>
+                <div class="pt-2.5 border-t border-utama/10 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <span class="text-gray-500 block text-[11px] font-medium">Supplier:</span>
+                        <div id="m-supplier-name" class="font-bold text-gray-900 mt-0.5 break-words"></div>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block text-[11px] font-medium">No. Surat Jalan &amp; PO:</span>
+                        <div id="m-doc-refs" class="font-mono font-bold text-[#3451A3] mt-0.5 break-words"></div>
+                    </div>
+                </div>
+                <div class="pt-2.5 border-t border-utama/10 text-xs">
+                    <span class="text-gray-500 block text-[11px] font-medium">Riwayat Waktu:</span>
+                    <div id="m-timestamps" class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line leading-relaxed"></div>
+                </div>
+            </div>
+
+            <!-- Alasan Penolakan -->
+            <div class="rounded-2xl border border-[#EC6426]/35 bg-[#EC6426]/10 p-3.5 text-xs space-y-1">
+                <span class="text-[10.5px] font-extrabold text-[#9A3412] uppercase tracking-wider block">Alasan Penolakan / Retur:</span>
+                <p id="m-reason" class="text-xs text-gray-900 font-semibold whitespace-pre-wrap break-words leading-relaxed mt-1"></p>
+            </div>
+
+            <!-- Foto Bukti Kerusakan (tampil bila ada) -->
+            <div id="m-photo-wrap" class="hidden rounded-2xl border border-[#3451A3]/30 bg-[#3451A3]/10 p-3.5 text-xs space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10.5px] font-extrabold text-[#1E3370] uppercase tracking-wider">Foto Bukti Kerusakan</span>
+                    <a id="m-photo-link" href="#" target="_blank" class="inline-flex items-center gap-1 rounded-full bg-[#3451A3] text-[#F0F7FB] px-2.5 py-0.5 text-[10.5px] font-bold hover:bg-[#284086] transition">
+                        <span>Buka Ukuran Penuh</span>
+                    </a>
+                </div>
+                <a id="m-photo-img-link" href="#" target="_blank" class="block overflow-hidden rounded-xl border border-white shadow-xs bg-white/80">
+                    <img id="m-photo-img" src="" alt="Foto Bukti Kerusakan" class="w-full max-h-56 object-contain">
+                </a>
+            </div>
+        </div>
+
+        <!-- Footer Modal -->
+        <div class="shrink-0 flex items-center justify-end gap-2 border-t border-utama/15 bg-utama/[0.06] px-5 py-3">
+            <form id="m-mark-returned-form" method="POST" action="" class="hidden">
+                {% csrf_token %}
+                <button type="submit" onclick="return confirm('Tandai barang retur ini sudah dikirim ke supplier?')" class="rounded-full bg-[#3451A3] hover:bg-[#284086] text-[#F0F7FB] px-4 py-2 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer">
+                    Tandai Diretur
+                </button>
+            </form>
+            <button type="button" onclick="closeReturModal()" class="rounded-full border border-utama/20 bg-white/85 px-5 py-2 text-xs font-bold text-utama hover:bg-white transition active:scale-95 cursor-pointer">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function getModal() {
+        return document.getElementById('modal-retur-detail');
+    }
+
+    function closeReturModal() {
+        const modal = getModal();
+        if (!modal) return;
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+    }
+
+    window.closeReturModal = closeReturModal;
+
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'modal-retur-backdrop') {
+            closeReturModal();
+            return;
+        }
+        const btn = e.target.closest('.js-btn-retur-detail');
+        if (!btn) return;
+        e.preventDefault();
+
+        const modal = getModal();
+        if (!modal) return;
+
+        const d = btn.dataset;
+        document.getElementById('m-receipt-no').textContent = 'No. Surat Jalan: ' + (d.sj || d.receiptNo || '—');
+        document.getElementById('m-material-name').textContent = d.materialName || '—';
+        document.getElementById('m-material-code').textContent = d.materialCode ? 'Kode: ' + d.materialCode : '—';
+        document.getElementById('m-supplier-name').textContent = d.supplierName || '—';
+        document.getElementById('m-qty').textContent = d.qty || '—';
+        document.getElementById('m-reason').textContent = d.reason || '—';
+
+        let refs = [];
+        if (d.sj) refs.push('SJ: ' + d.sj);
+        if (d.po) refs.push('PO: ' + d.po);
+        document.getElementById('m-doc-refs').textContent = refs.length ? refs.join(' · ') : '—';
+
+        let timeText = 'Diajukan: ' + (d.created || '—');
+        if (d.returned) {
+            timeText += '\nDikirim ke supplier: ' + d.returned;
+        }
+        document.getElementById('m-timestamps').innerText = timeText;
+
+        const badgeEl = document.getElementById('m-status-badge');
+        if (d.status === 'tukar_guling') {
+            badgeEl.innerHTML = '<span class="inline-flex items-center gap-1.5 rounded-full bg-[#2D7766] text-white px-3 py-1 text-xs font-bold shadow-2xs">✓ Selesai (Tukar Guling)</span>';
+        } else if (d.status === 'diretur') {
+            badgeEl.innerHTML = '<span class="inline-flex items-center gap-1.5 rounded-full bg-[#2D7766] text-white px-3 py-1 text-xs font-bold shadow-2xs">✓ Sudah Diretur ke Supplier</span>';
+        } else {
+            badgeEl.innerHTML = '<span class="inline-flex items-center gap-1.5 rounded-full bg-[#F8A91F] text-[#3B2A22] px-3 py-1 text-xs font-bold shadow-2xs">Diproses (Menunggu Pengiriman)</span>';
+        }
+
+        const photoWrap = document.getElementById('m-photo-wrap');
+        const photoImg = document.getElementById('m-photo-img');
+        const photoLink = document.getElementById('m-photo-link');
+        const photoImgLink = document.getElementById('m-photo-img-link');
+        if (photoWrap) {
+            if (d.photo) {
+                photoImg.src = d.photo;
+                photoLink.href = d.photo;
+                photoImgLink.href = d.photo;
+                photoWrap.classList.remove('hidden');
+            } else {
+                photoImg.src = '';
+                photoWrap.classList.add('hidden');
+            }
+        }
+
+        const markForm = document.getElementById('m-mark-returned-form');
+        if (markForm) {
+            if (d.markUrl) {
+                markForm.action = d.markUrl;
+                markForm.classList.remove('hidden');
+            } else {
+                markForm.action = '';
+                markForm.classList.add('hidden');
+            }
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeReturModal();
+            closeTukarGulingModal();
+        }
+    });
+})();
+</script>
+
+<!-- Modal Tukar Guling + Smart Searching Box Tujuan -->
+<div id="modal-tukar-guling" class="fixed inset-0 z-[105] hidden items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="tg-modal-title">
+    <div class="fixed inset-0 cursor-pointer" onclick="closeTukarGulingModal()"></div>
+    <div class="relative w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl bg-[#FCFBF9] shadow-2xl ring-1 ring-utama/15 z-10 overflow-hidden text-left">
+        <!-- Header Modal -->
+        <div class="flex items-center justify-between gap-3 px-5 py-3.5 shrink-0" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 border border-white/20">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="tg-modal-title" class="text-sm font-bold leading-tight truncate">Terima Pengganti (Tukar Guling)</h3>
+                    <div class="text-[11px] opacity-85 truncate" id="tg-sub-info">—</div>
+                </div>
+            </div>
+            <button type="button" onclick="closeTukarGulingModal()" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 hover:bg-white/25 transition cursor-pointer" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form method="POST" id="form-tukar-guling" action="" class="flex flex-col flex-1 min-h-0">
+            {% csrf_token %}
+            <input type="hidden" name="mode" id="tg-mode-input" value="merge">
+
+            <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+                <!-- Ringkasan Barang Pengganti -->
+                <div class="rounded-2xl bg-white border border-utama/12 p-3.5 shadow-2xs flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Item &amp; Supplier</div>
+                        <div id="tg-material-name" class="text-xs font-bold text-gray-900 leading-snug mt-0.5">—</div>
+                        <div id="tg-supplier-name" class="text-[11px] text-gray-500 truncate mt-0.5">—</div>
+                    </div>
+                    <div class="shrink-0 text-right rounded-2xl px-3.5 py-2 shadow-sm" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                        <div class="text-[9px] font-semibold uppercase tracking-wider opacity-75">Pengganti</div>
+                        <div id="tg-qty-badge" class="font-mono text-sm font-bold leading-tight mt-0.5">—</div>
+                    </div>
+                </div>
+
+                <!-- Pilihan Mode (2 Tab) -->
+                <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#F6F3EF] border border-utama/10">
+                    <button type="button" id="tg-tab-merge" onclick="setTgMode('merge')" class="rounded-xl py-2 px-3 text-[11px] font-bold transition cursor-pointer">
+                        Gabung ke Box Ada
+                    </button>
+                    <button type="button" id="tg-tab-new" onclick="setTgMode('new')" class="rounded-xl py-2 px-3 text-[11px] font-bold transition cursor-pointer">
+                        Buat Box &amp; Barcode Baru
+                    </button>
+                </div>
+
+                <!-- Panel Mode 1: Smart Searching Box Tujuan -->
+                <div id="tg-panel-merge" class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-gray-800">Rekomendasi Box Tujuan</span>
+                        <button type="button" id="tg-btn-scan-box"
+                                class="h-8 pl-1 pr-3 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-[11px] font-bold shadow-xs active:scale-95 transition cursor-pointer">
+                            <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                                </svg>
+                            </span>
+                            <span>Scan QR</span>
+                        </button>
+                    </div>
+                    <input type="text" id="tg-search-box" placeholder="Cari barcode box atau lokasi..." class="w-full rounded-xl border border-utama/20 bg-white px-3 py-2 text-xs font-mono uppercase placeholder:font-sans placeholder:normal-case focus:border-utama focus:ring-2 focus:ring-utama/15 outline-hidden">
+                    <div id="tg-candidates-list" class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                        <div class="text-center py-4 text-xs text-gray-400">Mencari box tujuan...</div>
+                    </div>
+                </div>
+
+                <!-- Panel Mode 2: Buat Muatan & Barcode Baru -->
+                <div id="tg-panel-new" class="hidden rounded-2xl bg-white border border-utama/15 p-3.5 shadow-2xs space-y-3">
+                    <div class="text-[11px] text-gray-600">
+                        Sistem akan membuat <b>dokumen &amp; barcode baru</b> terhubung ke PO lama agar urutan FIFO dan hasil QC tetap terpisah rapi.
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-gray-700 block">No. Surat Jalan Pengganti (Opsional)</label>
+                        <input type="text" name="delivery_note_no" id="tg-new-sj" placeholder="Kosongkan untuk otomatis TG-..." class="w-full rounded-xl border border-utama/20 bg-[#FCFBF9] px-3 py-2 text-xs font-mono focus:border-utama focus:bg-white outline-hidden">
+                    </div>
+                    <div id="tg-new-batch-wrap" class="space-y-1">
+                        <label class="text-[11px] font-bold text-gray-700 block">Nomor Batch Pengganti</label>
+                        <input type="text" name="batch_no" id="tg-new-batch" placeholder="cth: BATCH-002" oninput="this.value=this.value.toUpperCase()" class="w-full rounded-xl border border-utama/20 bg-[#FCFBF9] px-3 py-2 text-xs font-mono uppercase focus:border-utama focus:bg-white outline-hidden">
+                    </div>
+                </div>
+
+                <!-- Catatan Opsional -->
+                <div class="space-y-1">
+                    <label class="text-[11px] font-bold text-gray-700 block">Catatan (Opsional)</label>
+                    <input type="text" name="notes" placeholder="cth: Ikut truk pengiriman hari ini..." class="w-full rounded-xl border border-utama/20 bg-white px-3 py-2 text-xs focus:border-utama outline-hidden">
+                </div>
+            </div>
+
+            <!-- Sticky Footer -->
+            <div class="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-utama/12 bg-white/95 shrink-0">
+                <button type="button" onclick="closeTukarGulingModal()" class="px-4 py-2 rounded-full border border-utama/20 text-xs font-semibold text-gray-600 hover:bg-utama/5 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" id="tg-btn-submit" class="px-5 py-2 rounded-full text-xs font-bold shadow-sm hover:brightness-110 active:scale-95 transition cursor-pointer" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                    Proses Tukar Guling
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleReturStatusMenu() {
+    const menu = document.getElementById('retur-status-dd-menu');
+    const btn = document.getElementById('retur-status-dd-btn');
+    const chev = document.getElementById('retur-status-dd-chevron');
+    if (!menu) return;
+    const isHidden = menu.classList.toggle('hidden');
+    if (btn) btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+    if (chev) chev.classList.toggle('rotate-180', !isHidden);
+}
+document.addEventListener('click', function (e) {
+    const wrap = document.getElementById('retur-status-dd-wrap');
+    const menu = document.getElementById('retur-status-dd-menu');
+    const chev = document.getElementById('retur-status-dd-chevron');
+    if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
+        menu.classList.add('hidden');
+        if (chev) chev.classList.remove('rotate-180');
+    }
+});
+
+let tgCandidatesData = [];
+
+function closeTukarGulingModal() {
+    const m = document.getElementById('modal-tukar-guling');
+    if (!m) return;
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+}
+
+function setTgMode(mode) {
+    document.getElementById('tg-mode-input').value = mode;
+    const tMerge = document.getElementById('tg-tab-merge');
+    const tNew = document.getElementById('tg-tab-new');
+    const pMerge = document.getElementById('tg-panel-merge');
+    const pNew = document.getElementById('tg-panel-new');
+
+    const activeStyle = 'background-color: var(--utama); color: var(--morph-ink, #ffffff);';
+    if (mode === 'merge') {
+        tMerge.setAttribute('style', activeStyle);
+        tNew.removeAttribute('style');
+        tNew.classList.add('text-gray-600');
+        tMerge.classList.remove('text-gray-600');
+        pMerge.classList.remove('hidden');
+        pNew.classList.add('hidden');
+    } else {
+        tNew.setAttribute('style', activeStyle);
+        tMerge.removeAttribute('style');
+        tMerge.classList.add('text-gray-600');
+        tNew.classList.remove('text-gray-600');
+        pNew.classList.remove('hidden');
+        pMerge.classList.add('hidden');
+    }
+}
+
+function renderTgCandidates(filterText) {
+    const listEl = document.getElementById('tg-candidates-list');
+    if (!listEl) return;
+    const q = (filterText || '').trim().toUpperCase();
+    const filtered = tgCandidatesData.filter(c =>
+        !q || c.barcode.toUpperCase().includes(q) || c.location_code.toUpperCase().includes(q) || c.batch_no.toUpperCase().includes(q)
+    );
+    if (!filtered.length) {
+        listEl.innerHTML = '<div class="rounded-2xl border border-dashed border-utama/25 bg-white p-4 text-center text-xs text-gray-500">Tidak ada box yang masih muat kapasitas.<br><button type="button" onclick="setTgMode(\'new\')" class="mt-2 inline-flex rounded-full bg-utama/10 text-utama px-3 py-1 text-[11px] font-bold cursor-pointer">Pindah ke Buat Box Baru &rarr;</button></div>';
+        return;
+    }
+    listEl.innerHTML = filtered.map((c, idx) => {
+        const tagClass = c.priority === 1
+            ? 'bg-[#FFC000] text-[#461010]'
+            : (c.priority === 2 ? 'bg-[#3451A3] text-white' : 'bg-[#2D7766] text-white');
+        return `
+        <label class="flex items-start gap-2.5 rounded-2xl border border-utama/15 bg-white p-3 hover:border-utama/45 transition cursor-pointer has-[:checked]:border-utama has-[:checked]:bg-utama/[0.04]">
+            <input type="radio" name="target_box_id" value="${c.id}" ${idx === 0 ? 'checked' : ''} class="mt-1 accent-utama cursor-pointer">
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-xs font-bold text-gray-900 truncate">${c.barcode}</span>
+                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${tagClass}">${c.tag}</span>
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-600">
+                    <span>Qty: <b class="font-mono text-gray-800">${c.qty.toLocaleString('id-ID')}</b> &rarr; <b class="font-mono text-utama">${c.new_qty.toLocaleString('id-ID')}</b> / ${c.cap.toLocaleString('id-ID')}</span>
+                    <span>·</span>
+                    <span class="font-mono text-[10.5px] font-semibold text-[#2D7766]">${c.location_code}</span>
+                    ${c.batch_no && c.batch_no !== '-' ? `<span>· B: ${c.batch_no}</span>` : ''}
+                </div>
+            </div>
+        </label>`;
+    }).join('');
+}
+
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.js-btn-tukar-guling');
+    if (!btn) return;
+    const d = btn.dataset;
+    const modal = document.getElementById('modal-tukar-guling');
+    document.getElementById('form-tukar-guling').action = d.exchangeUrl;
+    document.getElementById('tg-sub-info').textContent = 'SJ Asal: ' + (d.sj || '—');
+    document.getElementById('tg-material-name').textContent = d.materialName || '—';
+    document.getElementById('tg-supplier-name').textContent = d.supplierName || '—';
+    document.getElementById('tg-qty-badge').textContent = '+' + (d.qty || '—');
+    document.getElementById('tg-search-box').value = '';
+    document.getElementById('tg-candidates-list').innerHTML = '<div class="text-center py-4 text-xs text-gray-400">Mencari box tujuan...</div>';
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    fetch(d.candidatesUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(r => r.json())
+        .then(res => {
+            tgCandidatesData = res.candidates || [];
+            const batchWrap = document.getElementById('tg-new-batch-wrap');
+            if (batchWrap) batchWrap.classList.toggle('hidden', !res.uses_batch);
+            renderTgCandidates('');
+            setTgMode(res.recommended_mode || 'new');
+        })
+        .catch(() => {
+            tgCandidatesData = [];
+            renderTgCandidates('');
+            setTgMode('new');
+        });
+});
+
+document.getElementById('tg-search-box')?.addEventListener('input', function () {
+    renderTgCandidates(this.value);
+});
+
+document.getElementById('tg-btn-scan-box')?.addEventListener('click', function () {
+    if (typeof window.openScanner === 'function') {
+        window.openScanner(function (code) {
+            const inp = document.getElementById('tg-search-box');
+            if (inp) {
+                inp.value = (code || '').trim().toUpperCase();
+                renderTgCandidates(inp.value);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="flex flex-wrap items-center justify-between gap-3 pt-3">
+    <!-- Floating Capsule Pagination (Role-Harmonized untuk Semua Role) -->
+    <nav class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-utama/[0.08] border border-utama/15 shadow-2xs" aria-label="Halaman">
+        {% if page_obj.has_previous %}
+            <a href="?{% query_replace request page=page_obj.previous_page_number %}"
+               class="h-7 w-7 rounded-full flex items-center justify-center text-utama/80 hover:bg-utama/15 hover:text-utama transition text-xs font-bold active:scale-95"
+               title="Halaman Sebelumnya" aria-label="Sebelumnya">‹</a>
+        {% else %}
+            <span class="h-7 w-7 rounded-full flex items-center justify-center text-utama/30 text-xs font-bold cursor-not-allowed">‹</span>
+        {% endif %}
+
+        {% for n in page_obj.paginator.page_range %}
+            {% if n == page_obj.number %}
+                <span aria-current="page"
+                      class="h-7 min-w-[28px] px-2.5 rounded-full bg-utama font-bold flex items-center justify-center font-mono text-xs shadow-xs"
+                      style="background-color: var(--utama); color: var(--morph-ink);">
+                    {{ n }}
+                </span>
+            {% elif n <= 2 or n > page_obj.paginator.num_pages|add:"-2" or n >= page_obj.number|add:"-2" and n <= page_obj.number|add:"2" %}
+                <a href="?{% query_replace request page=n %}"
+                   class="h-7 min-w-[28px] px-2 rounded-full flex items-center justify-center font-mono text-utama/80 hover:bg-utama/15 hover:text-utama transition text-xs font-semibold active:scale-95">
+                    {{ n }}
+                </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+            <a href="?{% query_replace request page=page_obj.next_page_number %}"
+               class="h-7 w-7 rounded-full flex items-center justify-center text-utama/80 hover:bg-utama/15 hover:text-utama transition text-xs font-bold active:scale-95"
+               title="Halaman Berikutnya" aria-label="Berikutnya">›</a>
+        {% else %}
+            <span class="h-7 w-7 rounded-full flex items-center justify-center text-utama/30 text-xs font-bold cursor-not-allowed">›</span>
+        {% endif %}
+    </nav>
+    <div class="font-mono text-xs text-utama/70 font-semibold">
+        {{ page_obj.start_index }}–{{ page_obj.end_index }} dari {{ page_obj.paginator.count }} data
+    </div>
+</div>
+{% endif %}

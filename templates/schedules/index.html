@@ -1,0 +1,2186 @@
+{% extends "base.html" %}
+{% block title %}Jadwal Kedatangan Barang{% endblock %}
+{% block heading %}Jadwal Kedatangan Barang{% endblock %}
+
+{% block head %}
+<style>
+/* ==========================================================================
+   Jadwal barang masuk — notifikasi & animasi
+   Palet mengikuti tailwind.config di base.html:
+   utama #B282BF · hijau #2D7766 · kuning #F6693C · biru #7FA2FE · mauve #9c6988
+   ========================================================================== */
+.ntf{--hijau:#2D7766;--kuning:#F6693C;--biru:#7FA2FE;--mauve:#9c6988;
+     --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+
+/* ---- level notifikasi (Palet Ketepatan Supplier) */
+.lv-overdue {--c:#EC6426;--on:#111827;--tint:rgba(236,100,38,.12);--ink:#9A3412}
+.lv-today   {--c:#F8A91F;--on:#111827;--tint:rgba(248,169,31,.15);--ink:#8A5600}
+.lv-tomorrow{--c:#3451A3;--on:#ffffff;--tint:rgba(52,81,163,.10);--ink:#1E3370}
+.lv-soon    {--c:#2D7766;--on:#ffffff;--tint:rgba(45,119,102,.10);--ink:#1B4D42}
+.lv-ok      {--c:#2D7766;--on:#ffffff;--tint:rgba(45,119,102,.10);--ink:#1B4D42}
+
+/* ---- chip level (dipakai di kartu, tabel, toast) */
+.lv-chip{display:inline-flex;align-items:center;gap:.38rem;border-radius:9999px;padding:.24rem .75rem;
+         background:var(--c);color:var(--on);font-size:11px;font-weight:800;letter-spacing:.01em;white-space:nowrap;
+         box-shadow:0 2px 6px -2px color-mix(in srgb,var(--c) 50%,transparent)}
+.lv-chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.lv-chip.sm{padding:.12rem .55rem;font-size:10px;margin-top:.25rem}
+
+/* ==================== HERO NOTIFIKASI ==================== */
+.ntf-hero{position:relative;overflow:hidden;border-radius:1.5rem;color:#fff;margin-bottom:1.25rem;
+  padding:1.4rem 1.5rem 5rem;
+  background:linear-gradient(115deg,var(--utama) 0%,var(--utama) 38%,#9c6988 125%);background-size:170% 170%;
+  box-shadow:0 18px 36px -18px rgba(0,0,0,.35);
+  animation:ntf-rise .75s var(--ease) both,ntf-grad 14s ease-in-out infinite alternate}
+.ntf-hero .blob{position:absolute;border-radius:50%;pointer-events:none}
+.ntf-hero .b1{width:280px;height:280px;right:-70px;top:-120px;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.30),rgba(255,255,255,0) 66%);animation:ntf-float 9s ease-in-out infinite}
+.ntf-hero .b2{width:190px;height:190px;left:34%;bottom:-100px;background:radial-gradient(circle,rgba(253,190,1,.32),rgba(253,190,1,0) 66%);animation:ntf-float 11s ease-in-out -3s infinite reverse}
+.ntf-hero .b3{width:130px;height:130px;left:-45px;top:28%;background:radial-gradient(circle,rgba(61,182,98,.28),rgba(61,182,98,0) 66%);animation:ntf-float 13s ease-in-out -6s infinite}
+.ntf-hero .sweep{position:absolute;inset:0;pointer-events:none;transform:translateX(-110%);
+  background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.20) 50%,transparent 68%);
+  animation:ntf-sweep 1.7s .35s ease-out 1 forwards}
+.hero-top{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.4rem}
+.hero-main{display:flex;align-items:center;gap:1rem;min-width:0}
+.hero-text>*{animation:ntf-rise .7s var(--ease) both}
+.hero-text>:nth-child(1){animation-delay:.12s}.hero-text>:nth-child(2){animation-delay:.2s}.hero-text>:nth-child(3){animation-delay:.28s}
+.hero-eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);font-weight:600}
+.hero-title{margin:.15rem 0;font-size:1.4rem;font-weight:700;line-height:1.25}
+.hero-sub{font-size:12px;line-height:1.5;color:rgba(255,255,255,.8);max-width:34rem}
+
+/* lonceng hero jadwal */
+#ntf-bell{position:relative;width:62px;height:62px;flex:none;padding:0;border:0;background:none;cursor:pointer;color:#fff}
+#ntf-bell .tile{position:absolute;inset:0;display:grid;place-items:center;border-radius:1.15rem;
+  background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(6px);
+  transition:transform .35s var(--spring)}
+#ntf-bell:hover .tile{transform:scale(1.08) rotate(-5deg)}
+#ntf-bell:active .tile{transform:scale(.93)}
+#ntf-bell:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:1.15rem}
+#ntf-bell svg{width:28px;height:28px;transform-origin:50% 8%;animation:ntf-ring 5s ease-in-out 1s infinite}
+#ntf-bell.again svg{animation:none}
+#ntf-bell .ring{position:absolute;inset:0;border-radius:1.15rem;border:2px solid rgba(255,255,255,.6);animation:ntf-pulse 2.6s ease-out infinite;pointer-events:none}
+#ntf-bell .ring.r2{animation-delay:1.3s}
+#ntf-bell .badge{position:absolute;right:-9px;top:-9px;min-width:25px;height:25px;padding:0 7px;border-radius:9999px;
+  display:grid;place-items:center;background:var(--kuning);color:#1f2937;font-size:12px;font-weight:800;
+  box-shadow:0 0 0 3px var(--utama);animation:ntf-pop .65s var(--spring) .55s both}
+#ntf-bell .tick{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:none}
+#ntf-bell .tick circle{stroke-dasharray:64;stroke-dashoffset:64;animation:ntf-draw 1s .3s var(--ease) forwards}
+#ntf-bell .tick path{stroke-dasharray:14;stroke-dashoffset:14;animation:ntf-draw .5s 1s var(--ease) forwards}
+
+/* chip ringkasan = filter */
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem;flex:1 1 380px;max-width:520px}
+@media (max-width:640px){.chips{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}}
+.chip{position:relative;text-align:left;cursor:pointer;color:#fff;font:inherit;border-radius:1rem;padding:.7rem .85rem;
+  background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(6px);
+  transition:transform .4s var(--spring),background .3s,color .3s,box-shadow .3s;
+  animation:ntf-rise .7s var(--ease) backwards;animation-delay:calc(.38s + var(--k,0)*90ms)}
+.chip:hover{transform:translateY(-3px);background:rgba(255,255,255,.22)}
+.chip:active{transform:translateY(0) scale(.97)}
+.chip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.chip[aria-pressed="true"]{background:#fff;color:var(--utama);transform:translateY(-3px);box-shadow:0 12px 26px -10px rgba(20,12,50,.55)}
+.chip[disabled]{opacity:.5;cursor:default;pointer-events:none}
+.chip .n{display:block;font-size:1.65rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.chip .l{display:flex;align-items:center;gap:.4rem;margin-top:.1rem;font-size:11px;font-weight:600}
+.chip .l i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.92);flex:none}
+.chip[aria-pressed="true"] .l i{box-shadow:0 0 0 2px rgba(93,78,143,.18)}
+
+/* jalan + truk */
+.road{position:absolute;left:0;right:0;bottom:0;height:74px;z-index:1;overflow:hidden;pointer-events:none;
+  background:linear-gradient(to top,rgba(31,22,56,.42),rgba(31,22,56,0) 70%)}
+.road::before{content:"";position:absolute;left:0;right:0;bottom:11px;height:3px;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 16px,transparent 16px 34px);animation:ntf-road 1.1s linear infinite}
+.road::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:rgba(31,22,56,.38)}
+.truck{position:absolute;bottom:11px;left:-140px;width:104px;animation:ntf-drive 11s linear 1.1s infinite}
+.truck .bob{animation:ntf-bob .45s ease-in-out infinite}
+.truck svg{display:block;width:100%;height:auto;overflow:visible}
+.truck .wheel{transform-box:fill-box;transform-origin:center;animation:ntf-spin .5s linear infinite}
+.truck .puff{transform-box:fill-box;transform-origin:center;animation:ntf-puff 1.4s ease-out infinite;opacity:0}
+.truck .puff.p2{animation-delay:.7s}
+
+/* ==================== DAFTAR NOTIFIKASI (FEED STYLE) ==================== */
+.ntf-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:0 .1rem .55rem}
+.ntf-head h2{font-size:13px;font-weight:700;color:#111827;display:flex;align-items:center;gap:.45rem}
+.ntf-head h2 em{font-style:normal;font-weight:700;font-size:10.5px;color:var(--morph-ink,#fff);background:var(--utama);border-radius:9999px;padding:.08rem .5rem;box-shadow:0 2px 5px -2px color-mix(in srgb,var(--utama) 40%,transparent)}
+.ntf-reset{border:0;cursor:pointer;font:inherit;font-size:10.5px;font-weight:600;color:var(--utama);background:color-mix(in srgb,var(--utama) 12%,transparent);border-radius:9999px;padding:.22rem .65rem;transition:background .18s,transform .18s}
+.ntf-reset:hover{background:color-mix(in srgb,var(--utama) 20%,transparent);transform:scale(1.03)}
+.ntf-reset[hidden]{display:none}
+
+.ntf-list{display:flex;flex-direction:column;gap:.5rem;margin-bottom:.9rem}
+.ntf-hide{display:none!important}
+.ntf-card{position:relative;display:flex;align-items:center;gap:.75rem;
+  background:color-mix(in srgb,var(--c) 3.5%,#FFFFFF);
+  border-radius:.85rem;padding:.65rem .9rem;
+  border:1px solid color-mix(in srgb,var(--c) 16%,rgba(15,23,42,.08));
+  box-shadow:0 1px 3px rgba(15,23,42,.04);
+  transition:transform .18s var(--ease),box-shadow .18s var(--ease),border-color .18s,background .18s}
+.ntf-card:hover{background:#FFFFFF;border-color:color-mix(in srgb,var(--c) 38%,transparent);box-shadow:0 6px 16px -8px rgba(15,23,42,.12)}
+.ntf-dot{width:6px;height:6px;border-radius:9999px;background:var(--c);flex:none}
+.ntf-avatar{position:relative;width:38px;height:38px;border-radius:9999px;flex:none;
+  background:var(--tint);color:var(--ink);
+  display:grid;place-items:center}
+.ntf-avatar svg.ntf-ic{width:18px;height:18px}
+.ntf-avatar-badge{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:9999px;
+  background:var(--c);color:var(--on);border:2px solid #fff;
+  display:grid;place-items:center}
+.ntf-avatar-badge svg{width:8px;height:8px}
+.ntf-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.ntf-title{font-size:13px;font-weight:600;color:#111827;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntf-status-line{display:flex;align-items:center;gap:.4rem;min-width:0;font-size:11.5px;color:#4b5563;line-height:1.35}
+.ntf-lv-badge{flex:none;display:inline-flex;align-items:center;padding:.1rem .55rem;border-radius:9999px;font-size:10px;font-weight:600;
+  background:var(--c);color:var(--on);box-shadow:0 2px 5px -2px color-mix(in srgb,var(--c) 45%,transparent);white-space:nowrap}
+.ntf-supplier{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ntf-meta{font-size:11px;color:#6b7280;line-height:1.3;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.ntf-meta .po-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:500;color:#4b5563}
+.ntf-meta .qty-val{font-weight:600;color:var(--utama);font-variant-numeric:tabular-nums}
+.ntf-right{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;align-self:stretch;gap:.35rem}
+.ntf-date{font-size:10.5px;font-weight:500;color:#9ca3af;white-space:nowrap}
+
+.btn-go{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;border:0;cursor:pointer;font:inherit;
+  font-size:11px;font-weight:600;color:#fff;
+  background:var(--utama);border-radius:.5rem;padding:.34rem .82rem;white-space:nowrap;
+  box-shadow:0 2px 6px -2px color-mix(in srgb,var(--utama) 45%,transparent);
+  transition:transform .16s var(--ease),box-shadow .16s,filter .16s}
+.btn-go:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 6px 12px -4px color-mix(in srgb,var(--utama) 55%,transparent)}
+.btn-go:active{transform:scale(.96)}
+
+@media (max-width:640px){
+  .ntf-card{padding:.55rem .65rem;gap:.55rem;border-radius:.75rem}
+  .ntf-dot{width:5px;height:5px}
+  .ntf-avatar{width:32px;height:32px}
+  .ntf-avatar svg.ntf-ic{width:15px;height:15px}
+  .ntf-avatar-badge{width:13px;height:13px}
+  .ntf-title{font-size:12px}
+  .ntf-status-line{font-size:10.5px;gap:.3rem}
+  .ntf-lv-badge{font-size:9px;padding:.05rem .4rem}
+  .ntf-meta{font-size:10px;gap:.25rem}
+  .ntf-meta .po-code{font-size:9.5px}
+  .ntf-date{font-size:9.5px}
+  .btn-go{padding:.26rem .62rem;font-size:10.5px;border-radius:.45rem}
+}
+
+.ntf-more{display:block;margin:.05rem auto .85rem;border:1px solid color-mix(in srgb,var(--utama) 20%,transparent);cursor:pointer;font:inherit;font-size:11px;font-weight:600;color:var(--utama);
+  background:var(--modal-surface,#FCFBF9);border-radius:9999px;padding:.32rem .95rem;box-shadow:0 2px 5px rgba(17,24,39,.05);transition:transform .18s var(--ease),box-shadow .18s}
+.ntf-more:hover{transform:translateY(-1px);box-shadow:0 6px 12px -6px color-mix(in srgb,var(--utama) 35%,transparent)}
+.ntf-more[hidden]{display:none}
+
+/* ==================== TOAST JADWAL ==================== */
+#ntf-toasts{position:fixed;z-index:60;top:5rem;right:1rem;display:flex;flex-direction:column;gap:.6rem;
+  width:min(330px,calc(100vw - 2rem));pointer-events:none}
+#ntf-toasts .toast{position:relative;overflow:hidden;pointer-events:auto;cursor:pointer;display:flex;align-items:flex-start;gap:.75rem;
+  width:100%;text-align:left;
+  background:var(--modal-surface,#F8F2E6);border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent);
+  border-radius:1.15rem;padding:.8rem .9rem .9rem .8rem;
+  box-shadow:0 18px 36px -14px rgba(15,23,42,.32),0 2px 6px rgba(15,23,42,.08);
+  transform-origin:100% 0;animation:ntf-toast-in .35s var(--ease) both}
+#ntf-toasts .toast::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,var(--tint),transparent 60%)}
+#ntf-toasts .toast.leaving{animation:ntf-toast-out .25s ease forwards}
+#ntf-toasts .toast-ic{position:relative;flex:none;width:36px;height:36px;border-radius:.8rem;display:grid;place-items:center;background:var(--c);color:var(--on);box-shadow:0 3px 8px -2px color-mix(in srgb,var(--c) 50%,transparent)}
+#ntf-toasts .toast-ic svg{width:18px;height:18px}
+#ntf-toasts .toast-body{position:relative;flex:1;min-width:0;padding:0;background:transparent;border-radius:0;overflow:visible}
+#ntf-toasts .toast-title{font-size:12.5px;font-weight:800;color:#111827;line-height:1.3;padding-right:1.25rem}
+#ntf-toasts .toast-text{margin-top:.15rem;font-size:11.5px;line-height:1.45;color:#374151}
+#ntf-toasts .toast-cta{display:inline-flex;align-items:center;gap:.25rem;margin-top:.4rem;font-size:11px;font-weight:800;color:var(--ink)}
+#ntf-toasts .toast-cta svg{width:12px;height:12px;transition:transform .2s var(--ease)}
+#ntf-toasts .toast:hover .toast-cta svg{transform:translateX(3px)}
+#ntf-toasts .toast-x{position:absolute;right:.45rem;top:.4rem;z-index:2;width:22px;height:22px;border:0;border-radius:9999px;cursor:pointer;
+  background:transparent;color:#6b7280;font-size:16px;line-height:1;transition:background .15s,color .15s}
+#ntf-toasts .toast-x:hover{background:rgba(17,24,39,.08);color:#111827}
+#ntf-toasts .toast-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--c);transform-origin:left;animation:ntf-bar 8s linear forwards}
+#ntf-toasts .toast:hover .toast-bar{animation-play-state:paused}
+
+/* ==================== FORM & TABEL ==================== */
+.ntf-rise{animation:ntf-rise .7s var(--ease) backwards}
+.ntf-rise.d1{animation-delay:.1s}.ntf-rise.d2{animation-delay:.2s}
+.row{animation:ntf-row .55s var(--ease) backwards;animation-delay:calc(var(--d,0)*40ms + .3s);transition:background .2s}
+.row:hover{background:rgba(93,78,143,.05)}
+.row.has-lv{background:var(--tint)}
+.row.has-lv:hover{background:var(--tint);filter:brightness(.98)}
+.row.has-lv td:first-child{box-shadow:inset 4px 0 0 var(--c)}
+.pill{display:inline-flex;align-items:center;gap:.4rem;border-radius:9999px;padding:.2rem .75rem;font-size:11px;font-weight:700;white-space:nowrap;background:#64748B;color:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill-dijadwalkan{background:#FFC000;color:#461010}
+.pill-barang_datang{background:#3451A3;color:#F0F7FB}
+.pill-parsial{background:#F8EAC7;color:#461010;box-shadow:inset 0 0 0 1px rgba(70,16,16,.18)}
+.pill-selesai{background:#A4C639;color:#33401A}
+.pill-dibatalkan{background:#EC6426;color:#ffffff}
+
+/* ==================== KEYFRAMES ==================== */
+@keyframes ntf-rise{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes ntf-row{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes ntf-grad{from{background-position:0% 40%}to{background-position:100% 60%}}
+@keyframes ntf-float{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-20px,18px,0) scale(1.09)}}
+@keyframes ntf-sweep{to{transform:translateX(110%)}}
+@keyframes ntf-ring{0%{transform:rotate(0)}2%{transform:rotate(17deg)}4%{transform:rotate(-15deg)}6%{transform:rotate(12deg)}8%{transform:rotate(-9deg)}10%{transform:rotate(5deg)}12%,100%{transform:rotate(0)}}
+@keyframes ntf-pulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.85);opacity:0}}
+@keyframes ntf-ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+@keyframes ntf-pop{0%{transform:scale(0)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes ntf-draw{to{stroke-dashoffset:0}}
+@keyframes ntf-road{to{background-position:-34px 0}}
+@keyframes ntf-drive{from{left:-140px}to{left:100%}}
+@keyframes ntf-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+@keyframes ntf-spin{to{transform:rotate(360deg)}}
+@keyframes ntf-puff{0%{opacity:.55;transform:translate(0,0) scale(.5)}100%{opacity:0;transform:translate(-18px,-10px) scale(1.6)}}
+@keyframes ntf-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes ntf-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ntf-sheen{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+@keyframes ntf-dot{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 60%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
+@keyframes ntf-wiggle{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(0)}}
+@keyframes ntf-toast-in{from{opacity:0;transform:translateX(115%) rotate(3deg) scale(.9)}to{opacity:1;transform:none}}
+@keyframes ntf-toast-out{0%{opacity:1;transform:none}55%{opacity:0;transform:translateX(115%) scale(.95)}100%{opacity:0;transform:translateX(115%) scale(.95);height:0;padding-top:0;padding-bottom:0;margin-bottom:-.65rem}}
+@keyframes ntf-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* Dropdown filter status icon-only */
+#sched-status-dropdown {
+  position: relative;
+}
+
+/* ==================== ANIMASI SLIDE KINETIK 3-CARD WIZARD ==================== */
+@keyframes wizardSlideNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(36px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes wizardSlidePrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-36px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.wizard-slide-next {
+  animation: wizardSlideNext 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wizard-slide-prev {
+  animation: wizardSlidePrev 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* hormati preferensi "kurangi gerakan" */
+@media (prefers-reduced-motion:reduce){
+  .ntf *,.ntf *::before,.ntf *::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .truck,.toast-bar{display:none}
+  #sched-status-trigger, #sched-status-trigger .sched-status-label{transition:none!important}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ntf">
+
+
+
+    {# ============ DAFTAR NOTIFIKASI ============ #}
+    {% if notifications %}
+    <div class="ntf-head">
+        <h2>Daftar notifikasi <em>{{ notif_counts.total }}</em></h2>
+        <button type="button" id="ntf-reset" class="ntf-reset" hidden>Tampilkan semua ✕</button>
+    </div>
+    <div id="ntf-list" class="ntf-list">
+        {% for n in notifications %}{% with s=n.obj %}
+        <article class="ntf-card ntf-anim lv-{{ n.level }}{% if forloop.counter0 >= 6 %} ntf-hide{% endif %}" data-level="{{ n.level }}" style="--d:{{ forloop.counter0 }}">
+            <span class="ntf-dot" aria-hidden="true"></span>
+            <div class="ntf-avatar" aria-hidden="true">
+                <svg class="ntf-ic" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 17h4V5H2v12h3m15 0h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/>
+                    <circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>
+                </svg>
+                <span class="ntf-avatar-badge">
+                    {% if n.level == 'overdue' %}
+                    <svg fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" stroke-linecap="round"><path d="M12 8v5m0 3.5h.01"/></svg>
+                    {% else %}
+                    <svg fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="ntf-body">
+                <div class="ntf-title" title="{{ s.material.name }}">{{ s.material.name }}</div>
+                <div class="ntf-status-line" title="{{ n.label }} · {{ s.supplier.name }}">
+                    <span class="ntf-lv-badge">{{ n.label }}</span>
+                    <span class="ntf-supplier">{{ s.supplier.name }}</span>
+                </div>
+                <div class="ntf-meta">
+                    <span class="po-code">PO {{ s.po_number }}</span>
+                    <span>·</span>
+                    <span class="qty-val">{{ s.planned_qty|idnum }} {{ s.material.uom }}</span>
+                </div>
+            </div>
+            <div class="ntf-right">
+                <span class="ntf-date">{{ s.expected_date|date:"D, d M" }}</span>
+                <button type="button" class="btn-go btn-open-arrival-wizard cursor-pointer"
+                    data-schedule-id="{{ s.id }}"
+                    data-po-number="{{ s.po_number }}"
+                    data-material-id="{{ s.material.id }}"
+                    data-material-name="{{ s.material.name|escape }}"
+                    data-material-code="{{ s.material.code|escape }}"
+                    data-material-uom="{{ s.material.uom|escape }}"
+                    data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                    data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                    data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                    data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                    data-supplier-id="{{ s.supplier.id }}"
+                    data-supplier-name="{{ s.supplier.name|escape }}"
+                    data-planned-qty="{{ s.planned_qty }}"
+                    data-total-received="{{ s.total_received }}"
+                    data-remaining-qty="{{ s.remaining_qty }}"
+                    data-status="{{ s.status }}"
+                    data-status-label="{{ s.status_label|escape }}"
+                    data-progress-pct="{{ s.progress_pct }}"
+                    data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                    data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}">
+                    Terima
+                </button>
+            </div>
+        </article>
+        {% endwith %}{% endfor %}
+    </div>
+    <button type="button" id="ntf-more" class="ntf-more" hidden>Tampilkan lainnya</button>
+    {% endif %}
+
+    {# ============ TABEL DAFTAR KEDATANGAN + MODAL INPUT JADWAL BARU ============ #}
+    <div>
+        <div class="ui-card ntf-rise d2 min-w-0 !rounded-3xl !p-4 sm:!p-5 shadow-xs">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-utama/15 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </span>
+                    <h2 class="text-sm font-extrabold text-gray-900">Daftar Kedatangan Barang</h2>
+                    <span id="sched-visible-count" class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ page_obj.paginator.count }}</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+                    {# Kotak Pencarian Instan #}
+                    <div class="relative flex-1 sm:w-56 sm:flex-initial">
+                        <input id="sched-table-search" type="text" placeholder="Search" autocomplete="off"
+                               class="w-full rounded-full border border-gray-200/90 bg-white py-2 pl-4 pr-10 text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-sm outline-none transition focus:border-utama/60 focus:ring-2 focus:ring-utama/15">
+                        <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                    </div>
+
+                    {# Tombol Icon Filter Status (Buka untuk lihat list) #}
+                    <div class="relative" id="sched-status-dropdown">
+                        <button type="button" id="sched-status-trigger"
+                                class="relative grid h-9 w-9 place-items-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                                {% if status == 'dijadwalkan' %}border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100
+                                {% elif status == 'parsial' %}border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100
+                                {% elif status == 'selesai' %}border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100
+                                {% else %}border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-400{% endif %}"
+                                title="Filter status{% for k, l in filters %}{% if status == k %}: {{ l }}{% endif %}{% endfor %}"
+                                aria-label="Filter status">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                            </svg>
+                            {% if status and status != 'semua' %}
+                                <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white
+                                    {% if status == 'dijadwalkan' %}bg-amber-500
+                                    {% elif status == 'parsial' %}bg-sky-500
+                                    {% elif status == 'selesai' %}bg-emerald-500
+                                    {% else %}bg-utama{% endif %}"></span>
+                            {% endif %}
+                        </button>
+
+                        <div id="sched-status-menu" class="hidden absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
+                            {% for k, l in filters %}
+                                <a href="{% url 'schedules.index' %}{% if k %}?status={{ k }}{% endif %}"
+                                   class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition
+                                   {% if status == k or not status and not k %}bg-utama/10 font-bold text-utama{% else %}text-gray-700 hover:bg-gray-50{% endif %}">
+                                    <span class="flex items-center gap-2">
+                                        <span class="h-2 w-2 rounded-full
+                                            {% if k == 'dijadwalkan' %}bg-amber-500
+                                            {% elif k == 'parsial' %}bg-sky-500
+                                            {% elif k == 'selesai' %}bg-emerald-500
+                                            {% else %}bg-utama{% endif %}"></span>
+                                        <span>{{ l }}</span>
+                                    </span>
+                                    <span class="rounded-full px-2 py-0.5 text-[10.5px] font-bold {% if status == k or not status and not k %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %}">
+                                        {{ status_counts|get_item:k }}
+                                    </span>
+                                </a>
+                            {% endfor %}
+                            <button type="button" id="btn-filter-erp-only"
+                                    class="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                                <span class="flex items-center gap-2">
+                                    <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+                                    <span>PO ERP (Belum Dijadwalkan)</span>
+                                </span>
+                                <span id="erp-po-count-badge" class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btn-erp-po-refresh"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-2 text-xs font-bold text-gray-700 shadow-2xs transition active:scale-95 cursor-pointer"
+                            title="Sinkronkan Outstanding PO dari server Oracle (ConnectServices)">
+                        <svg id="erp-po-refresh-icon" class="h-3.5 w-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span class="hidden sm:inline">Sinkron ERP</span>
+                    </button>
+
+                    <button type="button" id="btn-open-input-jadwal" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-utama/90 active:scale-95 cursor-pointer w-full sm:w-auto justify-center">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                        <span>Input Jadwal</span>
+                    </button>
+                </div>
+            </div>
+
+            {# Strip Status / Error Sinkronisasi ERP (Ringkas, tidak mengganggu tabel jadwal) #}
+            <div id="erp-inline-bar" class="hidden mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="erp-inline-dot" class="h-2 w-2 shrink-0 rounded-full bg-indigo-500"></span>
+                    <span id="erp-inline-msg" class="font-medium truncate"></span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="btn-erp-clear-filter" class="hidden rounded-lg bg-white border border-gray-200 px-2.5 py-1 text-[11px] font-bold text-gray-700 hover:bg-gray-50 cursor-pointer">Tampilkan Semua</button>
+                    <button type="button" id="btn-erp-po-retry" class="hidden rounded-lg bg-rose-600 hover:bg-rose-700 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer">Coba Lagi</button>
+                </div>
+            </div>
+
+            <!-- Desktop / Tablet Table View (Tampil pada layar >= md / 768px) -->
+            <div class="overflow-x-auto [scrollbar-width:thin] hidden md:block">
+            <table class="capsule-table w-full text-xs border-separate" style="border-collapse: separate !important; border-spacing: 0 10px !important;">
+                <thead class="text-xs text-white">
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-sm" style="background-color: var(--utama);">
+                        <th class="py-3 pl-4 pr-3 rounded-l-2xl text-[11px] font-bold tracking-wide !text-left w-[30%]">itemDescription &middot; poNumber &middot; supplierName</th>
+                        <th class="py-3 px-3 text-[11px] font-bold tracking-wide !text-left whitespace-nowrap w-[16%]">poDate &middot; Jadwal</th>
+                        <th class="py-3 px-3 text-[11px] font-bold tracking-wide !text-left w-[20%]">receivedQuantity / orderedQuantity</th>
+                        <th class="py-3 px-3 text-[11px] font-bold tracking-wide !text-center whitespace-nowrap w-[16%]">status</th>
+                        <th class="py-3 pl-3 pr-4 rounded-r-2xl text-[11px] font-bold tracking-wide !text-right whitespace-nowrap w-[18%]">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="sched-tbody">
+                {% for s in schedules %}
+                    <tr class="row sched-table-row bg-white/80 shadow-xs hover:shadow-md transition-all duration-200 {% if s.level %} has-lv lv-{{ s.level }}{% endif %}"
+                        style="--d:{{ forloop.counter0 }}"
+                        data-search="{{ s.po_number|lower }} {{ s.material.name|lower }} {{ s.material.code|lower }} {{ s.supplier.name|lower }} {{ s.expected_date|iddate|lower }} {{ s.status|status_label|lower }}">
+
+                        {# 1. itemDescription, itemCode, poNumber, lineNumber & supplierName #}
+                        <td class="py-3 pl-4 pr-3 rounded-l-xl border-y border-l border-gray-100 align-middle">
+                            <div class="font-bold text-gray-900 text-xs lg:text-[13px] leading-snug" title="itemCode: {{ s.material.code }}{% if s.po_header_id %} · poHeaderId: {{ s.po_header_id }}{% endif %}">
+                                {{ s.material.name }}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[11px] text-gray-500">
+                                <span class="font-mono font-semibold text-gray-700 whitespace-nowrap">{{ s.po_number }}{% if s.line_number %} (L{{ s.line_number }}){% endif %}</span>
+                                <span class="text-gray-300">&middot;</span>
+                                <span class="truncate max-w-[180px] lg:max-w-[240px]" title="supplierName: {{ s.supplier.name }}">{{ s.supplier.name }}</span>
+                                <span class="text-gray-300">&middot;</span>
+                                <span class="font-mono text-[10.5px] text-gray-400" title="itemCode">{{ s.material.code }}</span>
+                                {% if s.receipt %}
+                                    <span class="text-gray-300">&middot;</span>
+                                    <a href="{% url 'receipts.show' s.receipt.id %}?next={% url 'schedules.index' %}"
+                                       class="font-mono font-semibold text-utama hover:underline whitespace-nowrap"
+                                       title="Buka detail Surat Jalan {{ s.receipt.delivery_note_no|default:s.receipt.receipt_no }}">
+                                        SJ {{ s.receipt.delivery_note_no|default:s.receipt.receipt_no }}
+                                    </a>
+                                {% elif s.total_received > 0 or s.status in 'parsial,selesai' %}
+                                    <span class="text-gray-300">&middot;</span>
+                                    <a href="{% url 'receipts.index' %}?q={{ s.po_number|urlencode }}"
+                                       class="font-semibold text-sky-700 hover:underline whitespace-nowrap">
+                                        Riwayat SJ
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        {# 2. poDate & Jadwal Kedatangan #}
+                        <td class="py-3 px-3 border-y border-gray-100 align-middle whitespace-nowrap">
+                            {% if s.is_split %}
+                                <div class="space-y-0.5">
+                                    {% for d in s.schedule_dates %}
+                                        <div class="text-xs font-semibold text-gray-800">{{ forloop.counter }}. {{ d|date:"d M Y" }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="font-semibold text-gray-900 text-xs">{{ s.expected_date|iddate }}</div>
+                            {% endif %}
+                            {% if s.po_date %}
+                                <div class="text-[10.5px] text-gray-400 mt-0.5">poDate: {{ s.po_date|date:"d-m-Y" }}</div>
+                            {% endif %}
+                            {% if s.level %}
+                                <div class="mt-1">
+                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold {% if user.role == 'gudang' %}{% if s.level == 'overdue' %}bg-[#33401A] text-[#A4C639]{% elif s.level == 'today' or s.level == 'tomorrow' %}bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60{% else %}bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25{% endif %}{% else %}{% if s.level == 'overdue' %}bg-[#FDE3CF] text-[#EC6426] ring-1 ring-[#EC6426]/35{% elif s.level == 'today' or s.level == 'tomorrow' %}bg-[#B282BF]/18 text-[#6E3F7D] ring-1 ring-[#B282BF]/40{% else %}bg-[#7FA2FE]/18 text-[#2B4CB8] ring-1 ring-[#7FA2FE]/45{% endif %}{% endif %}">
+                                        {{ s.level_label }}
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </td>
+
+                        {# 3. receivedQuantity / orderedQuantity & outstandingQuantity #}
+                        <td class="py-3 px-3 border-y border-gray-100 align-middle">
+                            <div class="space-y-1.5">
+                                <div class="flex items-baseline justify-between gap-2 text-xs">
+                                    <span class="font-bold text-gray-900 whitespace-nowrap">
+                                        {{ s.total_received|idnum }} <span class="font-normal text-gray-400">/ {{ s.planned_qty|idnum }} {{ s.material.uom }}</span>
+                                    </span>
+                                    <span class="text-[11px] font-bold shrink-0 {% if s.status == 'selesai' %}text-emerald-600{% elif s.total_received > 0 %}text-utama{% else %}text-gray-400{% endif %}">
+                                        {{ s.progress_pct|floatformat:0 }}%
+                                    </span>
+                                </div>
+                                <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                                    <div class="h-full rounded-full transition-all duration-300 {% if s.status == 'selesai' %}bg-emerald-500{% elif s.total_received > 0 %}bg-utama{% else %}bg-gray-300{% endif %}"
+                                         style="width: {% if s.progress_pct > 100 %}100{% elif s.progress_pct < 0 %}0{% else %}{{ s.progress_pct|floatformat:0 }}{% endif %}%"></div>
+                                </div>
+                                <div class="text-[11px] {% if s.remaining_qty > 0 %}text-gray-500{% else %}text-emerald-600 font-semibold{% endif %}">
+                                    {% if s.remaining_qty > 0 %}outstandingQuantity: {{ s.remaining_qty|idnum }} {{ s.material.uom }}{% else %}✓ Lengkap{% endif %}
+                                </div>
+                            </div>
+                        </td>
+
+                        {# 4. Status #}
+                        <td class="py-3 px-3 border-y border-gray-100 align-middle whitespace-nowrap text-center">
+                            <span class="pill pill-{{ s.status }}">{{ s.status|status_label }}</span>
+                        </td>
+
+                        {# 5. Aksi #}
+                        <td class="whitespace-nowrap py-3 pl-3 pr-4 rounded-r-xl border-y border-r border-gray-100 align-middle text-right">
+                            <div class="inline-flex flex-nowrap items-center justify-end gap-1.5">
+                            {% if s.status == 'dijadwalkan' %}
+                                <button type="button"
+                                   data-schedule-id="{{ s.id }}"
+                                   data-po-number="{{ s.po_number }}"
+                                   data-material-id="{{ s.material.id }}"
+                                   data-material-name="{{ s.material.name|escape }}"
+                                   data-material-code="{{ s.material.code|escape }}"
+                                   data-material-uom="{{ s.material.uom|escape }}"
+                                   data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                                   data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                                   data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                                   data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                                   data-supplier-id="{{ s.supplier.id }}"
+                                   data-supplier-name="{{ s.supplier.name|escape }}"
+                                   data-planned-qty="{{ s.planned_qty }}"
+                                   data-total-received="{{ s.total_received }}"
+                                   data-remaining-qty="{{ s.remaining_qty }}"
+                                   data-status="{{ s.status }}"
+                                   data-status-label="{{ s.status_label|escape }}"
+                                   data-progress-pct="{{ s.progress_pct }}"
+                                   data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                                   data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                                   title="Input penerimaan barang datang untuk PO {{ s.po_number }}"
+                                   class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-full bg-utama px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-utama/90 active:scale-95 cursor-pointer">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    <span>Terima Barang</span>
+                                </button>
+                            {% elif s.status == 'barang_datang' %}
+                                <button type="button"
+                                   data-schedule-id="{{ s.id }}"
+                                   data-po-number="{{ s.po_number }}"
+                                   data-material-id="{{ s.material.id }}"
+                                   data-material-name="{{ s.material.name|escape }}"
+                                   data-material-code="{{ s.material.code|escape }}"
+                                   data-material-uom="{{ s.material.uom|escape }}"
+                                   data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                                   data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                                   data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                                   data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                                   data-supplier-id="{{ s.supplier.id }}"
+                                   data-supplier-name="{{ s.supplier.name|escape }}"
+                                   data-planned-qty="{{ s.planned_qty }}"
+                                   data-total-received="{{ s.total_received }}"
+                                   data-remaining-qty="{{ s.remaining_qty }}"
+                                   data-status="{{ s.status }}"
+                                   data-status-label="{{ s.status_label|escape }}"
+                                   data-progress-pct="{{ s.progress_pct }}"
+                                   data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                                   data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                                   title="Input penerimaan barang datang untuk PO {{ s.po_number }}"
+                                   class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-amber-600 active:scale-95 cursor-pointer">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    <span>Terima Barang</span>
+                                </button>
+                            {% elif s.status == 'parsial' %}
+                                <button type="button"
+                                   data-schedule-id="{{ s.id }}"
+                                   data-po-number="{{ s.po_number }}"
+                                   data-material-id="{{ s.material.id }}"
+                                   data-material-name="{{ s.material.name|escape }}"
+                                   data-material-code="{{ s.material.code|escape }}"
+                                   data-material-uom="{{ s.material.uom|escape }}"
+                                   data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                                   data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                                   data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                                   data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                                   data-supplier-id="{{ s.supplier.id }}"
+                                   data-supplier-name="{{ s.supplier.name|escape }}"
+                                   data-planned-qty="{{ s.planned_qty }}"
+                                   data-total-received="{{ s.total_received }}"
+                                   data-remaining-qty="{{ s.remaining_qty }}"
+                                   data-status="{{ s.status }}"
+                                   data-status-label="{{ s.status_label|escape }}"
+                                   data-progress-pct="{{ s.progress_pct }}"
+                                   data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                                   data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                                   title="Lanjutkan input penerimaan sisa PO ({{ s.remaining_qty|idnum }} {{ s.material.uom }})"
+                                   class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-full bg-utama px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-utama/90 active:scale-95 cursor-pointer">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    <span>Terima Sisa</span>
+                                </button>
+                            {% endif %}
+
+                            {% if s.status == 'dijadwalkan' and user|has_role:"kepala,spv" %}
+                                <form method="POST" action="{% url 'schedules.destroy' s.pk %}" class="inline" onsubmit="return confirm('Hapus jadwal kedatangan PO {{ s.po_number }} ini?')">{% csrf_token %}
+                                    <button type="submit" title="Hapus jadwal" aria-label="Hapus jadwal" class="grid h-8 w-8 place-items-center rounded-full border border-red-200/80 bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white active:scale-90 cursor-pointer">
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </form>
+                            {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="py-10 text-center text-gray-400 leading-relaxed">
+                        Belum ada jadwal kedatangan{% if status %} untuk status ini{% endif %}.
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p id="sched-empty-search" class="hidden py-8 text-center text-xs text-gray-400">Tidak ada jadwal kedatangan yang cocok dengan kata kunci pencarian.</p>
+            </div>
+
+            <!-- Mobile Card View (Khusus Layar HP / < 768px) -->
+            <div class="md:hidden space-y-3" id="sched-mobile-list">
+            {% for s in schedules %}
+                <div class="row sched-table-row rounded-2xl border border-utama/15 bg-white/85 p-3.5 shadow-2xs transition-all hover:shadow-xs space-y-2.5 {% if s.level %} has-lv lv-{{ s.level }}{% endif %}"
+                     style="--d:{{ forloop.counter0 }}"
+                     data-search="{{ s.po_number|lower }} {{ s.material.name|lower }} {{ s.material.code|lower }} {{ s.supplier.name|lower }} {{ s.expected_date|iddate|lower }} {{ s.status|status_label|lower }}">
+                    
+                    <!-- Header: poNumber, SJ & status -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-baseline gap-2 min-w-0">
+                            <span class="font-mono text-xs font-bold text-gray-800">{{ s.po_number }}{% if s.line_number %} (L{{ s.line_number }}){% endif %}</span>
+                            {% if s.receipt %}
+                                <a href="{% url 'receipts.show' s.receipt.id %}?next={% url 'schedules.index' %}"
+                                   class="font-mono text-[11px] font-semibold text-utama hover:underline truncate"
+                                   title="Buka detail Surat Jalan {{ s.receipt.delivery_note_no|default:s.receipt.receipt_no }}">
+                                    SJ {{ s.receipt.delivery_note_no|default:s.receipt.receipt_no }}
+                                </a>
+                            {% elif s.total_received > 0 or s.status in 'parsial,selesai' %}
+                                <a href="{% url 'receipts.index' %}?q={{ s.po_number|urlencode }}"
+                                   class="text-[11px] font-semibold text-sky-700 hover:underline shrink-0">
+                                    Riwayat SJ
+                                </a>
+                            {% endif %}
+                        </div>
+                        <span class="pill pill-{{ s.status }} shrink-0">{{ s.status|status_label }}</span>
+                    </div>
+
+                    <!-- Body: itemDescription, supplierName, itemCode & Jadwal -->
+                    <div class="flex items-start justify-between gap-3 text-xs">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="font-bold text-gray-900 leading-snug">{{ s.material.name }}</h3>
+                            <div class="text-[11px] text-gray-500 truncate mt-0.5">{{ s.supplier.name }} &middot; <span class="font-mono">{{ s.material.code }}</span></div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            {% if s.is_split %}
+                                <div class="text-[11px] font-semibold text-gray-800">{{ s.split_total }} Jadwal</div>
+                            {% else %}
+                                <div class="text-[11px] font-semibold text-gray-800">{{ s.expected_date|date:"d M Y" }}</div>
+                            {% endif %}
+                            {% if s.po_date %}
+                                <div class="text-[10px] text-gray-400">poDate: {{ s.po_date|date:"d-m-Y" }}</div>
+                            {% endif %}
+                            {% if s.level %}
+                                <div class="mt-0.5">
+                                    <span class="inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold {% if s.level == 'overdue' %}bg-red-50 text-red-700 border border-red-200{% elif s.level == 'today' %}bg-utama/10 text-utama border border-utama/20{% elif s.level == 'tomorrow' %}bg-amber-50 text-amber-800 border border-amber-200{% else %}bg-sky-50 text-sky-700 border border-sky-200{% endif %}">
+                                        {{ s.level_label }}
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar: receivedQuantity / orderedQuantity & outstandingQuantity -->
+                    <div class="space-y-1">
+                        <div class="flex items-baseline justify-between gap-2 text-xs">
+                            <span class="font-bold text-gray-900">
+                                {{ s.total_received|idnum }} <span class="font-normal text-gray-400">/ {{ s.planned_qty|idnum }} {{ s.material.uom }}</span>
+                            </span>
+                            <span class="text-[11px] font-bold {% if s.status == 'selesai' %}text-emerald-600{% elif s.total_received > 0 %}text-utama{% else %}text-gray-400{% endif %}">
+                                {{ s.progress_pct|floatformat:0 }}%{% if s.remaining_qty > 0 %} &middot; <span class="font-normal text-gray-500">outstandingQuantity: {{ s.remaining_qty|idnum }}</span>{% endif %}
+                            </span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-300 {% if s.status == 'selesai' %}bg-emerald-500{% elif s.total_received > 0 %}bg-utama{% else %}bg-gray-300{% endif %}"
+                                 style="width: {% if s.progress_pct > 100 %}100{% elif s.progress_pct < 0 %}0{% else %}{{ s.progress_pct|floatformat:0 }}{% endif %}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Aksi Mobile (Touch Friendly) -->
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-gray-100" data-no-row-modal="1">
+                        {% if s.status == 'dijadwalkan' %}
+                            <button type="button"
+                               data-schedule-id="{{ s.id }}"
+                               data-po-number="{{ s.po_number }}"
+                               data-material-id="{{ s.material.id }}"
+                               data-material-name="{{ s.material.name|escape }}"
+                               data-material-code="{{ s.material.code|escape }}"
+                               data-material-uom="{{ s.material.uom|escape }}"
+                               data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                               data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                               data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                               data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                               data-supplier-id="{{ s.supplier.id }}"
+                               data-supplier-name="{{ s.supplier.name|escape }}"
+                               data-planned-qty="{{ s.planned_qty }}"
+                               data-total-received="{{ s.total_received }}"
+                               data-remaining-qty="{{ s.remaining_qty }}"
+                               data-status="{{ s.status }}"
+                               data-status-label="{{ s.status_label|escape }}"
+                               data-progress-pct="{{ s.progress_pct }}"
+                               data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                               data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                               title="Input penerimaan barang datang untuk PO {{ s.po_number }}"
+                               class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-xl bg-utama px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-utama/90 active:scale-95 transition cursor-pointer">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                <span>Terima Barang</span>
+                            </button>
+                        {% elif s.status == 'barang_datang' %}
+                            <button type="button"
+                               data-schedule-id="{{ s.id }}"
+                               data-po-number="{{ s.po_number }}"
+                               data-material-id="{{ s.material.id }}"
+                               data-material-name="{{ s.material.name|escape }}"
+                               data-material-code="{{ s.material.code|escape }}"
+                               data-material-uom="{{ s.material.uom|escape }}"
+                               data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                               data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                               data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                               data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                               data-supplier-id="{{ s.supplier.id }}"
+                               data-supplier-name="{{ s.supplier.name|escape }}"
+                               data-planned-qty="{{ s.planned_qty }}"
+                               data-total-received="{{ s.total_received }}"
+                               data-remaining-qty="{{ s.remaining_qty }}"
+                               data-status="{{ s.status }}"
+                               data-status-label="{{ s.status_label|escape }}"
+                               data-progress-pct="{{ s.progress_pct }}"
+                               data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                               data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                               title="Input penerimaan barang datang untuk PO {{ s.po_number }}"
+                               class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-amber-600 active:scale-95 transition cursor-pointer">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                <span>Terima Barang</span>
+                            </button>
+                        {% elif s.status == 'parsial' %}
+                            <button type="button"
+                               data-schedule-id="{{ s.id }}"
+                               data-po-number="{{ s.po_number }}"
+                               data-material-id="{{ s.material.id }}"
+                               data-material-name="{{ s.material.name|escape }}"
+                               data-material-code="{{ s.material.code|escape }}"
+                               data-material-uom="{{ s.material.uom|escape }}"
+                               data-packaging-name="{{ s.material.packaging_name|default:'Palet'|escape }}"
+                               data-box-capacity="{{ s.material.default_box_capacity|default:150 }}"
+                               data-uses-batch="{{ s.material.uses_batch|yesno:'1,0' }}"
+                               data-uses-pallet="{{ s.material.uses_pallet|yesno:'1,0' }}"
+                               data-supplier-id="{{ s.supplier.id }}"
+                               data-supplier-name="{{ s.supplier.name|escape }}"
+                               data-planned-qty="{{ s.planned_qty }}"
+                               data-total-received="{{ s.total_received }}"
+                               data-remaining-qty="{{ s.remaining_qty }}"
+                               data-status="{{ s.status }}"
+                               data-status-label="{{ s.status_label|escape }}"
+                               data-progress-pct="{{ s.progress_pct }}"
+                               data-expected-date="{{ s.expected_date|date:'Y-m-d' }}"
+                               data-expected-date-fmt="{{ s.expected_date|date:'d-m-Y' }}"
+                               title="Lanjutkan input penerimaan sisa PO ({{ s.remaining_qty|idnum }} {{ s.material.uom }})"
+                               class="btn-open-arrival-wizard inline-flex items-center gap-1.5 rounded-xl bg-utama px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-utama/90 active:scale-95 transition cursor-pointer">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                <span>Terima Sisa</span>
+                            </button>
+                        {% endif %}
+
+                        {% if s.status == 'dijadwalkan' and user|has_role:"kepala,spv" %}
+                            <form method="POST" action="{% url 'schedules.destroy' s.pk %}" class="inline" onsubmit="return confirm('Hapus jadwal kedatangan PO {{ s.po_number }} ini?')">{% csrf_token %}
+                                <button type="submit" title="Hapus jadwal" aria-label="Hapus jadwal" class="grid h-7 w-7 place-items-center rounded-xl border border-red-200/80 bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white active:scale-90 cursor-pointer">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <div class="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">
+                    <p>Belum ada jadwal kedatangan{% if status %} untuk status ini{% endif %}.</p>
+                </div>
+            {% endfor %}
+            </div>
+            <p id="sched-empty-search-mobile" class="hidden py-8 text-center text-xs text-gray-400 md:hidden">Tidak ada jadwal kedatangan yang cocok dengan kata kunci pencarian.</p>
+            <div class="mt-3">{% paginate page_obj %}</div>
+        </div>
+    </div>
+
+    <div id="ntf-toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- ==================== POP-UP MODAL INPUT JADWAL BARU ==================== -->
+<div id="modal-input-jadwal" class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-gray-900/60 backdrop-blur-sm transition-opacity {% if not old %}hidden{% endif %}" role="dialog" aria-modal="true" aria-labelledby="modal-input-jadwal-title">
+    <div id="modal-input-jadwal-backdrop" class="fixed inset-0 cursor-pointer"></div>
+    <div class="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-100 z-10 my-auto text-left animate-in fade-in zoom-in-95 duration-200">
+        <!-- Modal Header -->
+        <div class="sikemas-modal-head px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                </span>
+                <div>
+                    <h3 id="modal-input-jadwal-title" class="text-sm font-extrabold tracking-tight">Input Jadwal Baru</h3>
+                    <p class="text-[11px] opacity-80">Tambahkan jadwal rencana kedatangan barang PO</p>
+                </div>
+            </div>
+            <button type="button" id="btn-close-input-jadwal" class="sikemas-modal-close" title="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Modal Form Body -->
+        <form method="POST" action="{% url 'schedules.index' %}" class="p-5 space-y-3 max-h-[80vh] overflow-y-auto">
+            {% csrf_token %}
+            <input type="hidden" name="po_header_id" id="sched_erp_po_header_id" value="{{ old.po_header_id }}">
+            <input type="hidden" name="line_number" id="sched_erp_line_number" value="{{ old.line_number }}">
+            <input type="hidden" name="po_date" id="sched_erp_po_date" value="{{ old.po_date }}">
+            <input type="hidden" name="erp_ordered_qty" id="sched_erp_ordered_qty" value="{{ old.erp_ordered_qty }}">
+            <input type="hidden" name="erp_received_qty" id="sched_erp_received_qty" value="{{ old.erp_received_qty }}">
+            <input type="hidden" name="erp_outstanding_qty" id="sched_erp_outstanding_qty" value="{{ old.erp_outstanding_qty }}">
+            <input type="hidden" name="erp_supplier_name" id="sched_erp_supplier_name" value="{{ old.erp_supplier_name }}">
+            <input type="hidden" name="erp_item_code" id="sched_erp_item_code" value="{{ old.erp_item_code }}">
+            <input type="hidden" name="erp_item_description" id="sched_erp_item_description" value="{{ old.erp_item_description }}">
+
+            <div id="sched-erp-banner" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                        <span>Terhubung ke PO ERP</span>
+                    </span>
+                    <span id="sched-erp-banner-meta" class="font-mono text-[11px] font-semibold text-emerald-700"></span>
+                </div>
+                <p id="sched-erp-banner-qty" class="text-[11px] text-emerald-800"></p>
+                <p id="sched-erp-banner-warn" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-100/80 rounded-lg px-2 py-1 mt-1"></p>
+            </div>
+            <!-- Identitas PO & Bahan Kemas -->
+            <div class="rounded-2xl border border-utama/12 bg-[#FCFBF9] p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <div class="min-w-0">
+                        <label class="text-[11px] sm:text-xs font-bold text-gray-800">No. PO <span class="text-[#EC6426]">*</span></label>
+                        <input name="po_number" id="sched_po_number" value="{{ old.po_number }}" required oninput="this.value = this.value.toUpperCase()"
+                               placeholder="cth: PO-2026-001" list="sched_po_suggestions" autocomplete="off"
+                               class="mt-1 w-full rounded-xl border border-utama/20 bg-white px-2.5 sm:px-3 py-2 text-xs sm:text-sm uppercase font-semibold text-gray-800 transition focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20">
+                        <datalist id="sched_po_suggestions">
+                            {% for sc in schedules_by_po %}
+                                <option value="{{ sc.po_number }}">{{ sc.material_name }} ({{ sc.supplier_name }})</option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="min-w-0">
+                        <label class="text-[11px] sm:text-xs font-bold text-gray-800">Kode Item</label>
+                        <input id="sched_material_code" type="text" value="" readonly placeholder="otomatis"
+                               class="mt-1 w-full rounded-xl border border-utama/12 bg-[#F6F3EF] px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-mono font-semibold text-utama">
+                    </div>
+                </div>
+
+                {# Info PO Terdaftar — Full Width agar tidak sempit di 1 kolom #}
+                <div id="sched_po_hint" class="hidden"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="min-w-0">
+                        <label class="text-[11px] sm:text-xs font-bold text-gray-800">Nama Item</label>
+                        <select name="material_id" id="sched_material_id" required class="mt-1 w-full rounded-xl border border-utama/20 bg-white px-2.5 sm:px-3 py-2 text-xs sm:text-sm transition focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20 no-custom-select">
+                            <option value="">— pilih item —</option>
+                            {% for m in materials %}<option value="{{ m.id }}" data-code="{{ m.code }}" data-supplier="{{ m.default_supplier_id }}" data-uom="{{ m.uom }}" data-suppliers="[{% for sid in m.supplier_ids_list %}{{ sid }}{% if not forloop.last %},{% endif %}{% endfor %}]" {% if sel_material == m.id|stringformat:"s" %}selected{% endif %}>{{ m.name }} ({{ m.uom }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="min-w-0">
+                        <label class="text-[11px] sm:text-xs font-bold text-gray-800">Supplier <span class="text-[#EC6426]">*</span></label>
+                        <select name="supplier_id" id="sched_supplier_id" required class="mt-1 w-full rounded-xl border border-utama/20 bg-white px-2.5 sm:px-3 py-2 text-xs sm:text-sm transition focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20 no-custom-select">
+                            <option value="">— pilih —</option>
+                            {% for s in suppliers %}<option value="{{ s.id }}" {% if sel_supplier == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                        </select>
+                        <p id="sched_supplier_hint" class="mt-1 text-[11px] text-gray-500 hidden"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Jumlah Total Tiap PO (Clean Card + Gold Accent) -->
+            <div class="rounded-2xl border border-utama/12 bg-[#FCFBF9] p-3.5 sm:p-4 transition shadow-2xs">
+                <label class="text-xs font-extrabold text-gray-900 flex items-center gap-2">
+                    <span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#FFC000] text-[#461010] shadow-2xs">
+                        {% icon "box" "h-3.5 w-3.5" %}
+                    </span>
+                    <span>Jumlah Total PO (Qty) <span class="text-[#EC6426]">*</span></span>
+                </label>
+                <div class="relative mt-2">
+                    <input name="planned_qty" id="sched_planned_qty" type="number" min="1" value="{{ old.planned_qty }}" required placeholder="cth: 50000"
+                           class="w-full rounded-xl border border-utama/20 bg-white px-3 py-2 pr-16 text-sm font-bold text-gray-900 shadow-2xs transition focus:border-utama focus:outline-none focus:ring-2 focus:ring-utama/20">
+                    <span id="sched_qty_uom" class="pointer-events-none absolute top-1/2 -translate-y-1/2 right-2.5 rounded-full bg-[#FFC000] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase text-[#461010] shadow-2xs">pcs</span>
+                </div>
+            </div>
+
+            <!-- Rencana Jadwal Kedatangan (Clean Card + Custom Calendar Date Picker) -->
+            <style>
+                .cdp-trigger.is-open {
+                    border-color: var(--utama) !important;
+                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--utama) 16%, transparent);
+                    background-color: #ffffff !important;
+                }
+                .cdp-trigger.is-open .cdp-chevron {
+                    transform: rotate(180deg);
+                }
+                .cdp-day {
+                    height: 2.15rem;
+                    width: 2.15rem;
+                    margin: 0 auto;
+                    border-radius: 9999px;
+                    font-size: 12px;
+                    font-weight: 600;
+                    display: grid;
+                    place-items: center;
+                    transition: all .14s ease;
+                    cursor: pointer;
+                    border: 1.5px solid transparent;
+                }
+                .cdp-day:hover:not(.is-selected) {
+                    background-color: color-mix(in srgb, var(--utama) 10%, transparent);
+                    border-color: color-mix(in srgb, var(--utama) 55%, transparent);
+                    color: var(--utama);
+                }
+                .cdp-day.is-today:not(.is-selected) {
+                    border-color: color-mix(in srgb, var(--utama) 45%, transparent);
+                    color: var(--utama);
+                    font-weight: 800;
+                }
+                .cdp-day.is-selected {
+                    background-color: var(--utama) !important;
+                    color: var(--morph-ink, #ffffff) !important;
+                    font-weight: 800;
+                    box-shadow: 0 4px 10px -2px color-mix(in srgb, var(--utama) 45%, transparent);
+                }
+                .cdp-day.is-outside {
+                    color: #cbd5e1;
+                    font-weight: 500;
+                }
+            </style>
+            <div class="rounded-2xl border border-utama/12 bg-[#FCFBF9] p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-utama/10">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                            {% icon "calendar" "h-3.5 w-3.5" %}
+                        </span>
+                        <div class="min-w-0">
+                            <label class="text-xs font-extrabold tracking-tight text-gray-900 block truncate">
+                                Rencana Tanggal Kedatangan
+                            </label>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-add-sched-row"
+                            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-utama hover:brightness-110 px-3 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs active:scale-95 whitespace-nowrap"
+                            style="color: var(--morph-ink);"
+                            title="Tambah jadwal tanggal kedatangan lain untuk PO ini">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        <span>Tambah Jadwal</span>
+                    </button>
+                </div>
+
+                <div id="sched-rows-container" class="space-y-2.5">
+                    <div class="sched-row rounded-2xl border border-utama/14 bg-white p-3 transition shadow-2xs hover:border-utama/30 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="sched-row-badge grid h-5 w-5 shrink-0 place-items-center rounded-full bg-utama text-[10px] font-extrabold shadow-2xs" style="color: var(--morph-ink);">1</span>
+                                <span class="sched-row-label text-xs font-extrabold text-gray-900 shrink-0">Jadwal #1</span>
+                                <span class="sched-day-name text-[10.5px] font-bold text-[#461010] bg-[#F8EAC7] rounded-full px-2.5 py-0.5 truncate hidden"></span>
+                            </div>
+                            <button type="button" class="btn-del-sched-row grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#EC6426] hover:bg-[#EC6426] hover:text-white transition cursor-pointer hidden" title="Hapus jadwal tanggal ini">
+                                {% icon "trash" "h-3.5 w-3.5" %}
+                            </button>
+                        </div>
+
+                        <!-- Custom Calendar Date Picker -->
+                        <div class="cdp-wrap relative">
+                            <input name="expected_date" type="hidden" value="{{ old.expected_date|default:today }}" required class="sched-date-input">
+                            <button type="button" class="cdp-trigger h-11 w-full flex items-center justify-between gap-2 rounded-2xl border border-utama/20 bg-[#FCFBF9] hover:bg-white px-3.5 text-left transition cursor-pointer">
+                                <span class="flex items-center gap-2.5 min-w-0">
+                                    <span class="text-utama shrink-0">{% icon "calendar" "h-4.5 w-4.5" %}</span>
+                                    <span class="cdp-display font-mono text-xs sm:text-sm font-bold text-gray-900 tracking-tight truncate">Pilih tanggal…</span>
+                                </span>
+                                <svg class="cdp-chevron h-4 w-4 shrink-0 text-utama/70 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+
+                            <div class="cdp-popover hidden mt-2 rounded-2xl border border-utama/15 bg-white p-3.5 shadow-xl space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <select class="cdp-month no-custom-select rounded-xl border border-utama/12 bg-[#F6F3EF] px-2.5 py-1.5 text-xs font-bold text-gray-800 outline-none focus:border-utama cursor-pointer"></select>
+                                        <select class="cdp-year no-custom-select rounded-xl border border-utama/12 bg-[#F6F3EF] px-2.5 py-1.5 text-xs font-bold text-gray-800 outline-none focus:border-utama cursor-pointer"></select>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" class="cdp-prev grid h-7 w-7 place-items-center rounded-full bg-[#F6F3EF] hover:bg-utama hover:text-white text-gray-700 transition cursor-pointer" aria-label="Bulan sebelumnya">
+                                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                                        </button>
+                                        <button type="button" class="cdp-next grid h-7 w-7 place-items-center rounded-full bg-[#F6F3EF] hover:bg-utama hover:text-white text-gray-700 transition cursor-pointer" aria-label="Bulan berikutnya">
+                                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-7 text-center text-[11px] font-bold text-gray-400">
+                                    <span>Sn</span><span>Sl</span><span>Rb</span><span>Km</span><span>Jm</span><span>Sb</span><span>Mg</span>
+                                </div>
+
+                                <div class="cdp-grid grid grid-cols-7 gap-y-1 text-center"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" class="sched-quick-date rounded-full border border-utama/15 bg-[#F6F3EF] hover:bg-[#F8EAC7] hover:border-utama/30 px-2.5 py-1 text-[10.5px] font-bold text-utama transition active:scale-95 cursor-pointer" data-offset="0">Hari Ini</button>
+                            <button type="button" class="sched-quick-date rounded-full border border-utama/15 bg-[#F6F3EF] hover:bg-[#F8EAC7] hover:border-utama/30 px-2.5 py-1 text-[10.5px] font-bold text-utama transition active:scale-95 cursor-pointer" data-offset="1">Besok</button>
+                            <button type="button" class="sched-quick-date rounded-full border border-utama/15 bg-[#F6F3EF] hover:bg-[#F8EAC7] hover:border-utama/30 px-2.5 py-1 text-[10.5px] font-bold text-utama transition active:scale-95 cursor-pointer" data-offset="3">+3 Hari</button>
+                            <button type="button" class="sched-quick-date rounded-full border border-utama/15 bg-[#F6F3EF] hover:bg-[#F8EAC7] hover:border-utama/30 px-2.5 py-1 text-[10.5px] font-bold text-utama transition active:scale-95 cursor-pointer" data-offset="7">+7 Hari</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sched-total-summary" class="rounded-xl border border-[#FFC000]/70 bg-[#FFC000]/22 p-2.5 text-xs text-[#461010] hidden transition shadow-2xs">
+                    <div class="flex items-center gap-2">
+                        <span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#FFC000] text-[#461010] shadow-2xs">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </span>
+                        <div class="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-[#461010]">
+                            Pengiriman bertahap: <strong id="sched-count" class="font-extrabold text-[#461010]">1</strong> tanggal kedatangan dijadwalkan untuk PO ini.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2.5 pt-3 border-t border-utama/15">
+                <button type="button" id="sched-exit-btn" class="rounded-full border border-utama/35 bg-white/95 hover:bg-white px-5 py-2.5 text-xs font-bold text-utama transition active:scale-95 cursor-pointer shadow-2xs" title="Batal" aria-label="Batal">
+                    Batal
+                </button>
+                <button type="submit" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-utama hover:brightness-110 px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition active:scale-95 cursor-pointer">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span>Simpan Jadwal</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% include "inbound/modal_arrival_wizard.html" with back_url="/inbound/jadwal" %}
+{% endblock %}
+
+{% block scripts %}
+{{ notif_toasts|json_script:"notif-toasts" }}
+{{ schedules_by_po|json_script:"sched-pos-data" }}
+<script>
+(function () {
+    'use strict';
+    var root = document.querySelector('.ntf');
+    if (!root) return;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ---------- 1. hitung naik (count-up) ---------- */
+    function countUp(el) {
+        var to = parseInt(el.getAttribute('data-count'), 10) || 0;
+        var delay = parseInt(el.getAttribute('data-delay'), 10) || 0;
+        if (reduce || to === 0) { el.textContent = to; return; }
+        var dur = 900 + Math.min(to, 20) * 25;
+        var t0 = performance.now() + delay;
+        el.textContent = 0;
+        (function tick(now) {
+            var p = Math.min(Math.max((now - t0) / dur, 0), 1);
+            el.textContent = Math.round(to * (1 - Math.pow(1 - p, 4)));
+            if (p < 1) requestAnimationFrame(tick);
+        })(performance.now());
+    }
+    [].forEach.call(root.querySelectorAll('[data-count]'), countUp);
+
+    /* ---------- 2. saring daftar lewat chip + "tampilkan lainnya" ---------- */
+    var LIMIT = 6, filter = 'all', expanded = false;
+    var list = document.getElementById('ntf-list');
+    var cards = [].slice.call(root.querySelectorAll('.ntf-card'));
+    var chips = [].slice.call(root.querySelectorAll('.chip'));
+    var more = document.getElementById('ntf-more');
+    var reset = document.getElementById('ntf-reset');
+
+    function apply(animate) {
+        var matched = 0, shown = 0;
+        cards.forEach(function (c) {
+            var ok = filter === 'all' || c.getAttribute('data-level') === filter;
+            if (!ok) { c.classList.add('ntf-hide'); return; }
+            matched++;
+            var visible = expanded || matched <= LIMIT;
+            c.classList.toggle('ntf-hide', !visible);
+            if (visible) {
+                if (animate && !reduce) {
+                    c.style.setProperty('--d', shown);
+                    c.classList.remove('ntf-anim'); void c.offsetWidth; c.classList.add('ntf-anim');
+                }
+                shown++;
+            }
+        });
+        chips.forEach(function (ch) { ch.setAttribute('aria-pressed', String(ch.getAttribute('data-filter') === filter)); });
+        if (reset) reset.hidden = filter === 'all';
+        if (more) {
+            more.hidden = matched <= LIMIT;
+            more.textContent = expanded ? 'Ringkas daftar' : 'Tampilkan ' + (matched - LIMIT) + ' lainnya';
+        }
+    }
+    function setFilter(f) { filter = f; expanded = false; apply(true); }
+    chips.forEach(function (ch) {
+        ch.addEventListener('click', function () {
+            var f = ch.getAttribute('data-filter');
+            setFilter(filter === f ? 'all' : f);
+        });
+    });
+    if (reset) reset.addEventListener('click', function () { setFilter('all'); });
+    if (more) more.addEventListener('click', function () { expanded = !expanded; apply(true); });
+    if (cards.length) apply(false);
+
+    /* ---------- 3. toast notifikasi ---------- */
+    var ICON = {
+        overdue : '<path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+        today   : '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+        tomorrow: '<path d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        soon    : '<path d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14H4V6a1 1 0 011-1z"/>',
+        ok      : '<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>'
+    };
+    var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>';
+    var holder = document.getElementById('ntf-toasts');
+    var TOAST_MS = 8000;
+
+    function dismiss(el) {
+        if (!el || el.classList.contains('leaving')) return;
+        el.style.height = el.offsetHeight + 'px';
+        el.classList.add('leaving');
+        var done = function () { if (el.parentNode) el.parentNode.removeChild(el); };
+        el.addEventListener('animationend', done);
+        setTimeout(done, 700); /* jaring pengaman */
+    }
+
+    function showToast(t) {
+        var level = ICON[t.level] ? t.level : 'soon';
+        var el = document.createElement('div');
+        el.className = 'toast lv-' + level;
+        el.setAttribute('role', 'status');
+        el.innerHTML =
+            '<div class="toast-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[level] + '</svg></div>' +
+            '<div class="toast-body"><p class="toast-title"></p><p class="toast-text"></p>' +
+            (level === 'ok' ? '' : '<span class="toast-cta">Lihat daftar ' + ARROW + '</span>') + '</div>' +
+            '<button type="button" class="toast-x" aria-label="Tutup notifikasi">&times;</button><span class="toast-bar"></span>';
+        el.querySelector('.toast-title').textContent = t.title;   /* textContent: aman dari XSS */
+        el.querySelector('.toast-text').textContent = t.text;
+        holder.appendChild(el);
+
+        /* timer yang berhenti saat kursor di atas toast */
+        var remaining = TOAST_MS, started = Date.now(), timer = setTimeout(function () { dismiss(el); }, remaining);
+        el.addEventListener('mouseenter', function () { clearTimeout(timer); remaining -= Date.now() - started; });
+        el.addEventListener('mouseleave', function () { started = Date.now(); timer = setTimeout(function () { dismiss(el); }, Math.max(remaining, 1200)); });
+
+        el.querySelector('.toast-x').addEventListener('click', function (e) { e.stopPropagation(); clearTimeout(timer); dismiss(el); });
+        el.addEventListener('click', function () {
+            clearTimeout(timer); dismiss(el);
+            if (list && level !== 'ok') {
+                setFilter(level);
+                list.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+            }
+        });
+    }
+
+    function playToasts(data) {
+        [].slice.call(holder.children).forEach(dismiss);
+        data.forEach(function (t, i) { setTimeout(function () { showToast(t); }, 500 + i * 450); });
+    }
+
+    var data = [];
+    try { data = JSON.parse(document.getElementById('notif-toasts').textContent) || []; } catch (e) {}
+
+    /* Tampil saat halaman dibuka / dimuat ulang; dilewati saat hanya pindah filter/halaman/simpan form
+       di halaman yang sama supaya tidak mengganggu. */
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    var sameFlow = false;
+    try {
+        sameFlow = !!document.referrer && new URL(document.referrer).pathname === location.pathname && !(nav && nav.type === 'reload');
+    } catch (e) {}
+    if (!sameFlow && data.length) playToasts(data);
+
+    /* klik lonceng = putar ulang notifikasi */
+    var bell = document.getElementById('ntf-bell');
+    if (bell) bell.addEventListener('click', function () {
+        bell.classList.add('again'); void bell.offsetWidth; bell.classList.remove('again');
+        playToasts(data.length ? data : [{ level: 'ok', title: 'Semua aman terkendali', text: 'Tidak ada kedatangan terlambat atau yang dijadwalkan dalam {{ notify_days }} hari ke depan.' }]);
+    });
+
+    /* pilih nama barang -> kode item & dropdown supplier otomatis disaring sesuai item */
+    var matSel = document.getElementById('sched_material_id'),
+        matCode = document.getElementById('sched_material_code'),
+        supSel = document.getElementById('sched_supplier_id'),
+        supHint = document.getElementById('sched_supplier_hint');
+
+    // Simpan seluruh daftar supplier awal dari server
+    var allSuppliers = [];
+    if (supSel) {
+        for (var i = 0; i < supSel.options.length; i++) {
+            var sOpt = supSel.options[i];
+            if (sOpt.value) {
+                allSuppliers.push({ id: sOpt.value, name: sOpt.textContent.trim() });
+            }
+        }
+    }
+
+    function renderSupplierOptions(list, placeholder, selectedVal, isUserSelectPrompt) {
+        if (!supSel) return;
+        supSel.innerHTML = '';
+
+        var firstOpt = document.createElement('option');
+        firstOpt.value = '';
+        firstOpt.textContent = placeholder;
+        supSel.appendChild(firstOpt);
+
+        list.forEach(function (s) {
+            var opt = document.createElement('option');
+            opt.value = String(s.id);
+            opt.textContent = s.name;
+            if (selectedVal && String(s.id) === String(selectedVal)) {
+                opt.selected = true;
+            }
+            supSel.appendChild(opt);
+        });
+
+        if (isUserSelectPrompt || !selectedVal) {
+            supSel.value = '';
+        } else {
+            supSel.value = String(selectedVal);
+        }
+    }
+
+    function syncSchedMaterial(isChange) {
+        if (!matSel || !supSel) return;
+        var opt = matSel.options[matSel.selectedIndex];
+        if (matCode) matCode.value = opt ? (opt.dataset.code || '') : '';
+        var uomSpan = document.getElementById('sched_qty_uom');
+        if (uomSpan) uomSpan.textContent = opt && opt.dataset.uom ? opt.dataset.uom : 'pcs';
+
+        if (!opt || !opt.value) {
+            renderSupplierOptions(allSuppliers, '— pilih supplier —', '', true);
+            if (supHint) {
+                supHint.textContent = '';
+                supHint.classList.add('hidden');
+            }
+            return;
+        }
+
+        var supIds = [];
+        try {
+            supIds = JSON.parse(opt.dataset.suppliers || '[]');
+        } catch (e) {
+            supIds = [];
+        }
+
+        var defaultId = opt.dataset.supplier || '';
+        var initialSupplierId = "{{ sel_supplier|default:'' }}";
+
+        if (supIds && supIds.length > 0) {
+            var idSet = {};
+            supIds.forEach(function (id) { idSet[String(id)] = true; });
+            var filtered = allSuppliers.filter(function (s) { return idSet[String(s.id)]; });
+
+            if (filtered.length > 0) {
+                var chosenVal = '';
+                if (filtered.length === 1) {
+                    chosenVal = String(filtered[0].id);
+                } else {
+                    // Supplier lebih dari 1: PASTIKAN DROPDOWN DEFAULT-NYA KOSONG!
+                    if (!isChange && initialSupplierId && idSet[String(initialSupplierId)]) {
+                        chosenVal = initialSupplierId;
+                    } else {
+                        chosenVal = '';
+                    }
+                }
+
+                var placeholderText = filtered.length > 1
+                    ? '— pilih salah satu (' + filtered.length + ' supplier tersedia) —'
+                    : '— pilih supplier —';
+
+                renderSupplierOptions(filtered, placeholderText, chosenVal, filtered.length > 1 && !chosenVal);
+
+                if (supHint) {
+                    if (filtered.length > 1) {
+                        supHint.innerHTML = '<span class="inline-flex items-center gap-1.5 font-semibold text-amber-700"><span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span><span>Pilih 1 dari ' + filtered.length + ' supplier terdaftar.</span></span>';
+                    } else {
+                        supHint.innerHTML = '<span class="inline-flex items-center gap-1.5 font-medium text-emerald-700"><span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span><span>Otomatis dari master item.</span></span>';
+                    }
+                    supHint.classList.remove('hidden');
+                }
+                return;
+            }
+        }
+
+        // Fallback jika item belum memiliki relasi supplier di master
+        var fallbackVal = '';
+        if (allSuppliers.length === 1) {
+            fallbackVal = String(allSuppliers[0].id);
+        } else if (!isChange && initialSupplierId) {
+            fallbackVal = initialSupplierId;
+        } else {
+            fallbackVal = '';
+        }
+        var fallbackPh = allSuppliers.length > 1 ? '— pilih salah satu (' + allSuppliers.length + ' supplier tersedia) —' : '— pilih supplier —';
+        renderSupplierOptions(allSuppliers, fallbackPh, fallbackVal, allSuppliers.length > 1 && !fallbackVal);
+        if (supHint) {
+            supHint.innerHTML = '<span class="text-gray-500">Item ini belum dikaitkan ke supplier spesifik di master (menampilkan semua supplier).</span>';
+            supHint.classList.remove('hidden');
+        }
+    }
+    if (matSel) {
+        matSel.addEventListener('change', function () { syncSchedMaterial(true); });
+        syncSchedMaterial(false);
+    }
+
+    /* isi nomor PO -> otomatis isi item & supplier jika PO sudah terdaftar */
+    var poInput = document.getElementById('sched_po_number');
+    var poHint = document.getElementById('sched_po_hint');
+    var schedPos = [];
+    try {
+        var spEl = document.getElementById('sched-pos-data');
+        if (spEl) schedPos = JSON.parse(spEl.textContent) || [];
+    } catch (e) {
+        schedPos = [];
+    }
+
+    function handleSchedPoInput() {
+        if (!poInput || !schedPos || !schedPos.length) return;
+        var raw = (poInput.value || '').trim().toUpperCase();
+        if (!raw) {
+            if (poHint) poHint.classList.add('hidden');
+            return;
+        }
+        var match = schedPos.find(function (s) {
+            return (s.po_number || '').trim().toUpperCase() === raw;
+        });
+        if (match && matSel) {
+            if (matSel.value !== String(match.material_id)) {
+                matSel.value = String(match.material_id);
+                syncSchedMaterial(true);
+            }
+            if (supSel && match.supplier_id) {
+                supSel.value = String(match.supplier_id);
+            }
+            var plannedQtyInp = document.getElementById('sched_planned_qty');
+            if (plannedQtyInp && !plannedQtyInp.value && match.planned_qty) {
+                plannedQtyInp.value = match.planned_qty;
+            }
+            if (poHint) {
+                if (match.status !== 'selesai') {
+                    poHint.innerHTML = '<div class="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-2 text-[11px] text-sky-900 leading-snug">' +
+                        '<svg class="h-4 w-4 shrink-0 mt-0.5 text-sky-600" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>' +
+                        '<div class="min-w-0"><strong class="text-sky-800">PO Terdaftar</strong> · Status: <b>' + match.status_label + '</b>. Gunakan <b>+ Tambah Jadwal</b> di bawah untuk pengiriman bertahap.</div>' +
+                        '</div>';
+                } else {
+                    poHint.innerHTML = '<div class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-medium text-emerald-800"><span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span><span>Riwayat PO <b>' + match.material_name + '</b> sudah selesai.</span></div>';
+                }
+                poHint.classList.remove('hidden');
+            }
+        } else {
+            if (poHint) poHint.classList.add('hidden');
+        }
+    }
+
+    if (poInput) {
+        poInput.addEventListener('input', handleSchedPoInput);
+        poInput.addEventListener('change', handleSchedPoInput);
+        // Jalankan saat load bila ada old.po_number
+        if (poInput.value) {
+            handleSchedPoInput();
+        }
+    }
+
+    var inputJadwalModal = document.getElementById('modal-input-jadwal');
+    var inputJadwalBackdrop = document.getElementById('modal-input-jadwal-backdrop');
+    var btnOpenInputJadwal = document.getElementById('btn-open-input-jadwal');
+    var btnCloseInputJadwal = document.getElementById('btn-close-input-jadwal');
+    var schedExitBtn = document.getElementById('sched-exit-btn');
+
+    function openInputJadwalModal() {
+        if (!inputJadwalModal) return;
+        inputJadwalModal.classList.remove('hidden');
+        inputJadwalModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        setTimeout(function () {
+            if (poInput) poInput.focus();
+        }, 50);
+    }
+
+    function closeInputJadwalModal() {
+        if (!inputJadwalModal) return;
+        inputJadwalModal.classList.add('hidden');
+        inputJadwalModal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    if (btnOpenInputJadwal) {
+        btnOpenInputJadwal.addEventListener('click', openInputJadwalModal);
+    }
+    if (btnCloseInputJadwal) {
+        btnCloseInputJadwal.addEventListener('click', closeInputJadwalModal);
+    }
+    if (inputJadwalBackdrop) {
+        inputJadwalBackdrop.addEventListener('click', closeInputJadwalModal);
+    }
+
+    if (schedExitBtn) {
+        schedExitBtn.addEventListener('click', function () {
+            var form = schedExitBtn.closest('form');
+            if (form) form.reset();
+            if (matCode) matCode.value = '';
+            if (poHint) poHint.classList.add('hidden');
+            syncSchedMaterial(false);
+            // Kembalikan ke 1 baris
+            if (schedContainer) {
+                var extraRows = schedContainer.querySelectorAll('.sched-row');
+                for (var i = 1; i < extraRows.length; i++) {
+                    extraRows[i].remove();
+                }
+                updateSchedSummary();
+            }
+            closeInputJadwalModal();
+        });
+    }
+
+    /* Handler Tombol Plus (+) Tambah Baris Jadwal Kedatangan */
+    var schedContainer = document.getElementById('sched-rows-container');
+    var addSchedBtn = document.getElementById('btn-add-sched-row');
+    var schedSummary = document.getElementById('sched-total-summary');
+    var schedCountEl = document.getElementById('sched-count');
+    var schedMinDate = "{{ today }}";
+
+    var dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    var monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    function updateRowDayName(row) {
+        var dateInp = row.querySelector('.sched-date-input');
+        var badge = row.querySelector('.sched-day-name');
+        if (!dateInp || !badge) return;
+        if (dateInp.value) {
+            var parts = dateInp.value.split('-');
+            if (parts.length === 3) {
+                var y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1, d = parseInt(parts[2], 10);
+                var dt = new Date(y, m, d);
+                if (!isNaN(dt.getTime())) {
+                    badge.textContent = dayNames[dt.getDay()] + ', ' + d + ' ' + monthNames[m] + ' ' + y;
+                    badge.classList.remove('hidden');
+                    return;
+                }
+            }
+        }
+        badge.classList.add('hidden');
+    }
+
+    function updateSchedSummary() {
+        if (!schedContainer) return;
+        var rows = schedContainer.querySelectorAll('.sched-row');
+        rows.forEach(function (r, idx) {
+            var num = idx + 1;
+            var badge = r.querySelector('.sched-row-badge');
+            if (badge) badge.textContent = num;
+            var lbl = r.querySelector('.sched-row-label');
+            if (lbl) lbl.textContent = 'Jadwal #' + num;
+            var delBtn = r.querySelector('.btn-del-sched-row');
+            if (delBtn) {
+                if (rows.length > 1) {
+                    delBtn.classList.remove('hidden');
+                } else {
+                    delBtn.classList.add('hidden');
+                }
+            }
+            updateRowDayName(r);
+        });
+        if (schedSummary && schedCountEl) {
+            if (rows.length > 1) {
+                schedSummary.classList.remove('hidden');
+                schedCountEl.textContent = rows.length;
+            } else {
+                schedSummary.classList.add('hidden');
+            }
+        }
+    }
+
+    if (addSchedBtn && schedContainer) {
+        // Inisialisasi awal untuk baris pertama
+        updateSchedSummary();
+
+        var cdpMonthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        function formatLocalIso(dt) {
+            var y = dt.getFullYear();
+            var m = String(dt.getMonth() + 1).padStart(2, '0');
+            var d = String(dt.getDate()).padStart(2, '0');
+            return y + '-' + m + '-' + d;
+        }
+
+        function formatDisplayDmy(iso) {
+            if (!iso) return 'Pilih tanggal…';
+            var p = iso.split('-');
+            if (p.length !== 3) return iso;
+            return p[2] + '/' + p[1] + '/' + p[0];
+        }
+
+        function parseIsoDate(iso) {
+            if (!iso) return null;
+            var p = iso.split('-');
+            if (p.length !== 3) return null;
+            var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+
+        function closeAllCalendars(exceptRow) {
+            schedContainer.querySelectorAll('.sched-row').forEach(function (r) {
+                if (r === exceptRow) return;
+                var pop = r.querySelector('.cdp-popover');
+                var trg = r.querySelector('.cdp-trigger');
+                if (pop) pop.classList.add('hidden');
+                if (trg) trg.classList.remove('is-open');
+            });
+        }
+
+        function renderCalendarRow(row, viewYear, viewMonth) {
+            var wrap = row.querySelector('.cdp-wrap');
+            if (!wrap) return;
+            var inp = row.querySelector('.sched-date-input');
+            var disp = row.querySelector('.cdp-display');
+            var monthSel = row.querySelector('.cdp-month');
+            var yearSel = row.querySelector('.cdp-year');
+            var grid = row.querySelector('.cdp-grid');
+            if (!grid || !monthSel || !yearSel) return;
+
+            var selDt = parseIsoDate(inp ? inp.value : '');
+            var today = new Date();
+            var todayIso = formatLocalIso(today);
+
+            if (disp) disp.textContent = formatDisplayDmy(inp ? inp.value : '');
+
+            var y = (typeof viewYear === 'number') ? viewYear : (selDt ? selDt.getFullYear() : today.getFullYear());
+            var m = (typeof viewMonth === 'number') ? viewMonth : (selDt ? selDt.getMonth() : today.getMonth());
+            wrap.dataset.viewYear = String(y);
+            wrap.dataset.viewMonth = String(m);
+
+            // Populate month & year dropdowns once or update selected
+            if (!monthSel.options.length) {
+                cdpMonthShort.forEach(function (lbl, idx) {
+                    var opt = document.createElement('option');
+                    opt.value = String(idx);
+                    opt.textContent = lbl;
+                    monthSel.appendChild(opt);
+                });
+            }
+            monthSel.value = String(m);
+
+            var curY = today.getFullYear();
+            var minY = Math.min(curY - 1, y - 1);
+            var maxY = Math.max(curY + 3, y + 2);
+            yearSel.innerHTML = '';
+            for (var yy = minY; yy <= maxY; yy++) {
+                var yOpt = document.createElement('option');
+                yOpt.value = String(yy);
+                yOpt.textContent = String(yy);
+                yearSel.appendChild(yOpt);
+            }
+            yearSel.value = String(y);
+
+            // Build Monday-first 6-week calendar grid
+            var firstOfMonth = new Date(y, m, 1);
+            var startOffset = (firstOfMonth.getDay() + 6) % 7; // 0=Mon .. 6=Sun
+            var daysInMonth = new Date(y, m + 1, 0).getDate();
+            var daysInPrev = new Date(y, m, 0).getDate();
+            var totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+            var html = '';
+            for (var i = 0; i < totalCells; i++) {
+                var cellDt, isOutside = false;
+                if (i < startOffset) {
+                    cellDt = new Date(y, m - 1, daysInPrev - startOffset + i + 1);
+                    isOutside = true;
+                } else if (i >= startOffset + daysInMonth) {
+                    cellDt = new Date(y, m + 1, i - (startOffset + daysInMonth) + 1);
+                    isOutside = true;
+                } else {
+                    cellDt = new Date(y, m, i - startOffset + 1);
+                }
+                var iso = formatLocalIso(cellDt);
+                var cls = 'cdp-day';
+                if (isOutside) cls += ' is-outside';
+                if (iso === todayIso) cls += ' is-today';
+                if (inp && inp.value === iso) cls += ' is-selected';
+                html += '<button type="button" class="' + cls + '" data-iso="' + iso + '">' + cellDt.getDate() + '</button>';
+            }
+            grid.innerHTML = html;
+        }
+
+        function setRowDate(row, iso, closeAfter) {
+            var inp = row.querySelector('.sched-date-input');
+            if (!inp) return;
+            inp.value = iso;
+            var dt = parseIsoDate(iso);
+            renderCalendarRow(row, dt ? dt.getFullYear() : undefined, dt ? dt.getMonth() : undefined);
+            updateRowDayName(row);
+            syncQuickDatePills(row);
+            if (closeAfter) {
+                var pop = row.querySelector('.cdp-popover');
+                var trg = row.querySelector('.cdp-trigger');
+                if (pop) pop.classList.add('hidden');
+                if (trg) trg.classList.remove('is-open');
+            }
+        }
+
+        function syncQuickDatePills(row) {
+            var inp = row.querySelector('.sched-date-input');
+            var val = inp ? inp.value : '';
+            var base = new Date();
+            row.querySelectorAll('.sched-quick-date').forEach(function (btn) {
+                var off = parseInt(btn.dataset.offset || '0', 10);
+                var t = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off);
+                var active = val && val === formatLocalIso(t);
+                btn.classList.toggle('bg-[#FFC000]', active);
+                btn.classList.toggle('text-[#461010]', active);
+                btn.classList.toggle('border-[#FFC000]', active);
+                btn.classList.toggle('bg-[#F6F3EF]', !active);
+                btn.classList.toggle('text-utama', !active);
+                btn.classList.toggle('border-utama/15', !active);
+            });
+        }
+
+        addSchedBtn.addEventListener('click', function () {
+            var firstRow = schedContainer.querySelector('.sched-row');
+            if (!firstRow) return;
+            var newRow = firstRow.cloneNode(true);
+            var pop = newRow.querySelector('.cdp-popover');
+            var trg = newRow.querySelector('.cdp-trigger');
+            if (pop) pop.classList.add('hidden');
+            if (trg) trg.classList.remove('is-open');
+            var inp = newRow.querySelector('.sched-date-input');
+            var nextDay = new Date();
+            nextDay.setDate(nextDay.getDate() + 1);
+            if (inp) inp.value = formatLocalIso(nextDay);
+            schedContainer.appendChild(newRow);
+            updateSchedSummary();
+            renderCalendarRow(newRow);
+            syncQuickDatePills(newRow);
+            closeAllCalendars(newRow);
+            if (pop) pop.classList.remove('hidden');
+            if (trg) trg.classList.add('is-open');
+        });
+
+        schedContainer.querySelectorAll('.sched-row').forEach(function (r) {
+            renderCalendarRow(r);
+            syncQuickDatePills(r);
+        });
+
+        schedContainer.addEventListener('click', function (e) {
+            var trg = e.target.closest('.cdp-trigger');
+            if (trg) {
+                var row = trg.closest('.sched-row');
+                var pop = row && row.querySelector('.cdp-popover');
+                if (pop) {
+                    var willOpen = pop.classList.contains('hidden');
+                    closeAllCalendars(willOpen ? row : null);
+                    if (willOpen) {
+                        renderCalendarRow(row);
+                        pop.classList.remove('hidden');
+                        trg.classList.add('is-open');
+                    } else {
+                        pop.classList.add('hidden');
+                        trg.classList.remove('is-open');
+                    }
+                }
+                return;
+            }
+
+            var dayBtn = e.target.closest('.cdp-day');
+            if (dayBtn) {
+                var dRow = dayBtn.closest('.sched-row');
+                if (dRow && dayBtn.dataset.iso) {
+                    setRowDate(dRow, dayBtn.dataset.iso, true);
+                }
+                return;
+            }
+
+            var prevBtn = e.target.closest('.cdp-prev');
+            if (prevBtn) {
+                var pRow = prevBtn.closest('.sched-row');
+                var pWrap = pRow && pRow.querySelector('.cdp-wrap');
+                if (pWrap) {
+                    var py = parseInt(pWrap.dataset.viewYear, 10);
+                    var pm = parseInt(pWrap.dataset.viewMonth, 10) - 1;
+                    if (pm < 0) { pm = 11; py -= 1; }
+                    renderCalendarRow(pRow, py, pm);
+                }
+                return;
+            }
+
+            var nextBtn = e.target.closest('.cdp-next');
+            if (nextBtn) {
+                var nRow = nextBtn.closest('.sched-row');
+                var nWrap = nRow && nRow.querySelector('.cdp-wrap');
+                if (nWrap) {
+                    var ny = parseInt(nWrap.dataset.viewYear, 10);
+                    var nm = parseInt(nWrap.dataset.viewMonth, 10) + 1;
+                    if (nm > 11) { nm = 0; ny += 1; }
+                    renderCalendarRow(nRow, ny, nm);
+                }
+                return;
+            }
+
+            var qBtn = e.target.closest('.sched-quick-date');
+            if (qBtn) {
+                var qRow = qBtn.closest('.sched-row');
+                if (qRow) {
+                    var off = parseInt(qBtn.dataset.offset || '0', 10);
+                    var now = new Date();
+                    var dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+                    setRowDate(qRow, formatLocalIso(dt), true);
+                }
+                return;
+            }
+
+            var delBtn = e.target.closest('.btn-del-sched-row');
+            if (delBtn) {
+                var row = delBtn.closest('.sched-row');
+                if (row && schedContainer.querySelectorAll('.sched-row').length > 1) {
+                    row.remove();
+                    updateSchedSummary();
+                }
+            }
+        });
+
+        schedContainer.addEventListener('change', function (e) {
+            if (e.target.classList.contains('cdp-month') || e.target.classList.contains('cdp-year')) {
+                var cRow = e.target.closest('.sched-row');
+                var mSel = cRow && cRow.querySelector('.cdp-month');
+                var ySel = cRow && cRow.querySelector('.cdp-year');
+                if (cRow && mSel && ySel) {
+                    renderCalendarRow(cRow, parseInt(ySel.value, 10), parseInt(mSel.value, 10));
+                }
+                return;
+            }
+            if (e.target.classList.contains('sched-date-input')) {
+                var row = e.target.closest('.sched-row');
+                if (row) { updateRowDayName(row); syncQuickDatePills(row); }
+            }
+        });
+        schedContainer.addEventListener('input', function (e) {
+            if (e.target.classList.contains('sched-date-input')) {
+                var row = e.target.closest('.sched-row');
+                if (row) { updateRowDayName(row); syncQuickDatePills(row); }
+            }
+        });
+    }
+
+    /* ==================== HANDLER DROPDOWN STATUS FILTER CANTIK ==================== */
+    var schedStatusDropdown = document.getElementById('sched-status-dropdown');
+    var schedStatusTrigger = document.getElementById('sched-status-trigger');
+    var schedStatusMenu = document.getElementById('sched-status-menu');
+    var schedStatusChevron = document.getElementById('sched-status-chevron');
+
+    function closeSchedStatusMenu() {
+        if (!schedStatusMenu) return;
+        schedStatusMenu.classList.add('hidden');
+        if (schedStatusDropdown) schedStatusDropdown.classList.remove('is-open');
+        if (schedStatusChevron) schedStatusChevron.style.transform = '';
+    }
+
+    if (schedStatusTrigger && schedStatusMenu) {
+        schedStatusTrigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var isHidden = schedStatusMenu.classList.contains('hidden');
+            if (isHidden) {
+                if (schedStatusDropdown) schedStatusDropdown.classList.add('is-open');
+                schedStatusMenu.classList.remove('hidden');
+                if (schedStatusChevron) schedStatusChevron.style.transform = 'rotate(180deg)';
+            } else {
+                closeSchedStatusMenu();
+            }
+        });
+        document.addEventListener('click', function (e) {
+            if (schedStatusDropdown && !schedStatusDropdown.contains(e.target)) {
+                closeSchedStatusMenu();
+            }
+        });
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeSchedStatusMenu();
+            if (inputJadwalModal && !inputJadwalModal.classList.contains('hidden')) {
+                closeInputJadwalModal();
+            }
+            if (typeof window.closeArrivalWizardModal === 'function') {
+                var ma = document.getElementById('modal-arrival-wizard');
+                if (ma && !ma.classList.contains('hidden')) {
+                    window.closeArrivalWizardModal();
+                }
+            }
+        }
+    });
+
+    /* ==================== PENCARIAN INSTAN TABEL JADWAL ==================== */
+    var schedSearchInput = document.getElementById('sched-table-search');
+    var schedTbody = document.getElementById('sched-tbody');
+    var schedEmptySearch = document.getElementById('sched-empty-search');
+    var schedEmptySearchMobile = document.getElementById('sched-empty-search-mobile');
+    var schedVisibleCount = document.getElementById('sched-visible-count');
+    var totalSchedulesCount = {{ page_obj.paginator.count|default:0 }};
+    var erpOnlyMode = false;
+
+    function applyUnifiedTableFilter() {
+        var q = (schedSearchInput ? schedSearchInput.value : '').trim().toLowerCase();
+        var allRows = [].slice.call(document.querySelectorAll('.sched-table-row'));
+        var shownTable = 0;
+        var shownMobile = 0;
+        allRows.forEach(function (el) {
+            var isErpRow = el.classList.contains('erp-po-row');
+            var hay = (el.getAttribute('data-search') || '').toLowerCase();
+            var matchQuery = !q || hay.indexOf(q) !== -1;
+            var matchMode = !erpOnlyMode || isErpRow;
+            var visible = matchQuery && matchMode;
+            el.classList.toggle('hidden', !visible);
+            if (visible) {
+                if (el.tagName === 'TR') shownTable++;
+                else shownMobile++;
+            }
+        });
+        if (schedEmptySearch) {
+            schedEmptySearch.classList.toggle('hidden', shownTable > 0 || allRows.length === 0);
+        }
+        if (schedEmptySearchMobile) {
+            schedEmptySearchMobile.classList.toggle('hidden', shownMobile > 0 || allRows.length === 0);
+        }
+        if (schedVisibleCount) {
+            var isMobile = window.innerWidth < 768;
+            var cnt = isMobile ? shownMobile : shownTable;
+            schedVisibleCount.textContent = '(' + cnt + ')';
+        }
+    }
+
+    if (schedSearchInput) {
+        schedSearchInput.addEventListener('input', applyUnifiedTableFilter);
+    }
+
+    /* ==================== GABUNG PO TERBUKA (ERP ConnectServices) KE TABEL UTAMA ==================== */
+    var erpCountBadge = document.getElementById('erp-po-count-badge');
+    var erpRefreshBtn = document.getElementById('btn-erp-po-refresh');
+    var erpRefreshIcon = document.getElementById('erp-po-refresh-icon');
+    var erpRetryBtn = document.getElementById('btn-erp-po-retry');
+    var erpClearFilterBtn = document.getElementById('btn-erp-clear-filter');
+    var erpFilterOnlyBtn = document.getElementById('btn-filter-erp-only');
+    var erpInlineBar = document.getElementById('erp-inline-bar');
+    var erpInlineDot = document.getElementById('erp-inline-dot');
+    var erpInlineMsg = document.getElementById('erp-inline-msg');
+    var schedMobileList = document.getElementById('sched-mobile-list');
+    var currentStatusFilter = "{{ status|default:'' }}";
+
+    var erpUnscheduled = [];
+    var erpLoadingNow = false;
+
+    function escHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtNum(n) {
+        return (Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function setInlineBar(mode, message) {
+        if (!erpInlineBar || !erpInlineMsg) return;
+        if (!mode) {
+            erpInlineBar.classList.add('hidden');
+            return;
+        }
+        erpInlineBar.classList.remove('hidden', 'border-indigo-200', 'bg-indigo-50/70', 'text-indigo-900', 'border-rose-200', 'bg-rose-50/80', 'text-rose-800', 'border-gray-200', 'bg-gray-50', 'text-gray-700');
+        if (erpInlineDot) erpInlineDot.classList.remove('bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'animate-pulse');
+        if (erpRetryBtn) erpRetryBtn.classList.add('hidden');
+        if (erpClearFilterBtn) erpClearFilterBtn.classList.toggle('hidden', !erpOnlyMode);
+
+        if (mode === 'error') {
+            erpInlineBar.classList.add('border-rose-200', 'bg-rose-50/80', 'text-rose-800');
+            if (erpInlineDot) erpInlineDot.classList.add('bg-rose-500');
+            if (erpRetryBtn) erpRetryBtn.classList.remove('hidden');
+        } else if (mode === 'loading') {
+            erpInlineBar.classList.add('border-gray-200', 'bg-gray-50', 'text-gray-700');
+            if (erpInlineDot) erpInlineDot.classList.add('bg-indigo-500', 'animate-pulse');
+        } else {
+            erpInlineBar.classList.add('border-indigo-200', 'bg-indigo-50/70', 'text-indigo-900');
+            if (erpInlineDot) erpInlineDot.classList.add('bg-indigo-500');
+        }
+        erpInlineMsg.textContent = message;
+    }
+
+    function clearSchedErpFields() {
+        var ids = [
+            'sched_erp_po_header_id', 'sched_erp_line_number', 'sched_erp_po_date',
+            'sched_erp_ordered_qty', 'sched_erp_received_qty', 'sched_erp_outstanding_qty',
+            'sched_erp_supplier_name', 'sched_erp_item_code', 'sched_erp_item_description'
+        ];
+        ids.forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        var banner = document.getElementById('sched-erp-banner');
+        if (banner) banner.classList.add('hidden');
+    }
+
+    var btnOpenManual = document.getElementById('btn-open-input-jadwal');
+    if (btnOpenManual) {
+        btnOpenManual.addEventListener('click', clearSchedErpFields);
+    }
+
+    function openScheduleModalFromErp(item) {
+        clearSchedErpFields();
+        var setVal = function (id, val) {
+            var el = document.getElementById(id);
+            if (el) el.value = (val == null ? '' : String(val));
+        };
+        setVal('sched_po_number', item.poNumber);
+        setVal('sched_planned_qty', item.outstandingQuantity || item.planned_qty || '');
+        setVal('sched_erp_po_header_id', item.poHeaderId);
+        setVal('sched_erp_line_number', item.lineNumber);
+        setVal('sched_erp_po_date', item.poDate);
+        setVal('sched_erp_ordered_qty', item.orderedQuantity);
+        setVal('sched_erp_received_qty', item.receivedQuantity);
+        setVal('sched_erp_outstanding_qty', item.outstandingQuantity);
+        setVal('sched_erp_supplier_name', item.supplierName);
+        setVal('sched_erp_item_code', item.itemCode);
+        setVal('sched_erp_item_description', item.itemDescription);
+
+        var matSel = document.getElementById('sched_material_id');
+        if (matSel) {
+            matSel.value = item.matched_material_id ? String(item.matched_material_id) : '';
+            matSel.dispatchEvent(new Event('change'));
+        }
+        var supSel = document.getElementById('sched_supplier_id');
+        if (supSel) {
+            supSel.value = item.matched_supplier_id ? String(item.matched_supplier_id) : '';
+            supSel.removeAttribute('required');
+        }
+
+        var banner = document.getElementById('sched-erp-banner');
+        var meta = document.getElementById('sched-erp-banner-meta');
+        var qtyTxt = document.getElementById('sched-erp-banner-qty');
+        var warn = document.getElementById('sched-erp-banner-warn');
+        if (banner) {
+            banner.classList.remove('hidden');
+            if (meta) meta.textContent = item.poNumber + (item.lineNumber ? ' · Line ' + item.lineNumber : '');
+            if (qtyTxt) {
+                qtyTxt.textContent = 'Order ERP: ' + fmtNum(item.orderedQuantity)
+                    + ' · Sudah Diterima: ' + fmtNum(item.receivedQuantity)
+                    + ' · Sisa (Qty Jadwal): ' + fmtNum(item.outstandingQuantity);
+            }
+            if (warn) {
+                var warns = [];
+                if (!item.matched_material_id) warns.push('Kode barang "' + item.itemCode + '" belum ada di Master Item — pilih item secara manual.');
+                if (!item.matched_supplier_id) warns.push('Supplier "' + item.supplierName + '" belum ada di Master — akan dibuat otomatis saat disimpan.');
+                if (warns.length) {
+                    warn.textContent = warns.join(' ');
+                    warn.classList.remove('hidden');
+                } else {
+                    warn.classList.add('hidden');
+                }
+            }
+        }
+
+        if (inputJadwalModal) {
+            inputJadwalModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function renderErpRowsIntoMainTable() {
+        // Hapus baris ERP sebelumnya sebelum render ulang
+        document.querySelectorAll('.erp-po-row').forEach(function (el) { el.remove(); });
+
+        if (!erpUnscheduled.length) {
+            applyUnifiedTableFilter();
+            return;
+        }
+
+        // Hapus baris kosong bawaan bila sekarang ada baris ERP
+        if (schedTbody) {
+            var emptyTr = schedTbody.querySelector('tr:not(.sched-table-row)');
+            if (emptyTr) emptyTr.classList.add('hidden');
+        }
+
+        erpUnscheduled.forEach(function (it, idx) {
+            var pct = it.orderedQuantity > 0 ? Math.min(100, Math.round((it.receivedQuantity / it.orderedQuantity) * 100)) : 0;
+            var uom = it.matched_material_uom || 'Pcs';
+            var searchHay = [it.poNumber, it.itemDescription, it.itemCode, it.supplierName, it.matched_material_name, 'po erp belum dijadwalkan'].join(' ').toLowerCase();
+            var isGudangRole = {% if user.role == 'gudang' %}true{% else %}false{% endif %};
+            var warnMatCls = isGudangRole
+                ? 'bg-[#33401A] text-[#A4C639]'
+                : 'bg-[#FDE3CF] text-[#EC6426] ring-1 ring-[#EC6426]/35';
+            var erpBadgeCls = isGudangRole
+                ? 'bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60'
+                : 'bg-[#7FA2FE]/18 text-[#2B4CB8] ring-1 ring-[#7FA2FE]/45';
+            var erpUnschedCls = isGudangRole
+                ? 'bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25'
+                : 'bg-[#B282BF]/18 text-[#6E3F7D] ring-1 ring-[#B282BF]/40';
+            var warnMat = !it.matched_material_id
+                ? '<span class="ml-1 inline-flex items-center rounded-full ' + warnMatCls + ' px-1.5 py-0.5 text-[10px] font-bold">Belum di Master</span>'
+                : '';
+
+            // 1. Desktop Table Row (sesuai 5 kolom tabel utama)
+            if (schedTbody) {
+                var tr = document.createElement('tr');
+                tr.className = 'row sched-table-row erp-po-row bg-indigo-50/25 hover:bg-indigo-50/50 shadow-xs hover:shadow-md transition-all duration-200';
+                tr.setAttribute('data-search', searchHay);
+                tr.innerHTML = ''
+                    + '<td class="py-3 px-4 rounded-l-xl border-y border-l border-indigo-100/90 align-middle">'
+                    + '  <div class="font-bold text-gray-900 text-xs sm:text-[13px] leading-snug" title="itemCode: ' + escHtml(it.itemCode) + (it.poHeaderId ? ' · poHeaderId: ' + escHtml(it.poHeaderId) : '') + '">'
+                    +      escHtml(it.itemDescription || it.matched_material_name || it.itemCode) + warnMat
+                    + '  </div>'
+                    + '  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-gray-500">'
+                    + '    <span class="font-mono font-semibold text-indigo-700">' + escHtml(it.poNumber) + (it.lineNumber ? ' (L' + escHtml(it.lineNumber) + ')' : '') + '</span>'
+                    + '    <span class="text-gray-300">&middot;</span>'
+                    + '    <span class="truncate max-w-[220px]" title="supplierName: ' + escHtml(it.supplierName) + '">' + escHtml(it.supplierName) + '</span>'
+                    + '    <span class="text-gray-300">&middot;</span>'
+                    + '    <span class="font-mono text-[10.5px] text-gray-400" title="itemCode">' + escHtml(it.itemCode) + '</span>'
+                    + '  </div>'
+                    + '</td>'
+                    + '<td class="py-3 px-3.5 border-y border-indigo-100/90 align-middle whitespace-nowrap">'
+                    + '  <span class="inline-flex items-center rounded-full ' + erpUnschedCls + ' px-2 py-0.5 text-[10.5px] font-bold">Belum Dijadwalkan</span>'
+                    + (it.poDate ? '  <div class="text-[10.5px] text-gray-400 mt-1">poDate: ' + escHtml(it.poDate) + '</div>' : '')
+                    + '</td>'
+                    + '<td class="py-3 px-3.5 border-y border-indigo-100/90 align-middle min-w-[200px]">'
+                    + '  <div class="space-y-1.5">'
+                    + '    <div class="flex items-baseline justify-between gap-2 text-xs">'
+                    + '      <span class="font-bold text-gray-900 tabular-nums">' + fmtNum(it.receivedQuantity) + ' <span class="font-normal text-gray-400">/ ' + fmtNum(it.orderedQuantity) + ' ' + escHtml(uom) + '</span></span>'
+                    + '      <span class="text-[11px] font-bold tabular-nums text-utama">outstandingQuantity: ' + fmtNum(it.outstandingQuantity) + '</span>'
+                    + '    </div>'
+                    + '    <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">'
+                    + '      <div class="h-full rounded-full bg-utama transition-all duration-300" style="width:' + pct + '%"></div>'
+                    + '    </div>'
+                    + '  </div>'
+                    + '</td>'
+                    + '<td class="py-3 px-3.5 border-y border-indigo-100/90 align-middle text-center whitespace-nowrap">'
+                    + '  <span class="inline-flex items-center gap-1 rounded-full ' + erpBadgeCls + ' px-2.5 py-0.5 text-[11px] font-bold" title="status Oracle">' + escHtml(it.status || 'APPROVED') + '</span>'
+                    + '</td>'
+                    + '<td class="py-3 px-4 rounded-r-xl border-y border-r border-indigo-100/90 align-middle text-right whitespace-nowrap">'
+                    + '  <div class="inline-flex items-center gap-1.5">'
+                    + '    <button type="button" data-erp-idx="' + idx + '" class="btn-erp-schedule inline-flex items-center gap-1 rounded-full bg-utama hover:bg-utama/90 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition active:scale-95 cursor-pointer">Jadwalkan</button>'
+                    + '    <button type="button" data-erp-idx="' + idx + '" class="btn-erp-receive inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-2.5 py-1.5 text-xs font-bold text-gray-700 transition active:scale-95 cursor-pointer">Terima</button>'
+                    + '  </div>'
+                    + '</td>';
+                schedTbody.appendChild(tr);
+            }
+
+            // 2. Mobile Card View
+            if (schedMobileList) {
+                var card = document.createElement('div');
+                card.className = 'row sched-table-row erp-po-row rounded-2xl border border-indigo-200/80 bg-indigo-50/20 p-3.5 shadow-2xs space-y-2.5';
+                card.setAttribute('data-search', searchHay);
+                card.innerHTML = ''
+                    + '<div class="flex items-center justify-between gap-2">'
+                    + '  <span class="font-mono text-xs font-bold text-indigo-700">' + escHtml(it.poNumber) + (it.lineNumber ? ' (L' + escHtml(it.lineNumber) + ')' : '') + '</span>'
+                    + '  <span class="inline-flex items-center rounded-full ' + erpBadgeCls + ' px-2 py-0.5 text-[10px] font-bold">' + escHtml(it.status || 'APPROVED') + ' · Belum Dijadwalkan</span>'
+                    + '</div>'
+                    + '<div>'
+                    + '  <div class="font-bold text-gray-900 text-xs">' + escHtml(it.itemDescription || it.matched_material_name || it.itemCode) + warnMat + '</div>'
+                    + '  <div class="text-[11px] text-gray-500 mt-0.5">' + escHtml(it.supplierName) + ' · <span class="font-mono">' + escHtml(it.itemCode) + '</span></div>'
+                    + (it.poDate ? '  <div class="text-[10.5px] text-gray-400 mt-0.5">poDate: ' + escHtml(it.poDate) + '</div>' : '')
+                    + '</div>'
+                    + '<div class="flex items-center justify-between text-xs pt-1">'
+                    + '  <span class="text-gray-500">receivedQuantity: ' + fmtNum(it.receivedQuantity) + ' / orderedQuantity: ' + fmtNum(it.orderedQuantity) + '</span>'
+                    + '  <span class="font-black text-indigo-700">outstandingQuantity: ' + fmtNum(it.outstandingQuantity) + ' ' + escHtml(uom) + '</span>'
+                    + '</div>'
+                    + '<div class="flex items-center justify-end gap-1.5 pt-2 border-t border-indigo-100">'
+                    + '  <button type="button" data-erp-idx="' + idx + '" class="btn-erp-schedule inline-flex items-center gap-1 rounded-xl bg-utama px-3 py-1.5 text-xs font-bold text-white cursor-pointer">Jadwalkan</button>'
+                    + '  <button type="button" data-erp-idx="' + idx + '" class="btn-erp-receive inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 cursor-pointer">Terima</button>'
+                    + '</div>';
+                schedMobileList.appendChild(card);
+            }
+        });
+
+        document.querySelectorAll('.erp-po-row .btn-erp-schedule').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var item = erpUnscheduled[Number(btn.dataset.erpIdx)];
+                if (item) openScheduleModalFromErp(item);
+            });
+        });
+        document.querySelectorAll('.erp-po-row .btn-erp-receive').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var item = erpUnscheduled[Number(btn.dataset.erpIdx)];
+                if (!item) return;
+                try { sessionStorage.setItem('wms_erp_po_prefill', JSON.stringify(item)); } catch (e) {}
+                window.location.href = "{% url 'receipts.create' %}";
+            });
+        });
+
+        applyUnifiedTableFilter();
+    }
+
+    async function loadErpOutstandingPo(forceRefresh) {
+        if (erpLoadingNow) return;
+        erpLoadingNow = true;
+        if (erpRefreshIcon) erpRefreshIcon.classList.add('animate-spin');
+        if (erpRefreshBtn) erpRefreshBtn.disabled = true;
+        if (forceRefresh) setInlineBar('loading', 'Menyinkronkan Outstanding PO dari server ERP...');
+
+        try {
+            var url = "{% url 'api.erp.outstanding_po' %}" + (forceRefresh ? '?refresh=1' : '');
+            var res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+            var data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error((data && data.error) || ('Gagal memuat data ERP (HTTP ' + res.status + ')'));
+            }
+            var allErp = Array.isArray(data.items) ? data.items : [];
+            // Hanya gabungkan PO ERP yang BELUM ada di jadwal aktif agar tidak ganda
+            erpUnscheduled = allErp.filter(function (it) { return !it.already_scheduled; });
+            if (erpCountBadge) erpCountBadge.textContent = String(erpUnscheduled.length);
+            renderErpRowsIntoMainTable();
+            if (erpOnlyMode) {
+                setInlineBar('info', 'Menampilkan ' + erpUnscheduled.length + ' PO ERP yang belum dijadwalkan (Sinkron: ' + (data.synced_at || '-') + ').');
+            } else if (forceRefresh) {
+                setInlineBar('info', 'Sinkron ERP berhasil: ' + erpUnscheduled.length + ' PO belum dijadwalkan (Update: ' + (data.synced_at || '-') + ').');
+                setTimeout(function () { if (!erpOnlyMode) setInlineBar(null); }, 4000);
+            } else {
+                setInlineBar(null);
+            }
+        } catch (err) {
+            if (forceRefresh || erpOnlyMode) {
+                setInlineBar('error', err.message || 'Server ERP tidak dapat dihubungi.');
+            }
+        } finally {
+            erpLoadingNow = false;
+            if (erpRefreshIcon) erpRefreshIcon.classList.remove('animate-spin');
+            if (erpRefreshBtn) erpRefreshBtn.disabled = false;
+        }
+    }
+
+    if (erpRefreshBtn) erpRefreshBtn.addEventListener('click', function () { loadErpOutstandingPo(true); });
+    if (erpRetryBtn) erpRetryBtn.addEventListener('click', function () { loadErpOutstandingPo(true); });
+    if (erpFilterOnlyBtn) {
+        erpFilterOnlyBtn.addEventListener('click', function () {
+            erpOnlyMode = true;
+            var menu = document.getElementById('sched-status-menu');
+            if (menu) menu.classList.add('hidden');
+            setInlineBar('info', 'Filter aktif: menampilkan PO ERP yang belum dijadwalkan (' + erpUnscheduled.length + ').');
+            applyUnifiedTableFilter();
+        });
+    }
+    if (erpClearFilterBtn) {
+        erpClearFilterBtn.addEventListener('click', function () {
+            erpOnlyMode = false;
+            setInlineBar(null);
+            applyUnifiedTableFilter();
+        });
+    }
+
+    // Muat otomatis PO ERP yang belum dijadwalkan ke tabel utama (kecuali saat filter status spesifik)
+    if (!currentStatusFilter || currentStatusFilter === 'semua') {
+        loadErpOutstandingPo(false);
+    }
+
+})();
+</script>
+{% endblock %}

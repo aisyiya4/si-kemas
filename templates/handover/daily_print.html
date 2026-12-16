@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Rekap Bukti Serah Terima Harian - {{ target_date|date:"d-m-Y" }}</title>
+    <style>
+        :root {
+            --role-color: {{ role_color|default:"#B282BF" }};
+            --role-dark: color-mix(in srgb, {{ role_color|default:"#B282BF" }} 80%, black);
+            --role-hover: color-mix(in srgb, {{ role_color|default:"#B282BF" }} 88%, black);
+            --role-ring: color-mix(in srgb, {{ role_color|default:"#B282BF" }} 20%, transparent);
+            --role-bg-tint: color-mix(in srgb, {{ role_color|default:"#B282BF" }} 4%, #f7f7f9);
+        }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11px;
+            color: #111;
+            margin: 0;
+            padding: 18px;
+            background: var(--role-bg-tint);
+        }
+        .page-container {
+            max-width: 1040px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+            border-radius: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+        }
+        th, td {
+            border: 1px solid #222;
+            padding: 5px 7px;
+            vertical-align: middle;
+        }
+        th {
+            background-color: #f1f1f3;
+            font-weight: bold;
+        }
+        .no-border { border: none !important; }
+        .c { text-align: center; }
+        .r { text-align: right; }
+        .l { text-align: left; }
+        .b { font-weight: bold; }
+        .text-muted { color: #555; }
+        .section-header {
+            background-color: #e5e5e8;
+            font-weight: bold;
+            padding: 5px 8px;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        .stat-card {
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 8px 12px;
+            text-align: center;
+            background: #fafafa;
+            flex: 1;
+        }
+        .stat-num {
+            font-size: 17px;
+            font-weight: bold;
+            color: var(--role-color);
+            margin-top: 2px;
+        }
+        .stat-label {
+            font-size: 10px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        .badge-cocok { background: #d1fae5; color: #065f46; }
+        .badge-selisih { background: #fee2e2; color: #991b1b; }
+        .badge-dikirim { background: #dbeafe; color: #1e40af; }
+        .sig-box {
+            height: 90px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .sig-img {
+            max-height: 80px;
+            max-width: 100%;
+            display: block;
+            margin: 0 auto;
+        }
+        .seal-text {
+            font-family: monospace;
+            font-size: 8.5px;
+            color: #555;
+            word-break: break-all;
+        }
+        .page-break {
+            page-break-before: always;
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 2px dashed #999;
+        }
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            .page-container {
+                max-width: 100%;
+                padding: 0;
+                box-shadow: none;
+                border-radius: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .page-break {
+                border-top: none;
+                margin-top: 0;
+                padding-top: 0;
+            }
+            @page {
+                size: A4 landscape;
+                margin: 8mm 10mm;
+            }
+        }
+        /* Toolbar Kontrol & Filter Modern */
+        .toolbar-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 4px 14px -3px rgba(0, 0, 0, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
+            margin-bottom: 22px;
+            overflow: hidden;
+        }
+        .toolbar-top {
+            background: linear-gradient(135deg, var(--role-color) 0%, var(--role-dark) 100%);
+            color: #ffffff;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .toolbar-heading {
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.3px;
+        }
+        .toolbar-date-badge {
+            font-size: 11px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.16);
+            padding: 3px 10px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .toolbar-body {
+            padding: 14px 18px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .toolbar-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .toolbar-cluster {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .filter-tag {
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .ctrl-input, .ctrl-select {
+            padding: 6px 12px;
+            border-radius: 9999px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            font-size: 12px;
+            color: #1e293b;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+            transition: all 0.2s;
+        }
+        .ctrl-input:focus, .ctrl-select:focus {
+            border-color: var(--role-color);
+            box-shadow: 0 0 0 3px var(--role-ring);
+        }
+        .pill-switch {
+            display: inline-flex;
+            align-items: center;
+            background: #e2e8f0;
+            padding: 3px;
+            border-radius: 9999px;
+            gap: 2px;
+        }
+        .pill-btn {
+            padding: 5px 12px;
+            border-radius: 9999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            text-decoration: none;
+            color: #475569;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .pill-btn:hover {
+            color: #1e293b;
+            background: rgba(255, 255, 255, 0.65);
+        }
+        .pill-btn.active {
+            background: #ffffff;
+            color: var(--role-color);
+            font-weight: 700;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        .circle-action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 16px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            border: none;
+            transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            white-space: nowrap;
+        }
+        .circle-action-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px -1px rgba(0, 0, 0, 0.12);
+        }
+        .circle-action-btn:active {
+            transform: scale(0.97);
+        }
+        .btn-act-print {
+            background: var(--role-color);
+            color: #ffffff;
+        }
+        .btn-act-print:hover {
+            background: var(--role-hover);
+        }
+        .btn-act-excel {
+            background: #10b981;
+            color: #ffffff;
+        }
+        .btn-act-excel:hover {
+            background: #059669;
+        }
+        .btn-act-back {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-act-back:hover {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+        .icon-circle-badge {
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.22);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="page-container">
+    <!-- Toolbar Aksi Ringkas (Tidak Dicetak) -->
+    <div class="no-print" style="margin-bottom: 16px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <a href="{% url 'outbound.index' %}?tab=riwayat"
+                   style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;text-decoration:none;"
+                   title="Kembali ke Riwayat" aria-label="Kembali">
+                    <svg style="width:15px;height:15px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </a>
+                <div class="pill-switch">
+                    <a href="?date={{ date_str }}&mode=rekap{% if selected_status %}&status={{ selected_status }}{% endif %}" class="pill-btn {% if mode == 'rekap' %}active{% endif %}">
+                        <span>Rekap</span>
+                    </a>
+                    <a href="?date={{ date_str }}&mode=lengkap{% if selected_status %}&status={{ selected_status }}{% endif %}" class="pill-btn {% if mode == 'lengkap' %}active{% endif %}">
+                        <span>Lengkap &amp; TTD</span>
+                    </a>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:11.5px;color:#64748b;font-weight:600;">{{ target_date|date:"d M Y" }}</span>
+                <button onclick="window.print()" class="circle-action-btn btn-act-print" title="Cetak dokumen">
+                    <svg style="width:14px;height:14px;flex-shrink:0;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                        <rect x="6" y="14" width="12" height="8" rx="1"/>
+                    </svg>
+                    <span>Cetak</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kop Formulir Resmi -->
+    <table>
+        <tr>
+            <td width="70%" class="c b" style="font-size: 14px; padding: 10px;">
+                BUKTI SERAH TERIMA BARANG
+            </td>
+            <td width="30%" style="padding: 0;">
+                <table style="margin: 0; border: none;">
+                    <tr><td width="42%" class="no-border" style="border-bottom: 1px solid #222; font-size: 9.5px;">Tanggal</td><td class="no-border b" style="border-bottom: 1px solid #222; font-size: 9.5px;">: {{ target_date|date:"d-m-Y" }}</td></tr>
+                    <tr><td class="no-border" style="border-bottom: 1px solid #222; font-size: 9.5px;">Dicetak Oleh</td><td class="no-border" style="border-bottom: 1px solid #222; font-size: 9.5px;">: {{ user.name }}</td></tr>
+                    <tr><td class="no-border" style="font-size: 9.5px;">Waktu Cetak</td><td class="no-border" style="font-size: 9.5px;">: {% now "d/m/Y H:i" %}</td></tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Tabel Rincian Barang & Muatan yang Diserahkan -->
+    <table>
+        <thead>
+            <tr>
+                <th width="4%" class="c">No</th>
+                <th width="18%">No. Permintaan</th>
+                <th width="18%">Barcode Muatan</th>
+                <th width="14%">Kode Barang</th>
+                <th>Nama Barang / Material</th>
+                <th width="10%" class="r">Qty</th>
+                <th width="8%" class="c">Satuan</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for h in handovers %}
+                {% for l in h.lines.all %}
+                <tr>
+                    <td class="c text-muted">{{ forloop.parentloop.counter }}.{{ forloop.counter }}</td>
+                    <td class="b">{{ h.request.request_no }}</td>
+                    <td class="b" style="font-family: monospace;">{{ l.barcode }}</td>
+                    <td>{{ l.material.code }}</td>
+                    <td>{{ l.material.name }}</td>
+                    <td class="r b">{{ l.qty|idnum }}</td>
+                    <td class="c">{{ l.material.uom }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td class="c">{{ forloop.counter }}</td>
+                    <td class="b">{{ h.request.request_no }}</td>
+                    <td colspan="5" class="text-muted">(Belum ada baris muatan)</td>
+                </tr>
+                {% endfor %}
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="c" style="padding: 20px; color: #666;">
+                        Tidak ada bukti serah terima yang tercatat pada tanggal {{ target_date|date:"d-m-Y" }}.
+                    </td>
+                </tr>
+            {% endfor %}
+            {% if handovers %}
+            <tr class="b" style="background-color: #f1f1f3;">
+                <td colspan="5" class="r">TOTAL HARIAN</td>
+                <td class="r">{{ total_expected_qty|idnum }}</td>
+                <td class="c">{{ total_expected_boxes }} Box</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <!-- Kolom Tanda Tangan Pengesahan Harian -->
+    <table style="margin-top: 18px;">
+        <tr class="section-header c">
+            <td width="33.3%">Diserahkan Oleh (Gudang)</td>
+            <td width="33.3%">Diterima Oleh (Produksi)</td>
+            <td width="33.3%">Mengetahui (Kepala Gudang)</td>
+        </tr>
+        <tr>
+            <td class="sig-box">
+                <br><br><br><br>
+                <div class="b">( ............................................ )</div>
+                <div class="text-muted" style="font-size: 9.5px; margin-top: 3px;">Petugas Pengeluaran Gudang</div>
+            </td>
+            <td class="sig-box">
+                <br><br><br><br>
+                <div class="b">( ............................................ )</div>
+                <div class="text-muted" style="font-size: 9.5px; margin-top: 3px;">Petugas Penerima Produksi</div>
+            </td>
+            <td class="sig-box">
+                <br><br><br><br>
+                <div class="b">( ............................................ )</div>
+                <div class="text-muted" style="font-size: 9.5px; margin-top: 3px;">Supervisor / Kepala Gudang</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- LEMBAR LENGKAP BUKTI SERAH TERIMA DENGAN TTD DIGITAL & SEGEL (Jika Mode Lengkap) -->
+    {% if mode == 'lengkap' and handovers %}
+        {% for h in handovers %}
+        <div class="page-break" style="margin-top: 15px;">
+            <!-- Kop Dokumen Resmi: PT. Santos Jaya Abadi -->
+            <table class="table" style="margin-bottom: 4px;">
+                <tr>
+                    <td width="30%" class="c" style="padding: 10px 8px; vertical-align: middle;">
+                        <div style="font-size: 13px; font-weight: bold; letter-spacing: 0.5px;">PT. SANTOS JAYA ABADI</div>
+                        <div style="font-size: 10.5px; margin-top: 2px;">Sukodono</div>
+                    </td>
+                    <td width="42%" class="c" style="padding: 8px; vertical-align: middle;">
+                        <div style="font-size: 14px; font-weight: bold; letter-spacing: 1px;">FORM</div>
+                        <div style="font-size: 17px; font-weight: bold; margin-top: 4px;">Bon Bahan Packing</div>
+                    </td>
+                    <td width="28%" style="padding: 0; vertical-align: top;">
+                        <table style="width: 100%; border-collapse: collapse; margin: 0; font-size: 10px;">
+                            <tr>
+                                <td style="border: none; border-bottom: 1px solid #222; border-right: 1px solid #222; padding: 3px 6px; width: 45%;">No. Dokumen</td>
+                                <td style="border: none; border-bottom: 1px solid #222; padding: 3px 6px;">: QF/SCM/FGW/011</td>
+                            </tr>
+                            <tr>
+                                <td style="border: none; border-bottom: 1px solid #222; border-right: 1px solid #222; padding: 3px 6px;">Rev. No.</td>
+                                <td style="border: none; border-bottom: 1px solid #222; padding: 3px 6px;">: 01</td>
+                            </tr>
+                            <tr>
+                                <td style="border: none; border-bottom: 1px solid #222; border-right: 1px solid #222; padding: 3px 6px;">Halaman</td>
+                                <td style="border: none; border-bottom: 1px solid #222; padding: 3px 6px;">: 1/1</td>
+                            </tr>
+                            <tr>
+                                <td style="border: none; border-right: 1px solid #222; padding: 3px 6px;">Berlaku Tgl.</td>
+                                <td style="border: none; padding: 3px 6px;">: 13/03/2015</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- Baris Informasi: Bagian, No, Tanggal -->
+            <table style="width: 100%; border: none; margin: 3px 0 5px 0; font-size: 11px; font-weight: bold;">
+                <tr>
+                    <td style="border: none; padding: 2px; text-align: left;">
+                        Bagian : <span style="font-weight: normal;">{{ h.request.department|default:"Packing 2" }}</span>
+                    </td>
+                    <td style="border: none; padding: 2px; text-align: right;">
+                        No : <span style="font-family: monospace; font-weight: bold;">{{ h.request.request_no|default:h.number }}</span>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                        Tanggal : <span style="font-weight: bold;">{{ h.created_at|date:"d-m-Y" }}</span>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- Tabel Daftar Bahan Packing -->
+            <table class="table" style="margin-bottom: 6px;">
+                <thead>
+                    <tr style="background: #f1f1f3; font-weight: bold; font-size: 11px;">
+                        <th width="5%" class="c">No</th>
+                        <th width="32%" style="text-align: left; padding-left: 8px;">Nama Bahan</th>
+                        <th width="22%" style="text-align: left; padding-left: 8px;">Supplier</th>
+                        <th width="8%" class="c">UoM</th>
+                        <th width="18%" class="c">No. Batch</th>
+                        <th width="15%" class="r" style="padding-right: 8px;">Jumlah</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in h.lines.all %}
+                    <tr>
+                        <td class="c">{{ forloop.counter }}</td>
+                        <td class="b" style="padding-left: 8px;">{{ l.material.name }}</td>
+                        <td style="padding-left: 8px;">{{ l.box.receipt.supplier.name|default:"-" }}</td>
+                        <td class="c">{{ l.material.uom }}</td>
+                        <td class="c font-mono" style="font-family: monospace;">{{ l.box.batch_no|default:"-" }}</td>
+                        <td class="r b" style="padding-right: 8px;">{{ l.qty|idnum }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="c" style="padding: 12px; color: #888;">Tidak ada data bahan packing.</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="b" style="background: #fafafa;">
+                        <td colspan="5" class="r" style="padding-right: 12px; font-size: 11px;">TOTAL</td>
+                        <td class="r b" style="padding-right: 8px; font-size: 11px;">{{ h.expected_qty|idnum }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Bagian Bawah: Tanda Tangan 3 Kolom, Catatan, dan Checklist Fisik -->
+            <table style="width: 100%; border: none; margin-top: 5px; border-collapse: collapse;">
+                <tr>
+                    <!-- Kolom Kiri: Tanda Tangan 3 Pihak & Catatan -->
+                    <td style="width: 53%; vertical-align: top; border: none; padding: 0 8px 0 0;">
+                        <table class="table" style="width: 100%; margin-bottom: 0;">
+                            <tr class="c b" style="background: #f1f1f3; font-size: 10.5px;">
+                                <td width="33.3%">Mengetahui</td>
+                                <td width="33.3%">Gudang Packing</td>
+                                <td width="33.3%">Penerima</td>
+                            </tr>
+                            <tr>
+                                <td style="height: 65px; vertical-align: middle; text-align: center; padding: 4px;">
+                                    {% if spv_user and spv_user.signature %}
+                                        <img src="{{ spv_user.signature.url }}" alt="TTD SPV" style="max-height: 58px; max-width: 90px; margin: 0 auto; display: block; object-fit: contain;">
+                                    {% else %}
+                                        <div style="height: 55px;"></div>
+                                    {% endif %}
+                                </td>
+                                <td style="height: 65px; vertical-align: middle; text-align: center; padding: 4px;">
+                                    {% if h.sender_signature and h.sender_signature != 'SYSTEM' %}
+                                        <img src="{{ h.sender_signature }}" alt="TTD Gudang" style="max-height: 58px; max-width: 90px; margin: 0 auto; display: block; object-fit: contain;">
+                                    {% elif h.sender and h.sender.signature %}
+                                        <img src="{{ h.sender.signature.url }}" alt="TTD Gudang" style="max-height: 58px; max-width: 90px; margin: 0 auto; display: block; object-fit: contain;">
+                                    {% else %}
+                                        <div style="height: 55px;"></div>
+                                    {% endif %}
+                                </td>
+                                <td style="height: 65px; vertical-align: middle; text-align: center; padding: 4px;">
+                                    {% if h.receiver_signature and h.receiver_signature != 'SYSTEM' %}
+                                        <img src="{{ h.receiver_signature }}" alt="TTD Penerima" style="max-height: 58px; max-width: 90px; margin: 0 auto; display: block; object-fit: contain;">
+                                    {% elif h.receiver and h.receiver.signature %}
+                                        <img src="{{ h.receiver.signature.url }}" alt="TTD Penerima" style="max-height: 58px; max-width: 90px; margin: 0 auto; display: block; object-fit: contain;">
+                                    {% else %}
+                                        <div style="height: 55px;"></div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr class="c" style="font-size: 10px;">
+                                <td style="padding: 4px 2px;">
+                                    <div style="font-weight: bold;">WH SPV</div>
+                                    <div style="margin-top: 2px;">( {% firstof spv_user.name '.....................' %} )</div>
+                                </td>
+                                <td style="padding: 4px 2px;">
+                                    <div style="font-weight: bold;">WH Admin</div>
+                                    <div style="margin-top: 2px;">( {% firstof h.sender.name h.sender_name '.....................' %} )</div>
+                                </td>
+                                <td style="padding: 4px 2px;">
+                                    <div style="font-weight: bold;">Produksi</div>
+                                    <div style="margin-top: 2px;">( {% firstof h.receiver.name h.receiver_name h.request.requested_by.name '.....................' %} )</div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- Kotak Catatan Sesuai Format Bon -->
+                        <div style="border: 1px solid #222; padding: 4px 6px; margin-top: 6px; min-height: 48px; font-size: 10.5px;">
+                            <b>Catatan :</b>
+                            <div style="margin-top: 2px; color: #222;">
+                                {{ h.receiver_note|default:h.request.notes|default:"-" }}
+                            </div>
+                        </div>
+                    </td>
+
+                    <!-- Kolom Kanan: Checklist Fisik Sesuai Bon -->
+                    <td style="width: 47%; vertical-align: top; border: none; padding: 0 0 0 8px;">
+                        <table class="table" style="width: 100%; font-size: 10px; margin-bottom: 0;">
+                            <thead>
+                                <tr class="c b" style="background: #f1f1f3;">
+                                    <th colspan="3" style="padding: 3px; font-size: 10.5px;">Checklist</th>
+                                </tr>
+                                <tr class="c b" style="background: #f9f9f9;">
+                                    <th style="width: 28px; padding: 3px;">No.</th>
+                                    <th style="padding: 3px 6px; text-align: left;">Kondisi</th>
+                                    <th style="width: 42px; padding: 3px;">Ket.</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="c">1</td>
+                                    <td style="padding: 3px 6px;">Tidak terdapat cacat</td>
+                                    <td class="c" style="font-weight: bold; font-size: 13px; {% if h.chk_no_defect %}color: #166534;">&#10003;{% elif h.checklist_checked_at %}color: #991b1b;">&#10007;{% else %}">&nbsp;{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td class="c">2</td>
+                                    <td style="padding: 3px 6px;">Jumlah fisik sesuai</td>
+                                    <td class="c" style="font-weight: bold; font-size: 13px; {% if h.chk_qty_match %}color: #166534;">&#10003;{% elif h.checklist_checked_at %}color: #991b1b;">&#10007;{% else %}">&nbsp;{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td class="c">3</td>
+                                    <td style="padding: 3px 6px;">Tidak ditemukannya hama</td>
+                                    <td class="c" style="font-weight: bold; font-size: 13px; {% if h.chk_no_pest %}color: #166534;">&#10003;{% elif h.checklist_checked_at %}color: #991b1b;">&#10007;{% else %}">&nbsp;{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td class="c">4</td>
+                                    <td style="padding: 3px 6px;">Barang bersih dari kotoran dan najis</td>
+                                    <td class="c" style="font-weight: bold; font-size: 13px; {% if h.chk_clean_halal %}color: #166534;">&#10003;{% elif h.checklist_checked_at %}color: #991b1b;">&#10007;{% else %}">&nbsp;{% endif %}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div style="font-size: 9px; margin-top: 3px; line-height: 1.3; color: #333;">
+                            Beri centang : (&radic;) bila sesuai<br>
+                            Beri silang &nbsp;: (&times;) bila tidak sesuai
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+</div>
+
+</body>
+</html>
+

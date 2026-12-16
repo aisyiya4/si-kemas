@@ -1,0 +1,741 @@
+{% comment %}
+    Komponen scan barcode global (Scan Gun Fisik + Kamera Full-Screen + Fallback Foto HTTP).
+    Dipasang sekali di templates/base.html.
+
+    Atribut yang dikenali pada <input>:
+      data-scan="plain|box|pallet" -> tambah tombol scan barcode. "box"/"pallet" juga menampilkan info isi muatan/palet.
+      data-scan-continuous       -> kamera tetap terbuka, scan beruntun (Mode Continuous Scan).
+      data-scan-submit           -> form dikirim otomatis setelah scan kamera.
+{% endcomment %}
+<style>
+@keyframes wms-scan-laser {
+    0%, 100% { top: 12%; opacity: .95; }
+    50%      { top: 84%; opacity: 1; }
+}
+#scanModal #scanReader {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    background: #0b0f14;
+}
+#scanModal #scanReader video {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+}
+#scanModal #scanReader #qr-shaded-region,
+#scanModal #scanReader img {
+    display: none !important;
+}
+.wms-scan-viewfinder {
+    box-shadow: 0 0 0 9999px rgba(8, 12, 18, 0.56);
+}
+.wms-scan-laser-line {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 2.5px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, #A4C639 18%, #DAF561 50%, #A4C639 82%, transparent);
+    box-shadow: 0 0 12px 2px rgba(164, 198, 57, 0.75);
+    animation: wms-scan-laser 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .wms-scan-laser-line { animation: none; top: 50%; }
+}
+</style>
+
+<!-- Full-Screen Immersive Barcode Scanner Modal (Gaya Referensi 2) -->
+<div id="scanModal" class="fixed inset-0 z-[150] hidden flex-col bg-black text-white select-none overflow-hidden" role="dialog" aria-modal="true" aria-label="Scan Barcode">
+    <!-- Live Camera Feed (terisolasi di layer background agar inline style html5-qrcode tidak mendorong UI) -->
+    <div class="absolute inset-0 z-0 overflow-hidden bg-[#0b0f14]">
+        <div id="scanReader"></div>
+    </div>
+
+    <!-- Top Floating Bar -->
+    <div class="relative z-20 flex items-center justify-between px-4 pt-4 pb-2 sm:px-6 sm:pt-5">
+        <button type="button" id="scanClose"
+                class="grid h-10 w-10 place-items-center rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white hover:bg-black/70 active:scale-95 transition cursor-pointer"
+                title="Tutup Kamera (Esc)" aria-label="Tutup Kamera">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </button>
+
+        <div class="text-center">
+            <div class="text-sm font-extrabold tracking-tight text-white drop-shadow-xs">Scan Barcode</div>
+            <div id="scanModeBadge" class="hidden mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#A4C639]/25 border border-[#A4C639]/50 px-2 py-0.5 text-[10px] font-bold text-[#DAF561]">
+                <span class="h-1.5 w-1.5 rounded-full bg-[#DAF561] animate-pulse"></span>
+                <span>Scan Beruntun</span>
+            </div>
+        </div>
+
+        <label for="scanGalleryFallback" id="scanGalleryBtn"
+               class="grid h-10 w-10 place-items-center rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white hover:bg-black/70 active:scale-95 transition cursor-pointer"
+               title="Pilih Foto dari Galeri" aria-label="Pilih Foto dari Galeri">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="3"/>
+                <circle cx="8.5" cy="10" r="1.5"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="m21 16-5-5-4 4-2-2-4 4"/>
+            </svg>
+        </label>
+    </div>
+
+    <!-- Center Viewfinder Frame + Laser Line -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pointer-events-none">
+        <div class="wms-scan-viewfinder relative w-[270px] h-[180px] sm:w-[320px] sm:h-[200px] rounded-3xl flex items-center justify-center">
+            <!-- 4 Sudut Viewfinder -->
+            <span class="absolute -top-0.5 -left-0.5 h-8 w-8 rounded-tl-3xl border-t-[3.5px] border-l-[3.5px] border-white"></span>
+            <span class="absolute -top-0.5 -right-0.5 h-8 w-8 rounded-tr-3xl border-t-[3.5px] border-r-[3.5px] border-white"></span>
+            <span class="absolute -bottom-0.5 -left-0.5 h-8 w-8 rounded-bl-3xl border-b-[3.5px] border-l-[3.5px] border-white"></span>
+            <span class="absolute -bottom-0.5 -right-0.5 h-8 w-8 rounded-br-3xl border-b-[3.5px] border-r-[3.5px] border-white"></span>
+            <!-- Garis Laser Animasi -->
+            <div class="wms-scan-laser-line"></div>
+
+            <!-- Tombol Foto Kamera Langsung (muncul otomatis di mode HTTP non-HTTPS agar 100% jalan di iOS Safari) -->
+            <label for="scanFileFallback" id="scanHttpCaptureBtn"
+                   class="hidden pointer-events-auto relative z-20 inline-flex items-center gap-2 rounded-full bg-[#A4C639] text-[#33401A] px-5 py-2.5 text-xs font-extrabold shadow-xl active:scale-95 transition cursor-pointer">
+                <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>Ambil Foto Barcode</span>
+            </label>
+        </div>
+
+        <!-- Floating Controls: Flash & Zoom (otomatis tampil jika kamera mendukung) -->
+        <div class="pointer-events-auto mt-6 flex items-center justify-center gap-3 w-full max-w-[320px]">
+            <button type="button" id="scanTorchBtn"
+                    class="hidden grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/70 active:scale-95 transition cursor-pointer"
+                    title="Nyalakan / Matikan Senter" aria-label="Senter Kamera">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>
+                </svg>
+            </button>
+
+            <div id="scanZoomWrap" class="hidden flex-1 flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-3 py-2">
+                <span class="text-xs font-bold text-white/80">−</span>
+                <input type="range" id="scanZoomRange" min="1" max="3" step="0.1" value="1"
+                       class="flex-1 h-1.5 accent-[#A4C639] cursor-pointer">
+                <span class="text-xs font-bold text-white/80">+</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Bottom Result Sheet -->
+    <div class="relative z-20 px-3 pb-3 sm:px-5 sm:pb-5 max-w-md w-full mx-auto">
+        <!-- Pill Status Melayang di Atas Sheet -->
+        <div class="flex justify-center -mb-3 relative z-10">
+            <span id="scanResultPill" class="inline-flex items-center gap-1.5 rounded-full bg-[#33401A] border border-[#A4C639]/50 px-3.5 py-1 text-[11px] font-extrabold text-[#F4F8E9] shadow-md transition-all">
+                <span class="h-2 w-2 rounded-full bg-[#A4C639] animate-pulse"></span>
+                <span id="scanResultPillText">Siap memindai</span>
+            </span>
+        </div>
+
+        <div class="rounded-[24px] bg-white text-gray-900 px-4 pt-5 pb-3.5 shadow-2xl border border-utama/15 space-y-2.5">
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                    <div id="scanResultCode" class="font-mono text-sm font-black tracking-tight text-gray-900 truncate hidden"></div>
+                    <p id="scanMsg" class="text-xs font-medium text-gray-600 leading-snug">Arahkan kamera ke barcode di dalam kotak bidik.</p>
+                </div>
+                <button type="button" id="scanExitBottom"
+                        class="shrink-0 rounded-full bg-utama px-4 py-1.5 text-xs font-extrabold shadow-2xs active:scale-95 transition cursor-pointer"
+                        style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="file" id="scanFileFallback" accept="image/*" capture="environment" class="sr-only" aria-hidden="true">
+<input type="file" id="scanGalleryFallback" accept="image/*" class="sr-only" aria-hidden="true">
+<div id="scanFileReader" class="sr-only" aria-hidden="true"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+    const modal = document.getElementById('scanModal');
+    const msg = document.getElementById('scanMsg');
+    const modeBadge = document.getElementById('scanModeBadge');
+    const resultPill = document.getElementById('scanResultPill');
+    const resultPillText = document.getElementById('scanResultPillText');
+    const resultCode = document.getElementById('scanResultCode');
+    const torchBtn = document.getElementById('scanTorchBtn');
+    const zoomWrap = document.getElementById('scanZoomWrap');
+    const zoomRange = document.getElementById('scanZoomRange');
+    const galleryBtn = document.getElementById('scanGalleryBtn');
+    const httpCaptureBtn = document.getElementById('scanHttpCaptureBtn');
+    const fileInput = document.getElementById('scanFileFallback');
+    const galleryInput = document.getElementById('scanGalleryFallback');
+
+    let scanner = null, last = { text: '', at: 0 };
+    let pendingFileCb = null, activeCameraCb = null, activeKeepOpen = false;
+    let torchOn = false, activeTrack = null;
+    let audioCtx = null;
+
+    // WebAudio Beep Ringan untuk Feedback Scan Gun & Kamera
+    window.WMS_BEEP = function (ok = true) {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = ok ? 'sine' : 'sawtooth';
+            osc.frequency.setValueAtTime(ok ? 940 : 280, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.008, audioCtx.currentTime + (ok ? 0.09 : 0.18));
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + (ok ? 0.09 : 0.18));
+        } catch (e) {}
+    };
+
+    function notifyScan(kind, text) {
+        if (window.WMS && typeof window.WMS.toast === 'function') {
+            window.WMS.toast(kind, text);
+        } else {
+            alert(text);
+        }
+    }
+
+    function setResultStatus(state, title, codeText, subtitle) {
+        if (resultPillText) resultPillText.textContent = title;
+        if (resultPill) {
+            if (state === 'ok') {
+                resultPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#2D7766] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-md transition-all';
+            } else if (state === 'err') {
+                resultPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#EC6426] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-md transition-all';
+            } else {
+                resultPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#33401A] border border-[#A4C639]/50 px-3.5 py-1 text-[11px] font-extrabold text-[#F4F8E9] shadow-md transition-all';
+            }
+        }
+        if (resultCode) {
+            if (codeText) {
+                resultCode.textContent = codeText;
+                resultCode.classList.remove('hidden');
+            } else {
+                resultCode.textContent = '';
+                resultCode.classList.add('hidden');
+            }
+        }
+        if (msg && subtitle) msg.textContent = subtitle;
+    }
+
+    function setupTrackControls() {
+        torchOn = false;
+        activeTrack = null;
+        if (torchBtn) {
+            torchBtn.classList.add('hidden');
+            torchBtn.classList.remove('bg-[#F8A91F]', 'text-[#3B2A22]');
+        }
+        if (zoomWrap) zoomWrap.classList.add('hidden');
+
+        try {
+            const video = modal.querySelector('#scanReader video');
+            if (video) {
+                video.setAttribute('playsinline', 'true');
+                video.muted = true;
+                if (video.paused) video.play().catch(() => {});
+            }
+            const stream = video && video.srcObject;
+            const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+            if (!track || typeof track.getCapabilities !== 'function') return;
+            activeTrack = track;
+            const caps = track.getCapabilities();
+            if (caps && caps.torch && torchBtn) {
+                torchBtn.classList.remove('hidden');
+            }
+            if (caps && caps.zoom && zoomWrap && zoomRange) {
+                zoomRange.min = caps.zoom.min || 1;
+                zoomRange.max = Math.min(caps.zoom.max || 3, 5);
+                zoomRange.step = caps.zoom.step || 0.1;
+                zoomRange.value = caps.zoom.min || 1;
+                zoomWrap.classList.remove('hidden');
+            }
+        } catch (e) {}
+    }
+
+    if (torchBtn) {
+        torchBtn.addEventListener('click', async function () {
+            if (!activeTrack) return;
+            torchOn = !torchOn;
+            try {
+                await activeTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+                torchBtn.classList.toggle('bg-[#F8A91F]', torchOn);
+                torchBtn.classList.toggle('text-[#3B2A22]', torchOn);
+            } catch (e) {
+                torchOn = false;
+            }
+        });
+    }
+
+    if (zoomRange) {
+        zoomRange.addEventListener('input', async function () {
+            if (!activeTrack) return;
+            try {
+                await activeTrack.applyConstraints({ advanced: [{ zoom: parseFloat(this.value) }] });
+            } catch (e) {}
+        });
+    }
+
+    // =========================================================================
+    // MULTI-PASS SMART PHOTO DECODER (Optimal untuk foto 12MP iOS & Android)
+    // 1. Downscale agar tidak memicu batas memori Canvas iOS & mengurangi noise
+    // 2. Uji Full Frame -> Center Crop 65% -> Tight Crop 42% -> High Contrast -> Rotate 90°
+    // 3. Engine: jsQR (instan untuk QR SI-KEMAS) -> Native BarcodeDetector -> Html5Qrcode (1D/2D)
+    // =========================================================================
+    function getSupportedFormats() {
+        if (typeof Html5QrcodeSupportedFormats === 'undefined') return undefined;
+        const F = Html5QrcodeSupportedFormats;
+        return [
+            F.QR_CODE, F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8,
+            F.UPC_A, F.UPC_E, F.ITF, F.CODABAR, F.DATA_MATRIX
+        ].filter(v => v !== undefined);
+    }
+
+    async function loadBitmapOrImage(file) {
+        if (typeof createImageBitmap === 'function') {
+            try {
+                const bmp = await createImageBitmap(file);
+                return { source: bmp, width: bmp.width, height: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+            } catch (e) {}
+        }
+        return await new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => resolve({
+                source: img,
+                width: img.naturalWidth || img.width,
+                height: img.naturalHeight || img.height,
+                cleanup: () => URL.revokeObjectURL(url)
+            });
+            img.onerror = err => { URL.revokeObjectURL(url); reject(err); };
+            img.src = url;
+        });
+    }
+
+    function renderPassToCanvas(loaded, opts) {
+        const { cropRatio = 1, maxDim = 1280, rotate90 = false, highContrast = false } = opts;
+        const srcW = loaded.width;
+        const srcH = loaded.height;
+        const cropW = Math.max(1, Math.round(srcW * cropRatio));
+        const cropH = Math.max(1, Math.round(srcH * cropRatio));
+        const sx = Math.floor((srcW - cropW) / 2);
+        const sy = Math.floor((srcH - cropH) / 2);
+
+        const scale = Math.min(1, maxDim / Math.max(cropW, cropH));
+        const drawW = Math.max(1, Math.round(cropW * scale));
+        const drawH = Math.max(1, Math.round(cropH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = rotate90 ? drawH : drawW;
+        canvas.height = rotate90 ? drawW : drawH;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (rotate90) {
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(Math.PI / 2);
+            ctx.drawImage(loaded.source, sx, sy, cropW, cropH, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+        } else {
+            ctx.drawImage(loaded.source, sx, sy, cropW, cropH, 0, 0, drawW, drawH);
+        }
+
+        if (highContrast) {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.85 + 128));
+                d[i] = d[i + 1] = d[i + 2] = boosted;
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+        return canvas;
+    }
+
+    function canvasToFile(canvas, name) {
+        return new Promise(resolve => {
+            canvas.toBlob(blob => {
+                if (!blob) return resolve(null);
+                try {
+                    resolve(new File([blob], name, { type: 'image/jpeg' }));
+                } catch (e) {
+                    blob.name = name;
+                    resolve(blob);
+                }
+            }, 'image/jpeg', 0.92);
+        });
+    }
+
+    async function tryFastCanvasDecoders(canvas, nativeDetector) {
+        // 1. jsQR — super cepat & sangat andal untuk label QR SI-KEMAS di iOS Safari
+        if (typeof jsQR === 'function') {
+            try {
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const qr = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+                if (qr && qr.data && qr.data.trim()) return qr.data.trim();
+            } catch (e) {}
+        }
+        // 2. Native BarcodeDetector (Chrome Android / Edge / perangkat yang mendukung)
+        if (nativeDetector) {
+            try {
+                const hits = await nativeDetector.detect(canvas);
+                if (hits && hits.length && hits[0].rawValue) return String(hits[0].rawValue).trim();
+            } catch (e) {}
+        }
+        return null;
+    }
+
+    async function decodeImageFile(file) {
+        let nativeDetector = null;
+        if ('BarcodeDetector' in window) {
+            try {
+                nativeDetector = new window.BarcodeDetector({
+                    formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix']
+                });
+            } catch (e) {
+                try { nativeDetector = new window.BarcodeDetector(); } catch (e2) {}
+            }
+        }
+
+        const loaded = await loadBitmapOrImage(file);
+        const passes = [
+            { cropRatio: 1.0,  maxDim: 1280, rotate90: false, highContrast: false },
+            { cropRatio: 0.65, maxDim: 1024, rotate90: false, highContrast: false },
+            { cropRatio: 0.42, maxDim: 900,  rotate90: false, highContrast: false },
+            { cropRatio: 0.65, maxDim: 1024, rotate90: false, highContrast: true  },
+            { cropRatio: 1.0,  maxDim: 1100, rotate90: true,  highContrast: false }
+        ];
+
+        const zxingFallbackBlobs = [];
+        try {
+            // Tahap A: jsQR + Native BarcodeDetector (sangat cepat, < 150ms total)
+            for (let i = 0; i < passes.length; i++) {
+                const canvas = renderPassToCanvas(loaded, passes[i]);
+                if (!canvas) continue;
+                try {
+                    const hit = await tryFastCanvasDecoders(canvas, nativeDetector);
+                    if (hit) return hit;
+                    // Simpan 3 kandidat terbaik (full, center crop, rotated) untuk fallback 1D ZXing
+                    if (i === 0 || i === 1 || i === 4) {
+                        const f = await canvasToFile(canvas, 'scan-pass-' + i + '.jpg');
+                        if (f) zxingFallbackBlobs.push(f);
+                    }
+                } finally {
+                    canvas.width = 0;
+                    canvas.height = 0;
+                }
+            }
+        } finally {
+            loaded.cleanup();
+        }
+
+        // Tahap B: Fallback Html5Qrcode / ZXing untuk barcode 1D (Code 128, EAN, Code 39) pada gambar yang sudah di-downscale
+        if (typeof Html5Qrcode !== 'undefined') {
+            const formats = getSupportedFormats();
+            const fileScanner = formats
+                ? new Html5Qrcode('scanFileReader', { formatsToSupport: formats, verbose: false })
+                : new Html5Qrcode('scanFileReader', { verbose: false });
+            try {
+                for (const candidate of zxingFallbackBlobs) {
+                    try {
+                        const decoded = await fileScanner.scanFile(candidate, false);
+                        if (decoded && String(decoded).trim()) return String(decoded).trim();
+                    } catch (e) {}
+                }
+                // Upaya terakhir: file asli apa adanya
+                try {
+                    const decoded = await fileScanner.scanFile(file, false);
+                    if (decoded && String(decoded).trim()) return String(decoded).trim();
+                } catch (e) {}
+            } finally {
+                try { fileScanner.clear(); } catch (e) {}
+            }
+        }
+        return null;
+    }
+
+    async function handleCapturedFile() {
+        const file = this.files && this.files[0];
+        const cb = pendingFileCb || activeCameraCb;
+        pendingFileCb = null;
+        this.value = '';
+        if (!file || !cb) return;
+
+        setResultStatus('idle', 'Membaca barcode…', '', 'Sedang memproses foto barcode.');
+        try {
+            const decoded = await decodeImageFile(file);
+            if (!decoded) throw new Error('No barcode detected');
+            if (navigator.vibrate) navigator.vibrate(60);
+            window.WMS_BEEP(true);
+            cb(decoded);
+            if (activeKeepOpen) {
+                setResultStatus('ok', '✓ Barcode terbaca', decoded, 'Ketuk Ambil Foto untuk scan berikutnya.');
+            } else {
+                setResultStatus('ok', '✓ Barcode terbaca', decoded, 'Berhasil dibaca!');
+                setTimeout(stop, 320);
+            }
+        } catch (err) {
+            console.warn('[WMS Scanner] Gagal membaca foto:', err);
+            window.WMS_BEEP(false);
+            setResultStatus('err', 'Gagal membaca', '', 'Barcode tidak terbaca. Pastikan QR/barcode terang, tidak blur, dan memenuhi tengah foto.');
+        }
+    }
+
+    if (fileInput) fileInput.addEventListener('change', handleCapturedFile);
+    if (galleryInput) galleryInput.addEventListener('change', handleCapturedFile);
+
+    async function stop() {
+        activeTrack = null;
+        torchOn = false;
+        activeCameraCb = null;
+        if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (e) {} scanner = null; }
+        modal.classList.replace('flex', 'hidden');
+    }
+    const closeBtn = document.getElementById('scanClose');
+    const exitBottomBtn = document.getElementById('scanExitBottom');
+    if (closeBtn) closeBtn.onclick = stop;
+    if (exitBottomBtn) exitBottomBtn.onclick = stop;
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            stop();
+        }
+    });
+
+    /** Buka kamera Full-Screen. cb(text) dipanggil tiap barcode terbaca. */
+    window.openScanner = function (cb, opts = {}) {
+        if (typeof Html5Qrcode === 'undefined' && typeof jsQR === 'undefined') {
+            notifyScan('danger', 'Library scanner belum termuat. Periksa koneksi internet.');
+            return;
+        }
+        activeCameraCb = cb;
+        activeKeepOpen = Boolean(opts.keepOpen);
+        if (modeBadge) modeBadge.classList.toggle('hidden', !activeKeepOpen);
+        if (exitBottomBtn) exitBottomBtn.textContent = activeKeepOpen ? 'Selesai' : 'Tutup';
+        if (httpCaptureBtn) httpCaptureBtn.classList.add('hidden');
+        modal.classList.replace('hidden', 'flex');
+
+        // Mode HTTP (non-HTTPS) di HP: tampilkan layar scanner + tombol native Ambil Foto (100% jalan di iOS Safari)
+        if (!window.isSecureContext || !navigator.mediaDevices) {
+            if (httpCaptureBtn) httpCaptureBtn.classList.remove('hidden');
+            setResultStatus('idle', 'Mode Foto (HTTP)', '', 'Ketuk "Ambil Foto Barcode" di tengah untuk membuka kamera HP.');
+            return;
+        }
+
+        setResultStatus('idle', 'Siap memindai', '', 'Arahkan kamera ke barcode di dalam kotak bidik.');
+
+        const formats = getSupportedFormats();
+        scanner = new Html5Qrcode('scanReader', {
+            formatsToSupport: formats,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+            verbose: false
+        });
+        scanner.start(
+            { facingMode: 'environment' },
+            {
+                fps: 12,
+                qrbox: (viewfinderWidth, viewfinderHeight) => {
+                    const edge = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
+                    return { width: Math.max(200, edge), height: Math.max(160, edge) };
+                },
+                disableFlip: false
+            },
+            text => {
+                const now = Date.now();
+                if (text === last.text && now - last.at < 2000) return;
+                last = { text, at: now };
+                if (navigator.vibrate) navigator.vibrate(60);
+                window.WMS_BEEP(true);
+                cb(text);
+                if (activeKeepOpen) {
+                    setResultStatus('ok', '✓ Barcode terbaca', text, 'Lanjut arahkan ke barcode berikutnya.');
+                } else {
+                    setResultStatus('ok', '✓ Barcode terbaca', text, 'Memproses…');
+                    setTimeout(stop, 260);
+                }
+            },
+            () => {}
+        ).then(() => {
+            setTimeout(setupTrackControls, 350);
+        }).catch(err => {
+            if (httpCaptureBtn) httpCaptureBtn.classList.remove('hidden');
+            setResultStatus('err', 'Kamera diblokir', '', 'Ketuk "Ambil Foto Barcode" di tengah atau ikon galeri di kanan atas.');
+        });
+    };
+
+    // =========================================================================
+    // OPTIMASI SCAN GUN FISIK (PDA ANDROID / USB / BLUETOOTH HID)
+    // 1. Global Keyboard-Wedge Catcher (menangkap tembakan scan gun walau input belum fokus)
+    // 2. Anti-Keyboard-Popup di PDA/HP layar sentuh (ketuk 2x jika ingin ketik manual)
+    // =========================================================================
+    const SCAN_INPUT_SELECTORS = [
+        '#input-pallet-code',
+        '#input-rack-code',
+        '#detail-scan-loc',
+        '#input-pallet-barcode',
+        '#input-loc-barcode',
+        '#input-scan-barcode',
+        '#barcode-input',
+        'input[data-scan]'
+    ];
+
+    function isVisibleEl(el) {
+        if (!el || el.disabled || el.readOnly) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).visibility !== 'hidden';
+    }
+
+    function findActiveScanInput() {
+        // Prioritaskan input di dalam modal yang sedang terbuka
+        const openModals = Array.from(document.querySelectorAll('[role="dialog"], div.fixed.inset-0[id^="modal-"]'))
+            .filter(m => !m.classList.contains('hidden') && m.id !== 'scanModal');
+        for (let i = openModals.length - 1; i >= 0; i--) {
+            for (const sel of SCAN_INPUT_SELECTORS) {
+                const found = openModals[i].querySelector(sel);
+                if (isVisibleEl(found)) return found;
+            }
+        }
+        // Lalu cek input scan yang terlihat di halaman utama
+        for (const sel of SCAN_INPUT_SELECTORS) {
+            const found = document.querySelector(sel);
+            if (isVisibleEl(found)) return found;
+        }
+        return null;
+    }
+
+    // 1. Global Keyboard-Wedge Listener (burst < 55ms per karakter + Enter)
+    let gunBuf = '', gunLastAt = 0;
+    document.addEventListener('keydown', function (e) {
+        const active = document.activeElement;
+        const inField = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable);
+        if (inField || e.ctrlKey || e.metaKey || e.altKey) {
+            gunBuf = '';
+            return;
+        }
+        const now = Date.now();
+        if (now - gunLastAt > 65) gunBuf = '';
+        gunLastAt = now;
+
+        if (e.key === 'Enter' && gunBuf.length >= 4) {
+            const target = findActiveScanInput();
+            if (target) {
+                e.preventDefault();
+                const code = gunBuf.trim();
+                gunBuf = '';
+                window.WMS_BEEP(true);
+                target.value = code;
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+                target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                if (target.hasAttribute('data-scan-submit') && target.form) {
+                    target.form.requestSubmit();
+                }
+            } else {
+                gunBuf = '';
+            }
+            return;
+        }
+        if (e.key && e.key.length === 1) {
+            gunBuf += e.key;
+        }
+    });
+
+    // 2. Cegah Keyboard Virtual PDA muncul otomatis saat fokus input scan (ketuk lagi untuk ketik manual)
+    const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouchDevice) {
+        function bindPdaShield(inp) {
+            if (!inp || inp.dataset.pdaShieldBound) return;
+            inp.dataset.pdaShieldBound = '1';
+            inp.setAttribute('inputmode', 'none');
+            inp.addEventListener('pointerdown', function () {
+                if (document.activeElement === inp && inp.getAttribute('inputmode') === 'none') {
+                    inp.setAttribute('inputmode', 'text');
+                }
+            });
+            inp.addEventListener('blur', function () {
+                inp.setAttribute('inputmode', 'none');
+            });
+        }
+        const applyShields = () => {
+            SCAN_INPUT_SELECTORS.forEach(sel => document.querySelectorAll(sel).forEach(bindPdaShield));
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', applyShields);
+        } else {
+            applyShields();
+        }
+    }
+
+    // ---- Auto-attach tombol scan pada input[data-scan] ----
+    const csrfJson = { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' };
+    async function lookup(kind, code) {
+        try { return await (await fetch('/lookup/' + kind + '?code=' + encodeURIComponent(code), csrfJson)).json(); }
+        catch (e) { return { ok: false, message: 'Gagal menghubungi server.' }; }
+    }
+    function say(el, ok, text) { el.textContent = text; el.className = 'scan-msg mt-0.5 text-[11px] ' + (ok ? 'text-emerald-700' : 'text-red-600'); }
+    function enter(inp) { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); }
+
+    document.querySelectorAll('input[data-scan]').forEach(inp => {
+        const isFlex = inp.parentElement && inp.parentElement.classList.contains('flex');
+        const bar = document.createElement('div');
+        bar.className = isFlex ? 'inline-flex items-center gap-1.5 shrink-0' : 'mt-2.5 flex flex-wrap items-center gap-2';
+
+        const btnClass = isFlex
+            ? 'h-10 pl-1.5 pr-3.5 shrink-0 inline-flex items-center gap-2 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs select-none transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-utama/30 cursor-pointer'
+            : 'h-9 pl-1 pr-3.5 inline-flex items-center gap-2 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs select-none transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-utama/30 cursor-pointer';
+
+        bar.innerHTML = `
+            <button type="button"
+                    class="${btnClass}"
+                    title="Scan QR" aria-label="Scan QR">
+                <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                        <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                    </svg>
+                </span>
+                <span class="tracking-tight">Scan QR</span>
+            </button>
+            <span class="scan-msg text-[11px] text-gray-500 font-medium transition-opacity duration-200"></span>
+        `;
+
+        inp.after(bar);
+        const btn = bar.querySelector('button'), out = bar.querySelector('.scan-msg');
+
+        const showInfo = async () => {
+            const kind = inp.dataset.scan;
+            if ((kind !== 'box' && kind !== 'pallet') || !inp.value.trim()) { out.textContent = ''; return; }
+            const r = await lookup(kind, inp.value);
+            say(out, r.ok, r.message);
+        };
+        inp.addEventListener('change', showInfo);
+
+        btn.onclick = () => window.openScanner(text => {
+            inp.value = text;
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+            enter(inp);
+            if (inp.hasAttribute('data-scan-submit') && inp.form) inp.form.requestSubmit();
+        }, { keepOpen: inp.hasAttribute('data-scan-continuous') });
+    });
+})();
+</script>

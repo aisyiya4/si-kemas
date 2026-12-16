@@ -1,0 +1,62 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="{% static 'dashboard/sidebar.css' %}">
+  <script src="{% static 'dashboard/sidebar.js' %}" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+      <div class="sidebar-inner">
+        <a class="brand" href="{% url 'dashboard:home' %}" aria-label="Acet Labs">
+          <span class="brand-mark"></span>
+          <span class="sidebar-label brand-name">Acet Labs</span>
+        </a>
+
+        <nav class="nav-links">
+          {% for item in sidebar_links %}
+            <a class="nav-link" href="{{ item.url }}" title="{{ item.label }}">
+              <span class="nav-icon" aria-hidden="true">
+                {% if item.icon == "dashboard" %}
+                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg>
+                {% elif item.icon == "user" %}
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                {% elif item.icon == "settings" %}
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></svg>
+                {% else %}
+                  <svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+                {% endif %}
+              </span>
+              <span class="sidebar-label">{{ item.label }}</span>
+            </a>
+          {% endfor %}
+        </nav>
+
+        <a class="profile-link" href="#" title="{{ user_display_name }}">
+          <span class="avatar-initials" aria-hidden="true">{{ user_initials }}</span>
+          <span class="sidebar-label">{{ user_display_name }}</span>
+        </a>
+      </div>
+    </aside>
+
+    <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Buka navigasi" aria-expanded="false" aria-controls="sidebar">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <section class="dashboard-content">
+      <div class="skeleton-row">
+        <div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+      <div class="skeleton-main">
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,459 @@
+{# Global Interactive Signature Modal (Persis Video Referensi) #}
+<div id="modal-signature-global" class="fixed inset-0 z-[9999] hidden items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs select-none" role="dialog" aria-modal="true">
+    
+    <!-- Modal Dialog Card -->
+    <div class="sikemas-modal-card relative w-full max-w-[390px] rounded-[32px] p-5 sm:p-6 shadow-2xl ring-1 ring-utama/20 flex flex-col space-y-4 animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
+        
+        <!-- Header Modal -->
+        <div class="flex items-center justify-between border-b border-utama/15 pb-3.5">
+            <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-utama shadow-sm shrink-0" style="color: var(--morph-ink, #ffffff);">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                        <path d="m15 5 4 4"/>
+                    </svg>
+                </span>
+                <div>
+                    <h3 class="text-sm font-extrabold text-gray-900 leading-tight">Tanda Tangan Digital</h3>
+                    <p class="text-[11px] text-utama/75 font-semibold">{{ user.name }} &middot; {{ user.role_label }}</p>
+                </div>
+            </div>
+
+            <!-- Tombol Tutup Modal Utama -->
+            <button type="button" id="btn-close-global-sig-modal" title="Tutup Modal"
+                    class="grid h-8 w-8 place-items-center rounded-full bg-utama/10 hover:bg-utama/20 text-utama transition active:scale-90 cursor-pointer">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        {% if user.signature %}
+        <!-- Pratinjau Tanda Tangan Aktif (Jika Sudah Ada) -->
+        <div class="rounded-2xl border border-utama/20 p-3 bg-white/85 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="inline-flex items-center gap-1.5 font-bold text-gray-800">
+                    <span class="h-2 w-2 rounded-full bg-[#2D7766]"></span>
+                    Tanda Tangan Aktif
+                </span>
+                <form method="POST" action="{% url 'signature.manage' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit"
+                            data-wms-confirm="Tanda tangan digital aktif Anda akan dihapus."
+                            data-wms-confirm-title="Hapus Tanda Tangan?"
+                            data-wms-confirm-ok="Hapus"
+                            data-wms-confirm-level="danger"
+                            class="text-rose-600 hover:text-rose-700 hover:underline font-bold cursor-pointer">
+                        ✕ Hapus
+                    </button>
+                </form>
+            </div>
+            <div class="h-20 rounded-xl bg-white border border-utama/15 flex items-center justify-center p-2 shadow-2xs overflow-hidden">
+                <img src="{{ user.signature.url }}" alt="Tanda Tangan {{ user.name }}" class="max-h-full max-w-full object-contain filter drop-shadow-sm">
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Tab Switcher Role-Themed -->
+        <div class="flex rounded-full bg-utama/10 border border-utama/15 p-1 text-xs font-semibold">
+            <button type="button" id="modal-tab-btn-draw"
+                    class="flex-1 rounded-full py-2 transition text-center cursor-pointer flex items-center justify-center gap-1.5 bg-utama shadow-sm font-bold"
+                    style="color: var(--morph-ink, #ffffff);">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                    <path d="m15 5 4 4"/>
+                </svg>
+                <span>Coret Langsung</span>
+            </button>
+            <button type="button" id="modal-tab-btn-upload"
+                    class="flex-1 rounded-full py-2 transition text-center cursor-pointer flex items-center justify-center gap-1.5 text-utama/75 hover:text-utama font-semibold">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span>Upload File</span>
+            </button>
+        </div>
+
+        <!-- Panel 1: Interactive Signature Widget -->
+        <div id="modal-panel-draw" class="py-1">
+            <div class="flex flex-col items-center justify-center min-h-[250px]">
+                
+                <!-- State 1: Collapsed Pill Button "Start Signing" -->
+                <div id="modal-start-signing-wrapper" class="w-full rounded-[26px] border-2 border-dashed border-utama/25 bg-white/85 flex flex-col items-center justify-center py-12 px-4 transition-all duration-300 ease-out transform scale-100 opacity-100">
+                    <button type="button" id="modal-btn-start-signing"
+                            class="group inline-flex items-center gap-2.5 rounded-full bg-utama hover:opacity-95 active:scale-95 px-7 py-3 text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer"
+                            style="color: var(--morph-ink, #ffffff);">
+                        <svg class="h-4 w-4 group-hover:rotate-6 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                            <path d="m15 5 4 4"/>
+                        </svg>
+                        <span>Start Signing</span>
+                    </button>
+                    <p class="text-[11px] text-utama/70 mt-3 font-semibold">Klik untuk membuka area tanda tangan</p>
+                </div>
+
+                <!-- State 2: Expanded Sign Card (Dashed Border, Canvas, Floating Pencil, Controls) -->
+                <div id="modal-sign-card" class="hidden transition-all duration-300 ease-out transform scale-95 opacity-0 w-full rounded-[26px] border-2 border-dashed border-utama/35 bg-white p-4 shadow-lg flex flex-col justify-between">
+                    
+                    <!-- Header Kartu: Reset (↻), Sign, Close (✕) -->
+                    <div class="flex items-center justify-between mb-1 px-1">
+                        <!-- Reset Button (↻) -->
+                        <button type="button" id="modal-btn-reset-sign" title="Hapus Coretan"
+                                class="h-7 w-7 rounded-full flex items-center justify-center text-utama/70 hover:text-utama hover:bg-utama/10 transition active:scale-90 cursor-pointer">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                        </button>
+
+                        <!-- Title "Sign" -->
+                        <h4 class="text-xs sm:text-sm font-extrabold text-utama tracking-wide select-none">Sign</h4>
+
+                        <!-- Close Button (✕) -->
+                        <button type="button" id="modal-btn-close-sign" title="Tutup Kanvas"
+                                class="h-7 w-7 rounded-full bg-utama/12 hover:bg-utama/25 text-utama flex items-center justify-center transition active:scale-90 cursor-pointer">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Canvas Area -->
+                    <div class="relative w-full h-56 sm:h-60 my-1 overflow-hidden cursor-crosshair rounded-2xl flex items-center justify-center select-none" id="modal-canvas-area">
+                        <canvas id="modal-signature-canvas"
+                                class="w-full h-full bg-transparent block touch-none"
+                                style="touch-action: none;"></canvas>
+
+                        <!-- Floating Pencil Cursor -->
+                        <div id="modal-pencil-indicator" class="pointer-events-none absolute hidden z-20 -translate-y-5 translate-x-1 transition-opacity duration-75">
+                            <svg class="h-5 w-5 drop-shadow text-utama" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M21.71 6.29l-4-4a1 1 0 0 0-1.42 0l-13 13a1 1 0 0 0-.26.46l-1 4.5a1 1 0 0 0 1.2 1.2l4.5-1a1 1 0 0 0 .46-.26l13-13a1 1 0 0 0 .02-1.4zM7 19.29l-2.29.51.51-2.29L14 8.71 15.29 10z"/>
+                            </svg>
+                        </div>
+
+                        <!-- Petunjuk halus saat kanvas kosong -->
+                        <div id="modal-canvas-hint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-utama/40 font-semibold">
+                            Goreskan tanda tangan di sini
+                        </div>
+                    </div>
+
+                    <!-- Footer: Finish Signing Button -->
+                    <div class="mt-1 pt-1 flex justify-center">
+                        <form method="POST" action="{% url 'signature.manage' %}" id="modal-form-canvas-signature" class="w-full">
+                            {% csrf_token %}
+                            <input type="hidden" name="signature_data" id="modal-input-signature-data">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" id="modal-btn-finish-signing"
+                                    class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-utama/15 hover:bg-utama/25 text-utama py-2.5 text-xs sm:text-sm font-bold shadow-xs active:scale-98 transition cursor-pointer">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                                    <path d="m15 5 4 4"/>
+                                </svg>
+                                <span>Finish Signing</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Panel 2: Upload File Tanda Tangan -->
+        <div id="modal-panel-upload" class="space-y-3.5 hidden py-1">
+            <form method="POST" action="{% url 'signature.manage' %}" enctype="multipart/form-data" class="space-y-3">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-800">Pilih File Gambar (PNG / JPG transparan)</label>
+                    <input type="file" name="signature_file" accept="image/png, image/jpeg, image/jpg" id="modal-input-sig-file" required
+                           class="block w-full text-xs text-gray-700 bg-white/90 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-utama/15 file:text-utama hover:file:bg-utama/25 cursor-pointer border border-utama/20 rounded-xl p-1.5 focus:outline-none focus:border-utama">
+                </div>
+
+                <!-- Preview file yang dipilih -->
+                <div id="modal-file-preview-box" class="hidden rounded-2xl border-2 border-dashed border-utama/25 p-3 bg-white/90 text-center">
+                    <div class="text-[11px] text-utama/70 mb-1 font-semibold">Pratinjau File:</div>
+                    <img id="modal-file-preview-img" src="#" alt="Pratinjau" class="max-h-24 mx-auto object-contain">
+                </div>
+
+                <div class="pt-1">
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-utama px-4 py-2.5 text-xs sm:text-sm font-bold shadow-md hover:opacity-95 transition cursor-pointer" style="color: var(--morph-ink, #ffffff);">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        <span>Upload &amp; Simpan Tanda Tangan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+<script>
+(function() {
+    const modal = document.getElementById('modal-signature-global');
+    const closeBtn = document.getElementById('btn-close-global-sig-modal');
+    const tabDrawBtn = document.getElementById('modal-tab-btn-draw');
+    const tabUploadBtn = document.getElementById('modal-tab-btn-upload');
+    const panelDraw = document.getElementById('modal-panel-draw');
+    const panelUpload = document.getElementById('modal-panel-upload');
+
+    const startWrapper = document.getElementById('modal-start-signing-wrapper');
+    const btnStartSigning = document.getElementById('modal-btn-start-signing');
+    const signCard = document.getElementById('modal-sign-card');
+    const btnCloseSign = document.getElementById('modal-btn-close-sign');
+    const btnResetSign = document.getElementById('modal-btn-reset-sign');
+    const btnFinishSigning = document.getElementById('modal-btn-finish-signing');
+    const canvas = document.getElementById('modal-signature-canvas');
+    const canvasHint = document.getElementById('modal-canvas-hint');
+    const pencilIndicator = document.getElementById('modal-pencil-indicator');
+    const formCanvas = document.getElementById('modal-form-canvas-signature');
+    const inputSigData = document.getElementById('modal-input-signature-data');
+
+    const fileInput = document.getElementById('modal-input-sig-file');
+    const previewBox = document.getElementById('modal-file-preview-box');
+    const previewImg = document.getElementById('modal-file-preview-img');
+
+    let ctx = null;
+    let isDrawing = false;
+    let hasDrawn = false;
+    let dpr = window.devicePixelRatio || 1;
+
+    // --- Modal Open & Close Functions ---
+    window.openSignatureModal = function() {
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+    };
+
+    window.closeSignatureModal = function() {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+    };
+
+    if (closeBtn) closeBtn.addEventListener('click', window.closeSignatureModal);
+
+    // Close on backdrop click
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) window.closeSignatureModal();
+        });
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+            window.closeSignatureModal();
+        }
+    });
+
+    // Check URL query parameter: ?open_signature=1
+    try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('open_signature') === '1') {
+            window.openSignatureModal();
+            params.delete('open_signature');
+            const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+    } catch (_) {}
+
+    // --- Tab Switcher ---
+    function switchTab(mode) {
+        const activeCls = 'flex-1 rounded-full py-2 transition text-center cursor-pointer flex items-center justify-center gap-1.5 bg-utama shadow-sm font-bold';
+        const idleCls = 'flex-1 rounded-full py-2 transition text-center cursor-pointer flex items-center justify-center gap-1.5 text-utama/75 hover:text-utama font-semibold';
+        if (mode === 'upload') {
+            panelDraw.classList.add('hidden');
+            panelUpload.classList.remove('hidden');
+            tabUploadBtn.className = activeCls;
+            tabUploadBtn.style.color = 'var(--morph-ink, #ffffff)';
+            tabDrawBtn.className = idleCls;
+            tabDrawBtn.style.color = '';
+        } else {
+            panelUpload.classList.add('hidden');
+            panelDraw.classList.remove('hidden');
+            tabDrawBtn.className = activeCls;
+            tabDrawBtn.style.color = 'var(--morph-ink, #ffffff)';
+            tabUploadBtn.className = idleCls;
+            tabUploadBtn.style.color = '';
+        }
+    }
+
+    if (tabDrawBtn) tabDrawBtn.addEventListener('click', () => switchTab('draw'));
+    if (tabUploadBtn) tabUploadBtn.addEventListener('click', () => switchTab('upload'));
+
+    // --- File Preview ---
+    if (fileInput) {
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    previewImg.src = evt.target.result;
+                    previewBox.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                previewBox.classList.add('hidden');
+            }
+        });
+    }
+
+    // --- Interactive Card Transitions ---
+    function openSignCard() {
+        startWrapper.classList.remove('scale-100', 'opacity-100');
+        startWrapper.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            startWrapper.classList.add('hidden');
+            signCard.classList.remove('hidden');
+            initCanvas();
+            setTimeout(() => {
+                signCard.classList.remove('scale-95', 'opacity-0');
+                signCard.classList.add('scale-100', 'opacity-100');
+            }, 20);
+        }, 150);
+    }
+
+    function closeSignCard() {
+        signCard.classList.remove('scale-100', 'opacity-100');
+        signCard.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            signCard.classList.add('hidden');
+            startWrapper.classList.remove('hidden');
+            setTimeout(() => {
+                startWrapper.classList.remove('scale-95', 'opacity-0');
+                startWrapper.classList.add('scale-100', 'opacity-100');
+            }, 20);
+        }, 150);
+    }
+
+    if (btnStartSigning) btnStartSigning.addEventListener('click', openSignCard);
+    if (btnCloseSign) btnCloseSign.addEventListener('click', closeSignCard);
+
+    // --- Canvas Drawing Engine ---
+    function initCanvas() {
+        if (!canvas) return;
+        ctx = canvas.getContext('2d');
+        const rect = canvas.getBoundingClientRect();
+
+        dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.scale(dpr, dpr);
+
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        hasDrawn = false;
+        if (canvasHint) canvasHint.classList.remove('hidden');
+        if (btnFinishSigning) {
+            btnFinishSigning.classList.remove('bg-utama', 'shadow-md', 'hover:opacity-95');
+            btnFinishSigning.classList.add('bg-utama/15', 'hover:bg-utama/25', 'text-utama');
+            btnFinishSigning.style.backgroundColor = '';
+            btnFinishSigning.style.color = '';
+        }
+    }
+
+    function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+        };
+    }
+
+    function updatePencilPos(x, y) {
+        if (!pencilIndicator) return;
+        pencilIndicator.style.left = x + 'px';
+        pencilIndicator.style.top = y + 'px';
+        pencilIndicator.classList.remove('hidden');
+    }
+
+    function hidePencil() {
+        if (pencilIndicator) pencilIndicator.classList.add('hidden');
+    }
+
+    function startDraw(e) {
+        isDrawing = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        const coords = getCanvasCoords(e);
+        ctx.beginPath();
+        ctx.moveTo(coords.x, coords.y);
+
+        ctx.arc(coords.x, coords.y, ctx.lineWidth / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(coords.x, coords.y);
+
+        hasDrawn = true;
+        if (canvasHint) canvasHint.classList.add('hidden');
+        if (btnFinishSigning) {
+            btnFinishSigning.classList.remove('bg-utama/15', 'hover:bg-utama/25', 'text-utama');
+            btnFinishSigning.classList.add('bg-utama', 'hover:opacity-95', 'shadow-md');
+            btnFinishSigning.style.backgroundColor = 'var(--utama)';
+            btnFinishSigning.style.color = 'var(--morph-ink, #ffffff)';
+        }
+        updatePencilPos(coords.x, coords.y);
+        e.preventDefault();
+    }
+
+    function drawMove(e) {
+        const coords = getCanvasCoords(e);
+        updatePencilPos(coords.x, coords.y);
+
+        if (!isDrawing) return;
+        ctx.lineTo(coords.x, coords.y);
+        ctx.stroke();
+        e.preventDefault();
+    }
+
+    function endDraw(e) {
+        if (isDrawing) {
+            ctx.closePath();
+            isDrawing = false;
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+    }
+
+    if (canvas) {
+        canvas.addEventListener('pointerdown', startDraw);
+        canvas.addEventListener('pointermove', drawMove);
+        canvas.addEventListener('pointerup', endDraw);
+        canvas.addEventListener('pointercancel', endDraw);
+        canvas.addEventListener('pointerleave', hidePencil);
+        canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+        canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    }
+
+    // Reset Canvas (↻)
+    if (btnResetSign) {
+        btnResetSign.addEventListener('click', () => {
+            if (!ctx || !canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            hasDrawn = false;
+            if (canvasHint) canvasHint.classList.remove('hidden');
+            hidePencil();
+            if (btnFinishSigning) {
+                btnFinishSigning.classList.remove('bg-gray-900', 'text-white');
+                btnFinishSigning.classList.add('bg-gray-100', 'text-gray-800');
+            }
+        });
+    }
+
+    // Submit Signature
+    if (formCanvas) {
+        formCanvas.addEventListener('submit', function(e) {
+            if (!hasDrawn || !canvas) {
+                e.preventDefault();
+                alert('Kanvas masih kosong. Silakan goreskan tanda tangan Anda terlebih dahulu.');
+                return;
+            }
+            const dataUrl = canvas.toDataURL('image/png');
+            inputSigData.value = dataUrl;
+        });
+    }
+})();
+</script>

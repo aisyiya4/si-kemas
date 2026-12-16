@@ -1,0 +1,7 @@
+{% comment %}
+    Tombol unduh laporan. Pakai: sebelum include, isi variabel url lewat {% url 'nama' as url_ekspor %},
+    lalu panggil include dengan url dan label. Filter yang sedang aktif (query string) ikut terbawa ke berkas unduhan.
+{% endcomment %}
+<span class="inline-flex items-center gap-1.5 text-xs">
+    <a class="ui-act" href="{{ url }}?{% for k, v in request.GET.items %}{% if k != 'export' and k != 'page' %}{{ k }}={{ v|urlencode }}&amp;{% endif %}{% endfor %}export=xlsx" title="Unduh {{ label|default:'laporan' }} sebagai Excel">⬇ Excel</a>
+</span>

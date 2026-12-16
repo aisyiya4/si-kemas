@@ -1,0 +1,378 @@
+<style>
+@keyframes tl-ring {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--utama, #3B2A22) 38%, transparent); }
+    70%  { box-shadow: 0 0 0 6px color-mix(in srgb, var(--utama, #3B2A22) 0%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--utama, #3B2A22) 0%, transparent); }
+}
+@keyframes tl-expand-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.tl-node-active { animation: tl-ring 2s ease-out infinite; }
+.tl-task-card { transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
+.tl-task-card.is-expanded {
+    border-color: color-mix(in srgb, var(--utama, #3B2A22) 42%, transparent);
+    box-shadow: 0 10px 25px -5px color-mix(in srgb, var(--utama, #3B2A22) 12%, transparent), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+.tl-task-card .tl-expanded-content { display: none; }
+.tl-task-card.is-expanded .tl-expanded-content { display: block; animation: tl-expand-in 0.22s ease-out; }
+.tl-task-card.is-expanded .tl-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+    .tl-node-active, .tl-task-card.is-expanded .tl-expanded-content { animation: none !important; }
+}
+</style>
+
+<div class="ui-card mb-7 !rounded-3xl shadow-xs !p-4 sm:!p-5" id="dash-task-card">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-utama/15 pb-3">
+        <div class="flex items-center gap-2">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-utama text-white" style="color:var(--morph-ink,#F3E9D7)">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+            </span>
+            <h2 class="text-xs sm:text-sm font-bold text-gray-900">{{ role_tasks.title|default:"Task List" }}</h2>
+            <span id="dash-task-urgent-badge" class="hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold bg-[#EC6426] text-white cursor-pointer hover:opacity-90 transition"></span>
+        </div>
+
+        <div class="relative flex items-center gap-2 shrink-0" id="dash-task-filter-dropdown">
+            <span id="dash-task-filter-selected-label" class="text-[11px] font-semibold text-gray-500">Semua ({{ role_tasks.total }})</span>
+            <button type="button" id="dash-task-filter-trigger"
+                    class="relative grid h-8 w-8 place-items-center rounded-full bg-utama text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                    title="Filter Tahap Task List" aria-label="Filter Tahap Task List">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </button>
+            <div id="dash-task-filter-menu" class="hidden absolute right-0 top-full mt-1.5 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-xl space-y-0.5">
+                <button type="button" data-task-filter="all" data-label="Semua"
+                        class="tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-bold bg-utama/15 text-gray-900">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-utama"></span>
+                        <span>Semua</span>
+                    </span>
+                    <span class="font-mono text-[11px] font-bold" id="dash-filter-count-all">({{ role_tasks.total }})</span>
+                </button>
+                {% for st in role_tasks.stages %}
+                    <button type="button" data-task-filter="{{ st.key }}" data-label="{{ st.label }}"
+                            class="tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900">
+                        <span class="flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full {% if st.count %}bg-gray-400{% else %}bg-gray-200{% endif %}"></span>
+                            <span>{{ st.label }}</span>
+                        </span>
+                        <span data-task-filter-count="{{ st.key }}" class="font-mono text-[11px] font-bold {% if st.count %}text-gray-800{% else %}text-gray-400{% endif %}">
+                            {% if st.count %}({{ st.count }}){% endif %}
+                        </span>
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div id="dash-task-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1"></div>
+    <div id="dash-task-toggle-wrapper" class="pt-3 pb-0.5 flex justify-center"></div>
+
+    {{ role_tasks|json_script:"dash-role-tasks-data" }}
+
+    <script>
+    (function () {
+        const countAllEl = document.getElementById('dash-filter-count-all');
+        const urgentBadgeEl = document.getElementById('dash-task-urgent-badge');
+        const filterDropdown = document.getElementById('dash-task-filter-dropdown');
+        const filterTrigger = document.getElementById('dash-task-filter-trigger');
+        const filterMenu = document.getElementById('dash-task-filter-menu');
+        const filterSelectedLabel = document.getElementById('dash-task-filter-selected-label');
+        const cardsContainer = document.getElementById('dash-task-cards');
+        const toggleWrapper = document.getElementById('dash-task-toggle-wrapper');
+        const pollMs = Math.max(5000, ({{ poll_seconds|default:10 }} * 1000));
+
+        let currentFilter = 'all';
+        let isShowAll = false;
+        let tasksData = { stages: [], items: [], total: 0 };
+        const expandedKeys = new Set();
+
+        try {
+            const initEl = document.getElementById('dash-role-tasks-data');
+            const parsed = initEl ? JSON.parse(initEl.textContent) : null;
+            if (parsed) tasksData = parsed;
+        } catch (e) {}
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        const isQcRole = {% if user.role == 'qc' %}true{% else %}false{% endif %};
+        const isProdRole = {% if user.role == 'produksi' %}true{% else %}false{% endif %};
+        const toneCls = {
+            rose: 'bg-[#EC6426] text-white shadow-2xs',
+            amber: 'bg-[#F8A91F] text-[#3B2A22] shadow-2xs',
+            sky: 'bg-[#7A553A] text-[#F3E9D7] shadow-2xs'
+        };
+        const progressBarCls = 'bg-utama';
+        const doneNodeCls = isQcRole ? 'bg-[#632713] text-[#F8A91F]' : (isProdRole ? 'bg-[#132441] text-[#DAF561]' : 'bg-utama text-[#F3E9D7]');
+        const doneLineCls = 'bg-utama';
+
+        const DEFAULT_STAGE_LABELS = ['Barang Datang', 'Input Kedatangan', 'Simpan Barang', 'Sampling QC', 'Permintaan Produksi', 'Barang Keluar'];
+        const actionTextCls = 'text-white';
+        const ICONS = {
+            clock: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>',
+            building: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>',
+            chevron: '<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>',
+            check: '<svg class="h-2.5 w-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+            arrowRight: '<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>'
+        };
+
+        function getAllItems() {
+            if (Array.isArray(tasksData.items) && tasksData.items.length) return tasksData.items;
+            if (Array.isArray(tasksData.stages)) {
+                const res = [];
+                tasksData.stages.forEach(st => { if (Array.isArray(st.items)) res.push(...st.items); });
+                return res;
+            }
+            return [];
+        }
+
+        function sortTasksByPriority(list) {
+            return [...list].sort((a, b) => {
+                const aUrgent = a.tone === 'rose' ? 1 : 0;
+                const bUrgent = b.tone === 'rose' ? 1 : 0;
+                if (aUrgent !== bUrgent) return bUrgent - aUrgent;
+                return (a.step || 0) - (b.step || 0);
+            });
+        }
+
+        function renderCardHtml(it, isExpanded) {
+            const stageLabels = (Array.isArray(tasksData.stage_labels) && tasksData.stage_labels.length)
+                ? tasksData.stage_labels
+                : DEFAULT_STAGE_LABELS;
+            const totalSteps = stageLabels.length;
+            const progressPct = Math.round((it.step / totalSteps) * 100);
+            const itemKey = esc(it.ref) + '_' + it.step;
+            const statusPill = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ' + (toneCls[it.tone] || toneCls.sky) + '">' + ICONS.clock + '<span>' + esc(it.status) + '</span></span>';
+
+            const treeItems = stageLabels.map((lbl, idx) => {
+                const stepNum = idx + 1;
+                const isDone = stepNum < it.step;
+                const isCurrent = stepNum === it.step;
+                let nodeIcon, textCls;
+                if (isDone) {
+                    nodeIcon = '<span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full ' + doneNodeCls + ' text-[9px] shadow-2xs">' + ICONS.check + '</span>';
+                    textCls = 'text-xs font-semibold text-gray-800';
+                } else if (isCurrent) {
+                    nodeIcon = '<span class="tl-node-active flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-utama bg-white shadow-xs"><span class="h-1.5 w-1.5 rounded-full bg-utama"></span></span>';
+                    textCls = 'text-xs font-bold text-gray-900';
+                } else {
+                    nodeIcon = '<span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white"><span class="h-1 w-1 rounded-full bg-gray-300"></span></span>';
+                    textCls = 'text-xs font-medium text-gray-400';
+                }
+                const isLast = idx === stageLabels.length - 1;
+                const lineBelow = !isLast
+                    ? '<div class="absolute left-2 top-4 bottom-0 w-0.5 -ml-px ' + (stepNum < it.step ? doneLineCls : 'bg-utama/15') + '"></div>'
+                    : '';
+                return '<div class="relative flex items-start gap-2.5 pb-2.5 last:pb-0.5">'
+                    + lineBelow
+                    + '<div class="relative z-10 flex items-center justify-center shrink-0">' + nodeIcon + '</div>'
+                    + '<div class="flex items-center justify-between gap-2 w-full pt-0">'
+                    + '  <span class="' + textCls + '">' + esc(lbl) + '</span>'
+                    + (isCurrent ? '  <span class="rounded-full bg-utama/15 text-utama px-2 py-0.5 text-[10px] font-bold shrink-0">Tahap Aktif</span>' : '')
+                    + '</div></div>';
+            }).join('');
+
+            const actionLabel = esc(it.action_label || 'Proses Tahap Ini');
+
+            return '<div class="tl-task-card rounded-2xl bg-utama/[0.06] border border-utama/15 hover:border-utama/35 hover:bg-utama/[0.09] shadow-2xs hover:shadow-sm p-4 cursor-pointer select-none ' + (isExpanded ? 'is-expanded' : '') + '" data-task-key="' + itemKey + '">'
+                + '<div class="flex items-start justify-between gap-3 mb-2.5">'
+                + '  <div class="flex items-center gap-2.5 min-w-0">'
+                + '    <span class="inline-flex items-center gap-1.5 rounded-xl bg-utama/12 px-2.5 py-1 font-mono text-xs font-extrabold text-utama shrink-0">'
+                + '      <span>' + esc(it.ref) + '</span>'
+                + '    </span>'
+                + '    <h3 class="text-xs sm:text-sm font-bold text-gray-900 truncate" title="' + esc(it.title) + '">' + esc(it.title) + '</h3>'
+                + '  </div>'
+                + '  <div class="flex items-center gap-2 shrink-0">'
+                + '    <div class="h-2 w-16 sm:w-20 rounded-full bg-utama/12 overflow-hidden">'
+                + '      <div class="h-full ' + progressBarCls + ' rounded-full transition-all duration-300" style="width: ' + progressPct + '%"></div>'
+                + '    </div>'
+                + '    <span class="font-mono text-xs font-extrabold text-utama">' + progressPct + '%</span>'
+                + '    <span class="tl-chevron text-utama/70 transition-transform duration-200">' + ICONS.chevron + '</span>'
+                + '  </div>'
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">'
+                + statusPill
+                + '</div>'
+                + '<div class="tl-expanded-content mt-3 pt-3 border-t border-utama/12">'
+                + '  <div class="py-1 px-1">' + treeItems + '</div>'
+                + '  <div class="mt-2.5 pt-3 border-t border-utama/12 flex items-center justify-between gap-3">'
+                + '    <div class="flex items-center gap-2 min-w-0">'
+                + (it.party ? '      <span class="inline-flex items-center gap-1.5 text-xs text-utama bg-utama/10 px-2.5 py-1 rounded-lg font-semibold truncate" title="' + esc(it.party) + '">' + ICONS.building + '<span class="truncate max-w-[200px] sm:max-w-[300px]">' + esc(it.party) + '</span></span>' : '')
+                + '    </div>'
+                + '    <a href="' + esc(it.url) + '" class="tl-action-btn inline-flex items-center gap-2 rounded-full bg-utama hover:bg-utama/90 ' + actionTextCls + ' font-bold text-xs px-4 py-2 shadow-xs transition hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0">'
+                + '      <span>' + actionLabel + '</span>' + ICONS.arrowRight
+                + '    </a>'
+                + '  </div>'
+                + '</div></div>';
+        }
+
+        function renderCards() {
+            if (!cardsContainer) return;
+            const allSorted = sortTasksByPriority(getAllItems());
+            const filtered = currentFilter === 'all' ? allSorted : allSorted.filter(it => it.stage_key === currentFilter);
+            const totalUrgentAll = allSorted.filter(it => it.tone === 'rose').length;
+
+            if (urgentBadgeEl) {
+                if (totalUrgentAll > 0) {
+                    urgentBadgeEl.innerHTML = '<span>' + totalUrgentAll + ' Mendesak</span>';
+                    urgentBadgeEl.classList.remove('hidden');
+                    urgentBadgeEl.classList.add('inline-flex');
+                } else {
+                    urgentBadgeEl.classList.add('hidden');
+                    urgentBadgeEl.classList.remove('inline-flex');
+                }
+            }
+
+            if (!filtered.length) {
+                if (toggleWrapper) toggleWrapper.innerHTML = '';
+                cardsContainer.innerHTML = '<div class="col-span-full py-10 text-center rounded-2xl border border-dashed border-utama/25 bg-utama/[0.05]">'
+                    + '<div class="flex flex-col items-center justify-center gap-2">'
+                    + '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#A4C639] text-[#33401A]">' + ICONS.check.replace('h-2.5 w-2.5', 'h-4 w-4') + '</span>'
+                    + '<span class="text-xs sm:text-sm font-bold text-gray-800">Semua antrean tugas telah selesai</span>'
+                    + '<span class="text-[11px] text-gray-500">Tidak ada antrean tertunda saat ini.</span>'
+                    + '</div></div>';
+                return;
+            }
+
+            const displayItems = isShowAll ? filtered : filtered.slice(0, 2);
+            const hiddenCount = filtered.length - displayItems.length;
+
+            cardsContainer.innerHTML = displayItems.map(it => {
+                const itemKey = esc(it.ref) + '_' + it.step;
+                return renderCardHtml(it, expandedKeys.has(itemKey));
+            }).join('');
+
+            if (toggleWrapper) {
+                const toggleBtnCls = '{% if user.role == "gudang" %}bg-[#A4C639] hover:bg-[#93B42D] text-[#33401A]{% elif user.role == "qc" %}bg-[#F8A91F] hover:bg-[#E09614] text-[#632713]{% elif user.role == "produksi" %}bg-[#3451A3] hover:bg-[#284086] text-[#F0F7FB]{% else %}bg-[#7A553A] hover:bg-[#5E402B] text-[#F3E9D7]{% endif %}';
+                if (!isShowAll && hiddenCount > 0) {
+                    toggleWrapper.innerHTML = '<button type="button" id="btn-toggle-task-show-all" class="group inline-flex items-center gap-1.5 rounded-full ' + toggleBtnCls + ' px-4 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"><span>Lihat semua (' + filtered.length + ')</span><span class="opacity-85">' + ICONS.chevron + '</span></button>';
+                } else if (isShowAll && filtered.length > 2) {
+                    toggleWrapper.innerHTML = '<button type="button" id="btn-toggle-task-show-all" class="group inline-flex items-center gap-1.5 rounded-full ' + toggleBtnCls + ' px-4 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"><span>Ciutkan</span><span class="rotate-180 opacity-85">' + ICONS.chevron + '</span></button>';
+                } else {
+                    toggleWrapper.innerHTML = '';
+                }
+            }
+        }
+
+        function updateFilterDropdownUI() {
+            if (!filterMenu) return;
+            let currentLabel = 'Semua';
+            let currentCount = tasksData.total || 0;
+            filterMenu.querySelectorAll('[data-task-filter]').forEach(btn => {
+                const key = btn.dataset.taskFilter;
+                const isActive = (key === currentFilter);
+                const dot = btn.querySelector('.h-2.w-2');
+                if (isActive) {
+                    btn.className = 'tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-bold bg-utama/15 text-gray-900';
+                    if (dot) dot.className = 'h-2 w-2 rounded-full bg-utama';
+                    currentLabel = btn.dataset.label || 'Semua';
+                    if (key === 'all') currentCount = tasksData.total || 0;
+                    else if (Array.isArray(tasksData.stages)) {
+                        const st = tasksData.stages.find(s => s.key === key);
+                        currentCount = st ? (st.count || 0) : 0;
+                    }
+                } else {
+                    btn.className = 'tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900';
+                }
+            });
+            if (filterSelectedLabel) {
+                filterSelectedLabel.textContent = currentLabel + ' (' + currentCount + ')';
+            }
+        }
+
+        function renderTasks(rt) {
+            if (!rt) return;
+            tasksData = rt;
+            if (countAllEl) countAllEl.textContent = '(' + (rt.total != null ? rt.total : 0) + ')';
+            if (Array.isArray(rt.stages) && filterMenu) {
+                rt.stages.forEach(st => {
+                    const cntSpan = filterMenu.querySelector('[data-task-filter-count="' + st.key + '"]');
+                    if (cntSpan) cntSpan.textContent = st.count ? '(' + st.count + ')' : '';
+                });
+            }
+            updateFilterDropdownUI();
+            renderCards();
+        }
+
+        if (cardsContainer) {
+            cardsContainer.addEventListener('click', function (e) {
+                if (e.target.closest('.tl-action-btn')) return;
+                const card = e.target.closest('.tl-task-card');
+                if (!card) return;
+                const key = card.dataset.taskKey;
+                if (card.classList.contains('is-expanded')) {
+                    card.classList.remove('is-expanded');
+                    if (key) expandedKeys.delete(key);
+                } else {
+                    card.classList.add('is-expanded');
+                    if (key) expandedKeys.add(key);
+                    const detail = card.querySelector('.tl-expanded-content');
+                    if (detail && window.DashMotion) window.DashMotion.expandTask(detail);
+                }
+            });
+        }
+        if (filterTrigger) {
+            filterTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (filterMenu) {
+                    const willShow = filterMenu.classList.contains('hidden');
+                    filterMenu.classList.toggle('hidden');
+                    if (willShow && window.DashMotion) window.DashMotion.popDropdown(filterMenu);
+                }
+            });
+        }
+        if (filterMenu) {
+            filterMenu.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-task-filter]');
+                if (!btn) return;
+                currentFilter = btn.dataset.taskFilter;
+                updateFilterDropdownUI();
+                filterMenu.classList.add('hidden');
+                renderCards();
+                if (window.DashMotion) window.DashMotion.staggerTasks(cardsContainer);
+            });
+        }
+        document.addEventListener('click', (e) => {
+            if (filterDropdown && !filterDropdown.contains(e.target) && filterMenu) filterMenu.classList.add('hidden');
+        });
+        if (toggleWrapper) {
+            toggleWrapper.addEventListener('click', function (e) {
+                if (!e.target.closest('#btn-toggle-task-show-all')) return;
+                isShowAll = !isShowAll;
+                renderCards();
+                if (window.DashMotion) window.DashMotion.staggerTasks(cardsContainer);
+            });
+        }
+        if (urgentBadgeEl) {
+            urgentBadgeEl.addEventListener('click', function () {
+                isShowAll = false;
+                renderCards();
+                if (window.DashMotion) window.DashMotion.staggerTasks(cardsContainer);
+            });
+        }
+
+        renderTasks(tasksData);
+
+        let inflight = false;
+        async function pollTasks() {
+            if (inflight || document.hidden) return;
+            inflight = true;
+            try {
+                const res = await fetch("{% url 'dashboard.data' %}?tasks=1", { credentials: 'same-origin', cache: 'no-store' });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json && json.role_tasks) renderTasks(json.role_tasks);
+                }
+            } catch (e) {} finally { inflight = false; }
+        }
+        setInterval(pollTasks, pollMs);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) pollTasks(); });
+    })();
+    </script>
+</div>

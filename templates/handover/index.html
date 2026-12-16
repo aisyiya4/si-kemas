@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Bukti Serah Terima{% endblock %}
+{% block heading %}Barang Keluar — Bukti Serah Terima{% endblock %}
+
+{% block content %}
+<style>
+.ho-tab.on i{animation:ho-dot 1.8s ease-out infinite}
+@keyframes ho-dot{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%,100%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.ho-tab i{animation:none!important}}
+</style>
+
+{# Sub-navigasi Modul Barang Keluar #}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+    <a href="{% url 'outbound.index' %}?tab=riwayat"
+       class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-utama/10 hover:text-utama hover:border-utama/40 transition">
+        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        <span>Kembali ke Pengeluaran Barang</span>
+    </a>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+        <a href="{% url 'handover.daily_print' %}{% if date_str %}?date={{ date_str }}{% endif %}"
+           class="group inline-flex items-center gap-2 rounded-full bg-utama px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-utama/90 transition-colors duration-150 cursor-pointer"
+           title="Cetak Bukti Serah Terima Per Hari">
+            <span class="grid h-5 w-5 place-items-center rounded-full bg-white/20 text-white shrink-0">
+                <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                    <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+                </svg>
+            </span>
+            <span>Cetak Bukti Serah Terima Per Hari</span>
+        </a>
+    </div>
+</div>
+
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+        {# Tombol Icon Filter Status (Seperti Jadwal Kedatangan) #}
+        <div class="relative" id="ho-status-dropdown">
+            <button type="button" id="ho-status-trigger"
+                    class="relative grid h-9 w-9 place-items-center rounded-xl border transition shadow-2xs cursor-pointer active:scale-95
+                    {% if status == 'dikirim' %}border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100
+                    {% elif status == 'selesai' %}border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100
+                    {% elif status == 'selisih' %}border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100
+                    {% elif status == 'selisih_selesai' %}border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100
+                    {% else %}border-gray-300 bg-white text-gray-600 hover:bg-gray-50 hover:border-gray-400{% endif %}"
+                    title="Filter status{% for key, label, n in filters %}{% if status == key %}: {{ label }}{% endif %}{% endfor %}"
+                    aria-label="Filter status">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                </svg>
+                {% if status %}
+                    <span class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white
+                        {% if status == 'dikirim' %}bg-amber-500
+                        {% elif status == 'selesai' %}bg-emerald-500
+                        {% elif status == 'selisih' %}bg-rose-500
+                        {% elif status == 'selisih_selesai' %}bg-sky-500
+                        {% else %}bg-utama{% endif %}"></span>
+                {% endif %}
+            </button>
+
+            <div id="ho-status-menu" class="hidden absolute left-0 top-full mt-2 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
+                {% for key, label, n in filters %}
+                    <a href="?{% if key %}status={{ key }}{% endif %}{% if date_from %}&from={{ date_from }}{% endif %}{% if date_to %}&to={{ date_to }}{% elif date_str %}&date={{ date_str }}{% endif %}"
+                       class="flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {% if status == key or not status and not key %}bg-utama/10 font-bold text-utama{% else %}font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900{% endif %}">
+                        <span class="flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full
+                                {% if key == 'dikirim' %}bg-amber-500
+                                {% elif key == 'selesai' %}bg-emerald-500
+                                {% elif key == 'selisih' %}bg-rose-500
+                                {% elif key == 'selisih_selesai' %}bg-sky-500
+                                {% else %}bg-utama{% endif %}"></span>
+                            <span>{{ label }}</span>
+                        </span>
+                        <span class="rounded-full {% if status == key or not status and not key %}bg-utama text-white{% else %}bg-gray-100 text-gray-600{% endif %} px-2 py-0.5 text-[10.5px] font-bold">{{ n }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <form method="get" class="flex flex-wrap items-center gap-2">
+            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+            {% include "partials/date_range_picker.html" with from_val=date_from to_val=date_to hide_label=True align_left=True %}
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    const container = document.getElementById('ho-status-dropdown');
+    const trigger = document.getElementById('ho-status-trigger');
+    const menu = document.getElementById('ho-status-menu');
+    const chevron = document.getElementById('ho-status-chevron');
+    if (!container || !trigger || !menu) return;
+
+    trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const isHidden = menu.classList.toggle('hidden');
+        if (chevron) chevron.style.transform = isHidden ? '' : 'rotate(180deg)';
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!container.contains(e.target)) {
+            menu.classList.add('hidden');
+            if (chevron) chevron.style.transform = '';
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            menu.classList.add('hidden');
+            if (chevron) chevron.style.transform = '';
+        }
+    });
+})();
+</script>
+
+<div class="capsule-card rounded-[28px] bg-white p-5 border border-gray-200/80 shadow-sm overflow-x-auto hidden md:block">
+    <table class="capsule-table w-full text-sm border-collapse">
+        <thead>
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">No. Bon / Permintaan</th>
+                <th class="py-3.5 px-3 font-semibold">Bagian</th>
+                <th class="py-3.5 px-3 font-semibold text-right">Dikirim</th>
+                <th class="py-3.5 px-3 font-semibold">Status</th>
+                <th class="py-3.5 px-3 font-semibold">Waktu</th>
+                <th class="py-3.5 pr-4 font-semibold rounded-r-2xl text-right">Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for h in handovers %}
+            <tr>
+                <td class="font-mono text-xs font-semibold">
+                    <a href="{% url 'handover.show' h.pk %}" class="text-utama hover:underline">{{ h.request.request_no|default:h.number }}</a>
+                </td>
+                <td>{{ h.request.department }}</td>
+                <td class="text-right">{{ h.expected_boxes }}</td>
+                <td>{% badge h.status %}</td><td class="text-xs text-gray-500">{{ h.created_at|date:"d/m H:i" }}</td>
+                <td class="text-right whitespace-nowrap space-x-1">
+                    <a class="btn-role-detail rounded-full px-3 py-1 text-xs font-bold shadow-2xs transition" href="{% url 'handover.show' h.pk %}">Buka</a>
+                    <a class="btn-role-print rounded-full px-3 py-1 text-xs font-bold shadow-2xs transition" href="{% url 'handover.print' h.pk %}">Cetak</a>
+                </td>
+            </tr>
+        {% empty %}<tr><td colspan="6"><div class="ui-empty">Belum ada serah terima.</div></td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+<!-- Mobile Card View: Serah Terima (< md / 768px) -->
+<div class="md:hidden space-y-3 mt-1">
+    {% for h in handovers %}
+        <div class="rounded-2xl border border-gray-200/90 bg-white p-3.5 shadow-2xs space-y-2.5">
+            <!-- Top: Nomor + Status -->
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <a href="{% url 'handover.show' h.pk %}" class="font-mono font-extrabold text-[15px] tracking-tight text-utama hover:underline block">{{ h.request.request_no|default:h.number }}</a>
+                    <div class="text-[11px] font-medium text-utama/70 mt-0.5 flex items-center gap-1">
+                        <svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        {{ h.created_at|date:"d/m/Y H:i" }}
+                    </div>
+                </div>
+                <div class="shrink-0">{% badge h.status %}</div>
+            </div>
+            <!-- Info box -->
+            <div class="rounded-xl bg-utama/[0.06] border border-utama/15 p-2.5 text-xs space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-utama/70">Bagian</span>
+                    <span class="font-bold text-slate-900">{{ h.request.department }}</span>
+                </div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-utama/10">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-utama/70">Jumlah Dikirim</span>
+                    <span class="font-mono font-extrabold text-[13px] text-slate-900">{{ h.expected_boxes }} box</span>
+                </div>
+            </div>
+            <!-- Action -->
+            <div class="flex justify-end gap-2">
+                <a href="{% url 'handover.print' h.pk %}"
+                   class="btn-role-print group inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95">
+                    <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <path class="transition-transform duration-300 ease-out group-hover:-translate-y-0.5" d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                        <rect class="transition-transform duration-300 ease-out group-hover:translate-y-1" x="6" y="14" width="12" height="8" rx="1"/>
+                    </svg>
+                    Cetak
+                </a>
+                <a href="{% url 'handover.show' h.pk %}"
+                   class="btn-role-detail inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Buka Detail
+                </a>
+            </div>
+        </div>
+    {% empty %}
+        <div class="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">
+            Belum ada serah terima.
+        </div>
+    {% endfor %}
+</div>
+<div class="mt-4">{% include "partials/pagination.html" %}</div>
+{% endblock %}

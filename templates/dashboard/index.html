@@ -1,0 +1,1490 @@
+{% extends "base.html" %}
+{% load static wms l10n %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+
+{% block content %}
+<span class="hidden" aria-hidden="true">{{ role_meta.badge_title }}</span>
+
+{% if alerts %}
+<div class="mb-4 space-y-2.5">
+    {% for a in alerts %}
+    <div id="dash-alert-{{ forloop.counter }}" class="group relative overflow-hidden flex w-full flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border pl-4 pr-3.5 py-3 sm:py-3 text-xs sm:text-sm transition shadow-2xs
+        {% if a.level == 'danger' %}
+            bg-[#EC6426]/12 border-[#EC6426]/35
+        {% elif a.level == 'warn' %}
+            bg-[#F8A91F]/16 border-[#F8A91F]/45
+        {% else %}
+            bg-[#3451A3]/10 border-[#3451A3]/30
+        {% endif %}">
+        <!-- Strip Aksen Kiri -->
+        <span class="absolute left-0 top-0 bottom-0 w-1.5
+            {% if a.level == 'danger' %}bg-[#EC6426]
+            {% elif a.level == 'warn' %}bg-[#F8A91F]
+            {% else %}bg-[#3451A3]{% endif %}"></span>
+
+        <div class="flex min-w-0 items-start sm:items-center gap-3 pr-7 sm:pr-0">
+            <!-- Badge Level / Kategori -->
+            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider shadow-2xs
+                {% if a.level == 'danger' %}
+                    bg-[#EC6426] text-white
+                {% elif a.level == 'warn' %}
+                    bg-[#F8A91F] text-[#3B2A22]
+                {% else %}
+                    bg-[#3451A3] text-[#F0F7FB]
+                {% endif %}">
+                {% icon "alert-triangle" "h-3.5 w-3.5 shrink-0" %}
+                <span>{{ a.badge|default:a.level|upper }}</span>
+            </span>
+
+            <!-- Isi Pesan Peringatan -->
+            <div class="min-w-0 flex-1">
+                <p class="font-extrabold tracking-tight text-gray-900 leading-snug">
+                    {{ a.title }}
+                </p>
+                {% if a.text %}
+                <p class="text-[11.5px] sm:text-xs text-gray-700 mt-0.5 leading-snug">
+                    {{ a.text }}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Bagian Tindakan (Pill CTA + Tombol Tutup Bulat) -->
+        <div class="flex items-center justify-end gap-2 shrink-0">
+            {% if a.url %}
+            <a href="{{ a.url }}" class="group/link inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold text-xs shadow-2xs transition active:scale-95 whitespace-nowrap
+                {% if a.level == 'danger' %}
+                    bg-[#EC6426] hover:bg-[#D3531B] text-white
+                {% elif a.level == 'warn' %}
+                    bg-[#F8A91F] hover:bg-[#E09614] text-[#3B2A22]
+                {% else %}
+                    bg-[#3451A3] hover:bg-[#284086] text-[#F0F7FB]
+                {% endif %}">
+                <span>{{ a.action_text|default:"Buka Detail" }}</span>
+                <svg class="h-3.5 w-3.5 transition-transform duration-150 group-hover/link:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+            </a>
+            {% endif %}
+
+            <button type="button" onclick="(function(el){ if(window.DashMotion){ DashMotion.dismissAlert(el); } else if(el){ el.remove(); } })(document.getElementById('dash-alert-{{ forloop.counter }}'))"
+                    class="absolute right-2.5 top-2.5 sm:static grid h-7 w-7 place-items-center rounded-full bg-white/75 text-gray-600 hover:bg-[#EC6426] hover:text-white transition cursor-pointer shadow-2xs"
+                    title="Tutup Peringatan" aria-label="Tutup Peringatan">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ================= DAFTAR TUGAS TERPADU (1 PROGRESS BAR + NO. SJ DI BAWAHNYA) ================= #}
+<style>
+@keyframes tl-ring {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--utama) 42%, transparent); }
+    70%  { box-shadow: 0 0 0 8px color-mix(in srgb, var(--utama) 0%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--utama) 0%, transparent); }
+}
+@keyframes tl-flow {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(220%); }
+}
+@keyframes tl-live {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: .45; transform: scale(.85); }
+}
+@keyframes tl-expand-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.tl-node-active { animation: tl-ring 2s ease-out infinite; }
+.tl-live-dot { animation: tl-live 1.8s ease-in-out infinite; }
+.tl-task-card {
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tl-task-card.is-expanded {
+    border-color: color-mix(in srgb, var(--utama, #3B2A22) 42%, transparent);
+    box-shadow: 0 10px 25px -5px color-mix(in srgb, var(--utama, #3B2A22) 12%, transparent), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+.tl-task-card .tl-expanded-content {
+    display: none;
+}
+.tl-task-card.is-expanded .tl-expanded-content {
+    display: block;
+    animation: tl-expand-in 0.22s ease-out;
+}
+.tl-task-card.is-expanded .tl-chevron {
+    transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+    .tl-node-active, .tl-live-dot, .tl-task-card.is-expanded .tl-expanded-content { animation: none !important; }
+}
+/* Banner KPI Horizontal bergaya referensi */
+.dash-stat-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    color: #ffffff;
+    text-decoration: none;
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+    flex: 1 1 0%;
+}
+.dash-stat-banner:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 34px -16px rgba(15, 23, 42, 0.28);
+}
+.dash-stat-banner::before {
+    content: "";
+    position: absolute;
+    right: -1.5rem;
+    top: -2.2rem;
+    width: 11rem;
+    height: 11rem;
+    border-radius: 9999px;
+    border: 18px solid rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+.dash-stat-banner:hover .dash-stat-arrow {
+    transform: translate(3px, -3px);
+}
+@media (max-width: 1023px) {
+    .dash-stat-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 0.85rem 0.75rem;
+        gap: 0.55rem;
+        border-radius: 1.15rem;
+    }
+    .dash-stat-banner::before {
+        width: 6.25rem;
+        height: 6.25rem;
+        right: -1.4rem;
+        top: -1.7rem;
+        border-width: 11px;
+    }
+    .dash-stat-banner .dash-stat-arrow {
+        position: absolute;
+        top: 0.65rem;
+        right: 0.65rem;
+        width: 1rem;
+        height: 1rem;
+    }
+}
+@media (max-width: 639px) {
+    .dash-stat-banner {
+        padding: 0.65rem 0.65rem;
+        gap: 0.35rem;
+        border-radius: 1rem;
+    }
+    .dash-stat-banner .dash-stat-arrow {
+        top: 0.5rem;
+        right: 0.5rem;
+        width: 0.9rem;
+        height: 0.9rem;
+    }
+    #month-grid:not(.is-cal-expanded) .cal-day-pill.is-other-week {
+        display: none;
+    }
+}
+</style>
+
+{# ==================== BENTO GRID UTAMA (HP: KPI -> TASK -> GRAFIK -> SUPPLIER -> KALENDER | DESKTOP: 2 BARIS 12-KOLOM) ==================== #}
+<div class="grid grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-4 mb-4 sm:mb-6 items-stretch">
+
+<div class="order-2 col-span-2 lg:order-1 lg:col-span-5 flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-3xl {% if user.role == 'gudang' %}bg-[#F4F8E9] border border-[#33401A]/20{% else %}bg-[#FCFBF9] border border-[#461010]/10{% endif %} shadow-xs p-3.5 sm:p-5" id="dash-task-card">
+    <div>
+    <div class="mb-2.5 sm:mb-3 flex flex-wrap items-center justify-between gap-2 border-b {% if user.role == 'gudang' %}border-[#33401A]/15{% else %}border-[#461010]/15{% endif %} pb-2.5 sm:pb-3">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {% if user.role == 'gudang' %}bg-[#33401A] text-[#F4F8E9]{% else %}bg-[#461010] text-[#FFC000]{% endif %}">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+            </span>
+            <h2 class="text-xs sm:text-sm font-bold {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#461010]{% endif %}">Task List</h2>
+            <span id="dash-task-urgent-badge" class="hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-extrabold {% if user.role == 'gudang' %}bg-[#33401A] text-[#A4C639]{% else %}bg-[#FFC000] text-[#461010]{% endif %} cursor-pointer hover:opacity-90 transition shadow-2xs">
+            </span>
+        </div>
+        {# Dropdown Filter Tahap (Circular Morphing Button) #}
+        <div class="relative flex items-center gap-2 shrink-0" id="dash-task-filter-dropdown">
+            <span id="dash-task-filter-selected-label" class="text-[11px] font-semibold {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-[#6B1D1D]{% endif %}">Semua ({{ role_tasks.total }})</span>
+            <button type="button" id="dash-task-filter-trigger"
+                    class="relative grid h-8 w-8 place-items-center rounded-full bg-utama text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                    title="Filter Tahap Task List" aria-label="Filter Tahap Task List">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </button>
+
+            {# Popover Menu Dropdown #}
+            <div id="dash-task-filter-menu" class="hidden absolute right-0 top-full mt-1.5 z-50 w-60 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100 space-y-0.5">
+                <button type="button" data-task-filter="all" data-label="Semua"
+                        class="tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-bold bg-utama/10 text-utama">
+                    <span class="flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-utama"></span>
+                        <span>Semua</span>
+                    </span>
+                    <span class="font-mono text-[11px] font-bold" id="dash-filter-count-all">({{ role_tasks.total }})</span>
+                </button>
+                {% for st in role_tasks.stages %}
+                    <button type="button" data-task-filter="{{ st.key }}" data-label="{{ st.label }}"
+                            class="tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900">
+                        <span class="flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full {% if st.count %}bg-gray-400{% else %}bg-gray-200{% endif %}"></span>
+                            <span>{{ st.label }}</span>
+                        </span>
+                        <span data-task-filter-count="{{ st.key }}" class="font-mono text-[11px] font-bold {% if st.count %}text-utama{% else %}text-gray-400{% endif %}">
+                            {% if st.count %}({{ st.count }}){% endif %}
+                        </span>
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# Kontainer Kartu Interaktif Task List (Tumpuk Vertikal Rapi di Kolom Kiri) #}
+    <div id="dash-task-cards" class="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1">
+        <!-- Kartu interaktif di-generate oleh JS (dengan dukungan state expand/collapse) -->
+    </div>
+    </div>
+
+    {# Tombol Aksi "Perlihatkan Semua / Ciutkan" #}
+    <div id="dash-task-toggle-wrapper" class="pt-2 sm:pt-3 pb-0.5 flex justify-center">
+        <!-- Tombol toggle di-generate oleh JS -->
+    </div>
+
+    {{ role_tasks|json_script:"dash-role-tasks-data" }}
+
+    <script>
+    (function () {
+        const countAllEl = document.getElementById('dash-filter-count-all');
+        const urgentBadgeEl = document.getElementById('dash-task-urgent-badge');
+        const filterDropdown = document.getElementById('dash-task-filter-dropdown');
+        const filterTrigger = document.getElementById('dash-task-filter-trigger');
+        const filterMenu = document.getElementById('dash-task-filter-menu');
+        const filterSelectedLabel = document.getElementById('dash-task-filter-selected-label');
+        const cardsContainer = document.getElementById('dash-task-cards');
+        const toggleWrapper = document.getElementById('dash-task-toggle-wrapper');
+        const pollMs = Math.max(5000, ({{ poll_seconds|default:10 }} * 1000));
+
+        let currentFilter = 'all';
+        let isShowAll = false;
+        let tasksData = { stages: [], items: [], total: 0 };
+        const expandedKeys = new Set();
+
+        try {
+            const initEl = document.getElementById('dash-role-tasks-data');
+            const parsed = initEl ? JSON.parse(initEl.textContent) : null;
+            if (parsed) tasksData = parsed;
+        } catch (e) {}
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        const isGudangRole = {% if user.role == 'gudang' %}true{% else %}false{% endif %};
+        const toneCls = isGudangRole ? {
+            rose: 'bg-[#33401A] text-[#A4C639]',
+            amber: 'bg-[#A4C639]/25 text-[#33401A] ring-1 ring-[#A4C639]/60',
+            sky: 'bg-[#F4F8E9] text-[#33401A] ring-1 ring-[#33401A]/25'
+        } : {
+            rose: 'bg-[#FFC000] text-[#461010] shadow-2xs',
+            amber: 'bg-[#F8EAC7] text-[#461010] ring-1 ring-[#461010]/15',
+            sky: 'bg-[#F6F3EF] text-[#461010] ring-1 ring-[#461010]/12'
+        };
+
+        const STAGE_LABELS = ['Barang Datang', 'Input Kedatangan', 'Simpan Barang', 'Sampling QC', 'Permintaan Produksi', 'Barang Keluar'];
+
+        // Vector SVG Icons pengganti emoji
+        const ICONS = {
+            flag: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>',
+            clock: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>',
+            building: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>',
+            chevron: '<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>',
+            check: '<svg class="h-2.5 w-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+            arrowRight: '<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>',
+            
+            // Peran Tim
+            truck: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1"/></svg>',
+            box: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
+            rack: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M7 6v12M17 6v12"/></svg>',
+            beaker: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8M10 4v6.172a2 2 0 01-.586 1.414l-4.828 4.828A2 2 0 006 20h12a2 2 0 001.414-3.414l-4.828-4.828A2 2 0 0114 10.172V4"/></svg>',
+            factory: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10l6 4V10l6 4V7l6 4v10H3V10z"/></svg>',
+            clipboard: '<svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>'
+        };
+
+        const TEAM_MEMBERS = [
+            { role: 'Ekspedisi & Driver', label: 'Ekspedisi', bg: 'bg-emerald-100 text-emerald-700', svg: ICONS.truck },
+            { role: 'Petugas Inbound', label: 'Gudang Inbound', bg: 'bg-sky-100 text-sky-700', svg: ICONS.box },
+            { role: 'Operator Forklift', label: 'Operator Gudang', bg: 'bg-blue-100 text-blue-700', svg: ICONS.rack },
+            { role: 'Analis Mutu QC', label: 'Analis QC', bg: 'bg-purple-100 text-purple-700', svg: ICONS.beaker },
+            { role: 'Tim Produksi', label: 'Produksi', bg: 'bg-amber-100 text-amber-700', svg: ICONS.factory },
+            { role: 'Petugas Outbound', label: 'Gudang Outbound', bg: 'bg-rose-100 text-rose-700', svg: ICONS.clipboard },
+        ];
+
+        function getStageAssignees(step) {
+            const current = TEAM_MEMBERS[Math.min(Math.max(step - 1, 0), TEAM_MEMBERS.length - 1)];
+            const gudang = TEAM_MEMBERS[1];
+            const qc = TEAM_MEMBERS[3];
+            if (step === 4) return [qc, gudang];
+            if (step === 5 || step === 6) return [TEAM_MEMBERS[4], TEAM_MEMBERS[5]];
+            return [current, gudang];
+        }
+
+        function getAllItems() {
+            if (Array.isArray(tasksData.items) && tasksData.items.length) {
+                return tasksData.items;
+            }
+            if (Array.isArray(tasksData.stages)) {
+                const res = [];
+                tasksData.stages.forEach(st => {
+                    if (Array.isArray(st.items)) res.push(...st.items);
+                });
+                return res;
+            }
+            return [];
+        }
+
+        function renderCardHtml(it, isExpanded) {
+            const totalSteps = 6;
+            const progressPct = Math.round((it.step / totalSteps) * 100);
+            const itemKey = esc(it.ref) + '_' + it.step;
+
+            const statusPill = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ' + (toneCls[it.tone] || toneCls.sky) + '">' + ICONS.clock + '<span>' + esc(it.status) + '</span></span>';
+
+            const treeItems = STAGE_LABELS.map((lbl, idx) => {
+                const stepNum = idx + 1;
+                const isDone = stepNum < it.step;
+                const isCurrent = stepNum === it.step;
+
+                let nodeIcon;
+                let textCls;
+                if (isDone) {
+                    nodeIcon = '<span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-utama text-white text-[9px] shadow-2xs">' + ICONS.check + '</span>';
+                    textCls = 'text-xs font-semibold text-gray-800';
+                } else if (isCurrent) {
+                    nodeIcon = '<span class="tl-node-active flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-utama bg-white shadow-xs"><span class="h-1.5 w-1.5 rounded-full bg-utama"></span></span>';
+                    textCls = 'text-xs font-bold text-gray-900';
+                } else {
+                    nodeIcon = '<span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-utama/25 bg-white"><span class="h-1 w-1 rounded-full bg-utama/35"></span></span>';
+                    textCls = 'text-xs font-medium text-gray-400';
+                }
+
+                // Garis vertikal antar node
+                const isLast = idx === STAGE_LABELS.length - 1;
+                const lineBelow = !isLast
+                    ? '<div class="absolute left-2 top-4 bottom-0 w-0.5 -ml-px ' + (stepNum < it.step ? 'bg-utama' : 'bg-utama/15') + '"></div>'
+                    : '';
+
+                return '<div class="relative flex items-start gap-2.5 pb-2.5 last:pb-0.5">'
+                    + lineBelow
+                    + '<div class="relative z-10 flex items-center justify-center shrink-0">' + nodeIcon + '</div>'
+                    + '<div class="flex items-center justify-between gap-2 w-full pt-0">'
+                    + '  <span class="' + textCls + '">' + esc(lbl) + '</span>'
+                    + (isCurrent ? '  <span class="rounded-full bg-utama/15 text-utama px-2 py-0.5 text-[10px] font-bold shrink-0">Tahap Aktif</span>' : '')
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+
+            return '<div class="tl-task-card rounded-2xl {% if user.role == "gudang" %}bg-utama/[0.06] border border-utama/15 hover:border-utama/35 hover:bg-utama/[0.09]{% else %}bg-[#F6F3EF] border border-[#461010]/10 hover:border-[#461010]/25 hover:bg-[#F8EAC7]/55{% endif %} shadow-2xs hover:shadow-sm p-3.5 sm:p-4 cursor-pointer select-none ' + (isExpanded ? 'is-expanded' : '') + '" data-task-key="' + itemKey + '">'
+                + '<div class="flex items-start justify-between gap-3 mb-2.5">'
+                + '  <div class="flex items-center gap-2.5 min-w-0">'
+                + '    <span class="inline-flex items-center gap-1.5 rounded-xl bg-utama/12 px-2.5 py-1 font-mono text-xs font-extrabold text-utama shrink-0">'
+                + '      <svg class="h-3.5 w-3.5 text-utama" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z"/><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg>'
+                + '      <span>' + esc(it.ref) + '</span>'
+                + '    </span>'
+                + '    <h3 class="text-xs sm:text-sm font-bold text-gray-900 truncate" title="' + esc(it.title) + '">' + esc(it.title) + '</h3>'
+                + '  </div>'
+                + '  <div class="flex items-center gap-2 shrink-0">'
+                + '    <div class="h-2 w-14 sm:w-20 rounded-full bg-utama/12 overflow-hidden">'
+                + '      <div class="h-full bg-utama rounded-full transition-all duration-300" style="width: ' + progressPct + '%"></div>'
+                + '    </div>'
+                + '    <span class="font-mono text-xs font-extrabold text-utama">' + progressPct + '%</span>'
+                + '    <span class="tl-chevron text-utama/70 transition-transform duration-200">' + ICONS.chevron + '</span>'
+                + '  </div>'
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">'
+                + statusPill
+                + '</div>'
+                + '<div class="tl-expanded-content mt-3 pt-3 border-t border-utama/12">'
+                + '  <div class="py-1 px-1">'
+                + treeItems
+                + '  </div>'
+                + '  <div class="mt-2.5 pt-3 border-t border-utama/12 flex items-center justify-between gap-3">'
+                + '    <div class="flex items-center gap-2 min-w-0">'
+                + (it.party ? '      <span class="inline-flex items-center gap-1.5 text-xs text-utama bg-utama/10 px-2.5 py-1 rounded-lg font-semibold truncate" title="' + esc(it.party) + '">' + ICONS.building + '<span class="truncate max-w-[160px] sm:max-w-[300px]">' + esc(it.party) + '</span></span>' : '')
+                + '    </div>'
+                + '    <a href="' + esc(it.url) + '" class="tl-action-btn inline-flex items-center gap-2 rounded-full bg-utama hover:bg-utama/90 text-white font-bold text-xs px-4 py-2 shadow-xs transition hover:scale-[1.02] active:scale-95 cursor-pointer shrink-0">'
+                + '      <span>Proses Tahap Ini</span>'
+                + '      ' + ICONS.arrowRight
+                + '    </a>'
+                + '  </div>'
+                + '</div>'
+                + '</div>';
+        }
+
+        function sortTasksByPriority(list) {
+            return [...list].sort((a, b) => {
+                const aUrgent = a.tone === 'rose' ? 1 : 0;
+                const bUrgent = b.tone === 'rose' ? 1 : 0;
+                if (aUrgent !== bUrgent) return bUrgent - aUrgent;
+                return (a.step || 0) - (b.step || 0);
+            });
+        }
+
+        function renderCards() {
+            if (!cardsContainer) return;
+            const allSorted = sortTasksByPriority(getAllItems());
+            const filtered = currentFilter === 'all'
+                ? allSorted
+                : allSorted.filter(it => it.stage_key === currentFilter);
+
+            const urgentItems = filtered.filter(it => it.tone === 'rose');
+            const totalUrgentAll = allSorted.filter(it => it.tone === 'rose').length;
+
+            // Indikator Badge Mendesak di Header
+            if (urgentBadgeEl) {
+                if (totalUrgentAll > 0) {
+                    urgentBadgeEl.innerHTML = '<span>' + totalUrgentAll + ' Mendesak</span>';
+                    urgentBadgeEl.classList.remove('hidden');
+                    urgentBadgeEl.classList.add('inline-flex');
+                } else {
+                    urgentBadgeEl.classList.add('hidden');
+                    urgentBadgeEl.classList.remove('inline-flex');
+                }
+            }
+
+            // Tampilan saat tidak ada tugas
+            if (!filtered.length) {
+                if (toggleWrapper) toggleWrapper.innerHTML = '';
+                cardsContainer.innerHTML = '<div class="col-span-full py-7 sm:py-12 text-center rounded-2xl border border-dashed border-utama/25 bg-utama/[0.05]">'
+                    + '<div class="flex flex-col items-center justify-center gap-1.5 sm:gap-2">'
+                    + '<span class="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#A4C639] text-[#33401A]">' + ICONS.check.replace('h-2.5 w-2.5', 'h-5 w-5') + '</span>'
+                    + '<span class="text-xs sm:text-sm font-bold text-gray-800">Semua antrean tugas telah selesai</span>'
+                    + '<span class="text-[11px] text-gray-500">Tidak ada antrean tertunda untuk kategori ini.</span>'
+                    + '</div></div>';
+                return;
+            }
+
+            // Tentukan kartu mana yang ditampilkan: Default 1 di HP / 2 di layar lebih lebar vs Mode Semua
+            const defaultLimit = window.innerWidth < 640 ? 1 : 2;
+            let displayItems;
+            if (isShowAll) {
+                displayItems = filtered;
+            } else {
+                displayItems = filtered.slice(0, defaultLimit);
+            }
+
+            const hiddenCount = filtered.length - displayItems.length;
+
+            // Render kartu interaktif
+            cardsContainer.innerHTML = displayItems.map(it => {
+                const itemKey = esc(it.ref) + '_' + it.step;
+                const isExpanded = expandedKeys.has(itemKey);
+                return renderCardHtml(it, isExpanded);
+            }).join('');
+
+            // Render tombol toggle "Lihat semua / Ciutkan" (Minimalis & Bersih)
+            if (toggleWrapper) {
+                const toggleBtnCls = '{% if user.role == "gudang" %}bg-[#A4C639] hover:bg-[#93B42D] text-[#33401A]{% elif user.role == "qc" %}bg-[#F8A91F] hover:bg-[#E09614] text-[#632713]{% elif user.role == "produksi" %}bg-[#3451A3] hover:bg-[#284086] text-[#F0F7FB]{% else %}bg-[#461010] hover:bg-[#6B1D1D] text-white{% endif %}';
+                if (!isShowAll && hiddenCount > 0) {
+                    toggleWrapper.innerHTML = '<button type="button" id="btn-toggle-task-show-all"'
+                        + ' class="group inline-flex items-center gap-1.5 rounded-full ' + toggleBtnCls + ' px-3.5 sm:px-4 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold shadow-2xs hover:shadow-xs transition-all active:scale-95 cursor-pointer">'
+                        + '<span>Lihat semua (' + filtered.length + ')</span>'
+                        + '<span class="group-hover:translate-y-0.5 transition-transform opacity-85 group-hover:opacity-100">' + ICONS.chevron + '</span>'
+                        + '</button>';
+                } else if (isShowAll && filtered.length > defaultLimit) {
+                    toggleWrapper.innerHTML = '<button type="button" id="btn-toggle-task-show-all"'
+                        + ' class="group inline-flex items-center gap-1.5 rounded-full ' + toggleBtnCls + ' px-3.5 sm:px-4 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold shadow-2xs hover:shadow-xs transition-all active:scale-95 cursor-pointer">'
+                        + '<span>Ciutkan</span>'
+                        + '<span class="rotate-180 group-hover:-translate-y-0.5 transition-transform opacity-85 group-hover:opacity-100">' + ICONS.chevron + '</span>'
+                        + '</button>';
+                } else {
+                    toggleWrapper.innerHTML = '';
+                }
+            }
+        }
+
+        function updateFilterDropdownUI() {
+            if (!filterMenu) return;
+            let currentLabel = 'Semua';
+            let currentCount = tasksData.total || 0;
+
+            filterMenu.querySelectorAll('[data-task-filter]').forEach(btn => {
+                const key = btn.dataset.taskFilter;
+                const isActive = (key === currentFilter);
+                const dot = btn.querySelector('.h-2.w-2');
+
+                if (isActive) {
+                    btn.className = 'tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-bold bg-utama/10 text-utama';
+                    if (dot) dot.className = 'h-2 w-2 rounded-full bg-utama';
+                    currentLabel = btn.dataset.label || 'Semua';
+                    if (key === 'all') {
+                        currentCount = tasksData.total || 0;
+                    } else if (Array.isArray(tasksData.stages)) {
+                        const st = tasksData.stages.find(s => s.key === key);
+                        currentCount = st ? (st.count || 0) : 0;
+                    }
+                } else {
+                    btn.className = 'tl-dropdown-item w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900';
+                    if (dot) {
+                        const cntSpan = btn.querySelector('[data-task-filter-count]');
+                        const hasCount = cntSpan && cntSpan.textContent.trim();
+                        dot.className = 'h-2 w-2 rounded-full ' + (hasCount ? 'bg-gray-400' : 'bg-gray-200');
+                    }
+                }
+            });
+
+            if (filterSelectedLabel) {
+                const countTxt = currentCount ? ' (' + currentCount + ')' : (currentFilter === 'all' ? ' (0)' : '');
+                filterSelectedLabel.textContent = currentLabel + countTxt;
+            }
+        }
+
+        function toggleFilterMenu(show) {
+            if (!filterMenu) return;
+            const willShow = show !== undefined ? show : filterMenu.classList.contains('hidden');
+            if (willShow) {
+                filterMenu.classList.remove('hidden');
+                if (window.DashMotion) window.DashMotion.popDropdown(filterMenu);
+            } else {
+                filterMenu.classList.add('hidden');
+            }
+        }
+
+        function renderTasks(rt) {
+            if (!rt) return;
+            tasksData = rt;
+            const total = rt.total != null ? rt.total : 0;
+
+            if (countAllEl) {
+                countAllEl.textContent = '(' + total + ')';
+            }
+
+            if (Array.isArray(rt.stages) && filterMenu) {
+                rt.stages.forEach(st => {
+                    const cntSpan = filterMenu.querySelector('[data-task-filter-count="' + st.key + '"]');
+                    if (cntSpan) {
+                        cntSpan.textContent = st.count ? '(' + st.count + ')' : '';
+                    }
+                });
+            }
+
+            updateFilterDropdownUI();
+            renderCards();
+        }
+
+        // Toggle Expand/Collapse pada Kartu
+        if (cardsContainer) {
+            cardsContainer.addEventListener('click', function(e) {
+                // Jika tombol proses yang diklik, jangan toggle kartu
+                if (e.target.closest('.tl-action-btn')) return;
+
+                const card = e.target.closest('.tl-task-card');
+                if (!card) return;
+
+                const key = card.dataset.taskKey;
+                if (card.classList.contains('is-expanded')) {
+                    card.classList.remove('is-expanded');
+                    if (key) expandedKeys.delete(key);
+                } else {
+                    card.classList.add('is-expanded');
+                    if (key) expandedKeys.add(key);
+                    const detail = card.querySelector('.tl-expanded-content');
+                    if (detail && window.DashMotion) window.DashMotion.expandTask(detail);
+                }
+            });
+        }
+
+        // Dropdown List Filter Event Listeners
+        if (filterTrigger) {
+            filterTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleFilterMenu();
+            });
+        }
+
+        if (filterMenu) {
+            filterMenu.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-task-filter]');
+                if (!btn) return;
+                currentFilter = btn.dataset.taskFilter;
+                updateFilterDropdownUI();
+                toggleFilterMenu(false);
+                renderCards();
+                if (window.DashMotion) window.DashMotion.staggerTasks(cardsContainer);
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (filterDropdown && !filterDropdown.contains(e.target)) {
+                toggleFilterMenu(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') toggleFilterMenu(false);
+        });
+
+        // Toggle "Perlihatkan Semua / Ciutkan" Event Listener
+        if (toggleWrapper) {
+            toggleWrapper.addEventListener('click', function(e) {
+                const btn = e.target.closest('#btn-toggle-task-show-all');
+                if (!btn) return;
+                isShowAll = !isShowAll;
+                renderCards();
+                if (window.DashMotion) window.DashMotion.staggerTasks(cardsContainer);
+            });
+        }
+
+        // Klik Badge Mendesak di Header untuk kembali ke fokus mendesak
+        if (urgentBadgeEl) {
+            urgentBadgeEl.addEventListener('click', function() {
+                isShowAll = false;
+                renderCards();
+            });
+        }
+
+        // Inisialisasi awal
+        renderTasks(tasksData);
+
+        // Polling background setiap pollMs
+        let inflight = false;
+        async function pollTasks() {
+            if (inflight || document.hidden) return;
+            inflight = true;
+            try {
+                const res = await fetch("{% url 'dashboard.data' %}?tasks=1", { credentials: 'same-origin', cache: 'no-store' });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json && json.role_tasks) renderTasks(json.role_tasks);
+                }
+            } catch (e) {
+            } finally {
+                inflight = false;
+            }
+        }
+
+        let lastIsMobileTask = window.innerWidth < 640;
+        window.addEventListener('resize', () => {
+            const nowMobile = window.innerWidth < 640;
+            if (nowMobile !== lastIsMobileTask) {
+                lastIsMobileTask = nowMobile;
+                renderCards();
+            }
+        });
+
+        setInterval(pollTasks, pollMs);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) pollTasks(); });
+    })();
+    </script>
+</div>
+
+{# ===== KETEPATAN SUPPLIER (HP: PENUH | TABLET/SM: KANAN BERSAMA GRAFIK | PC: BARIS 1 TENGAH 4/12) ===== #}
+<div class="order-4 col-span-2 sm:col-span-1 lg:order-2 lg:col-span-4 flex flex-col justify-between min-w-0 rounded-2xl sm:rounded-3xl {% if user.role == 'gudang' %}bg-[#F4F8E9] border border-[#33401A]/20{% else %}bg-[#FCFBF9] border border-[#461010]/10{% endif %} shadow-xs p-3.5 sm:p-5" id="dash-supplier-chart-card">
+    <div class="flex items-center justify-between gap-2 mb-2 sm:mb-3">
+        <div class="min-w-0">
+            <h2 class="text-xs sm:text-sm font-bold text-gray-900 truncate">Ketepatan Supplier</h2>
+            <p class="text-[10.5px] sm:text-[11px] font-medium text-gray-500 mt-0.5">{{ bento.otd_chart_suppliers|length }} supplier terdaftar</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            {% if bento.otd_chart_suppliers|length > 5 %}
+            <div class="inline-flex items-center gap-1 rounded-full bg-utama/10 px-1.5 py-0.5">
+                <button type="button" id="sup-chart-prev" class="grid h-5 w-5 place-items-center rounded-full text-utama hover:bg-utama hover:text-white transition cursor-pointer disabled:opacity-35 disabled:pointer-events-none" title="Supplier sebelumnya" aria-label="Sebelumnya">
+                    <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <span id="sup-chart-page" class="font-mono text-[10px] font-bold text-utama px-0.5">1/1</span>
+                <button type="button" id="sup-chart-next" class="grid h-5 w-5 place-items-center rounded-full text-utama hover:bg-utama hover:text-white transition cursor-pointer disabled:opacity-35 disabled:pointer-events-none" title="Supplier berikutnya" aria-label="Berikutnya">
+                    <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+            {% endif %}
+            <span class="grid h-6 w-6 sm:h-7 sm:w-7 shrink-0 place-items-center rounded-lg bg-utama/10 font-mono text-[11px] sm:text-xs font-extrabold text-utama">%</span>
+        </div>
+    </div>
+
+    {% if bento.otd_chart_suppliers %}
+    <div id="sup-chart-bars" class="flex-1 flex items-end justify-between gap-2 sm:gap-2.5 pt-1 pb-1 min-h-[105px] sm:min-h-[180px]">
+        {% for sp in bento.otd_chart_suppliers %}
+        <div class="sup-bar-item flex-1 flex flex-col items-center gap-1.5 sm:gap-2 min-w-0 h-full group {% if forloop.counter > 5 %}hidden{% endif %}"
+             data-idx="{{ forloop.counter0 }}"
+             title="{{ sp.name }}{% if sp.has_eval %} — {{ sp.ontime }}/{{ sp.evaluated }} tepat waktu ({{ sp.pct_int }}%){% else %} — Belum ada jadwal terevaluasi{% endif %}">
+            <div class="relative w-full flex-1 rounded-xl sm:rounded-2xl overflow-hidden flex items-end"
+                 style="{% if user.role == 'gudang' %}background: linear-gradient(180deg, color-mix(in srgb, var(--utama) 13%, transparent) 0%, color-mix(in srgb, var(--utama) 4%, transparent) 100%);{% else %}background: #F6F3EF;{% endif %}">
+                {% if sp.has_eval %}
+                <div class="w-full rounded-xl sm:rounded-2xl transition-all duration-500 group-hover:brightness-105"
+                     style="height: {{ sp.bar_pct }}%; background-color: {{ sp.color }};"></div>
+                {% endif %}
+            </div>
+            <div class="font-mono text-xs sm:text-base font-black tracking-tight leading-none {% if sp.has_eval %}text-gray-900{% else %}text-gray-400{% endif %}">
+                {% if sp.has_eval %}{{ sp.pct_int }}%{% else %}—{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="sup-chart-legend" class="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-utama/10 flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-3 gap-y-1 sm:gap-y-1.5">
+        {% for sp in bento.otd_chart_suppliers %}
+        <div class="sup-legend-item inline-flex items-center gap-1.5 min-w-0 {% if forloop.counter > 5 %}hidden{% endif %}"
+             data-idx="{{ forloop.counter0 }}" title="{{ sp.name }}">
+            <span class="h-2 w-2 rounded-full shrink-0" style="background-color: {{ sp.color }};{% if not sp.has_eval %}opacity:0.4;{% endif %}"></span>
+            <span class="text-[11px] font-semibold text-gray-700 truncate max-w-[92px]">{{ sp.short_name }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% if bento.otd_chart_suppliers|length > 5 %}
+    <script>
+    (function () {
+        const bars = Array.from(document.querySelectorAll('#sup-chart-bars .sup-bar-item'));
+        const legends = Array.from(document.querySelectorAll('#sup-chart-legend .sup-legend-item'));
+        const prevBtn = document.getElementById('sup-chart-prev');
+        const nextBtn = document.getElementById('sup-chart-next');
+        const pageEl = document.getElementById('sup-chart-page');
+        const perPage = 5;
+        const totalPages = Math.max(1, Math.ceil(bars.length / perPage));
+        let page = 0;
+
+        function renderPage() {
+            const start = page * perPage;
+            const end = start + perPage;
+            bars.forEach((el, i) => el.classList.toggle('hidden', i < start || i >= end));
+            legends.forEach((el, i) => el.classList.toggle('hidden', i < start || i >= end));
+            if (pageEl) pageEl.textContent = (page + 1) + '/' + totalPages;
+            if (prevBtn) prevBtn.disabled = (page <= 0);
+            if (nextBtn) nextBtn.disabled = (page >= totalPages - 1);
+        }
+        prevBtn?.addEventListener('click', () => { if (page > 0) { page--; renderPage(); } });
+        nextBtn?.addEventListener('click', () => { if (page < totalPages - 1) { page++; renderPage(); } });
+        renderPage();
+    })();
+    </script>
+    {% endif %}
+    {% else %}
+    <div class="flex-1 flex flex-col items-center justify-center text-center px-2 py-6 sm:py-8 rounded-xl sm:rounded-2xl border border-dashed border-utama/20 bg-utama/[0.04]">
+        <span class="text-[11px] sm:text-xs font-semibold text-gray-700 leading-snug">Belum ada data evaluasi supplier</span>
+        <span class="text-[9.5px] sm:text-[11px] text-gray-500 mt-0.5 leading-snug">Skor muncul setelah jadwal kedatangan terealisasi.</span>
+    </div>
+    {% endif %}
+</div>
+
+{# ===== 3 BANNER KPI (HP: PALING ATAS GRID 1x3 | PC: BARIS 1 KANAN VERTIKAL 3/12) ===== #}
+<div class="order-1 col-span-2 grid grid-cols-3 gap-2 sm:gap-3 lg:order-3 lg:col-span-3 lg:flex lg:flex-col lg:justify-between lg:gap-3.5">
+
+    {# BANNER 1: STOK TERSEDIA (Gudang: Olive Green #33401A | Superadmin: Deep Burgundy #461010 + Gold #FFC000) #}
+    <a href="{% url 'inventory.stock' %}" id="sec-stok-tersedia" class="dash-stat-banner" style="background-color: {% if user.role == 'gudang' %}#33401A{% else %}#461010{% endif %};">
+        {% if user.role == 'gudang' %}
+            {% icon "box" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#F4F8E9]" %}
+        {% else %}
+            {% icon "box" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#FFC000]" %}
+        {% endif %}
+        <div class="relative z-10 min-w-0 w-full lg:flex-1">
+            <div class="text-base sm:text-2xl lg:text-3xl font-black font-mono tracking-tight leading-none truncate {% if user.role == 'gudang' %}text-[#F4F8E9]{% else %}text-white{% endif %}">{{ bento.total_available_qty|idnum }}</div>
+            <div class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs lg:text-sm font-medium leading-tight {% if user.role == 'gudang' %}text-[#A4C639]{% else %}text-[#F8EAC7]{% endif %}">Stok Tersedia</div>
+        </div>
+        <svg class="dash-stat-arrow relative z-10 h-5 w-5 shrink-0 self-start {% if user.role == 'gudang' %}text-[#A4C639]{% else %}text-[#FFC000]{% endif %} transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+        </svg>
+    </a>
+
+    {# BANNER 2: KAPASITAS PALET (Gudang: Citrus Lime #A4C639 | Superadmin: Gold #FFC000 + Deep Burgundy #461010) #}
+    <a href="{% url 'pallets.check' %}" id="sec-palet" class="dash-stat-banner" style="background-color: {% if user.role == 'gudang' %}#A4C639{% else %}#FFC000{% endif %};">
+        {% if user.role == 'gudang' %}
+            {% icon "pallet" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#33401A]" %}
+        {% else %}
+            {% icon "pallet" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#461010]" %}
+        {% endif %}
+        <div class="relative z-10 min-w-0 w-full lg:flex-1">
+            <div class="text-base sm:text-2xl lg:text-3xl font-black font-mono tracking-tight leading-none truncate {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#461010]{% endif %}">{{ bento.pallet_used_pct }}%</div>
+            <div class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs lg:text-sm font-semibold leading-tight {% if user.role == 'gudang' %}text-[#33401A]/85{% else %}text-[#461010]/85{% endif %}">Kapasitas Palet</div>
+        </div>
+        <svg class="dash-stat-arrow relative z-10 h-5 w-5 shrink-0 self-start {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#461010]{% endif %} transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+        </svg>
+    </a>
+
+    {# BANNER 3: KETEPATAN SUPPLIER (Superadmin: Champagne #F8EAC7 + Deep Burgundy #461010) / JADWAL KEDATANGAN (Gudang: Pistachio Cream #F4F8E9) #}
+    {% if is_management %}
+    <a href="{% url 'receipts.index' %}" id="sec-mitra" class="dash-stat-banner border border-[#461010]/18" style="background-color: #F8EAC7;">
+        {% icon "check-circle" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#461010]" %}
+        <div class="relative z-10 min-w-0 w-full lg:flex-1">
+            <div class="text-base sm:text-2xl lg:text-3xl font-black font-mono tracking-tight leading-none truncate text-[#461010]">{% if bento.otd_pct is not None %}{{ bento.otd_pct }}%{% else %}—{% endif %}</div>
+            <div class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs lg:text-sm font-semibold leading-tight text-[#461010]/80">Ketepatan Supplier</div>
+        </div>
+        <svg class="dash-stat-arrow relative z-10 h-5 w-5 shrink-0 self-start text-[#461010] transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+        </svg>
+    </a>
+    {% else %}
+    <a href="{% url 'schedules.index' %}" id="sec-mitra" class="dash-stat-banner {% if user.role == 'gudang' %}border border-[#33401A]/15{% endif %}" style="background-color: {% if user.role == 'gudang' %}#F4F8E9{% else %}#7FA2FE{% endif %};">
+        {% if user.role == 'gudang' %}
+            {% icon "calendar" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-[#A4C639]" %}
+        {% else %}
+            {% icon "calendar" "relative z-10 h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10 shrink-0 text-white" %}
+        {% endif %}
+        <div class="relative z-10 min-w-0 w-full lg:flex-1">
+            <div class="text-base sm:text-2xl lg:text-3xl font-black font-mono tracking-tight leading-none truncate {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-white{% endif %}">{{ calendar.total_count }}</div>
+            <div class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs lg:text-sm font-semibold leading-tight {% if user.role == 'gudang' %}text-[#33401A]/80{% else %}text-white/90{% endif %}">Jadwal Kedatangan</div>
+        </div>
+        <svg class="dash-stat-arrow relative z-10 h-5 w-5 shrink-0 self-start {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-white/90{% endif %} transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
+        </svg>
+    </a>
+    {% endif %}
+
+</div>
+
+    {# ===== GRAFIK MUTASI (HP: PENUH AGAR LEGA | TABLET/SM: KIRI BERSAMA SUPPLIER | PC: BARIS 2 KIRI 6/12) ===== #}
+    <div class="order-3 col-span-2 sm:col-span-1 lg:order-4 lg:col-span-6 flex flex-col min-w-0">
+        {# ANALYTICS DARK CARD: GRAFIK (DUAL SMOOTH SPLINE MASUK & KELUAR) #}
+        <div id="sec-chart" class="rounded-2xl sm:rounded-3xl {% if user.role == 'gudang' %}bg-[#33401A] border border-[#A4C639]/25{% else %}bg-[#461010] border border-[#FFC000]/30{% endif %} shadow-sm p-3.5 sm:p-5 flex flex-col justify-between flex-1 min-h-[210px] sm:min-h-[340px]">
+            <div>
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <h2 id="chart-period-title" class="text-[11px] font-bold uppercase tracking-[0.14em] truncate {% if user.role == 'gudang' %}text-[#F4F8E9]/85{% else %}text-[#FFF1D6]/85{% endif %}">Grafik 6 Bulan</h2>
+                        <p id="chart-selected-item-label" class="mt-0.5 text-[11px] font-semibold truncate {% if user.role == 'gudang' %}text-[#A4C639]{% else %}text-[#FFC000]{% endif %}">Semua Item</p>
+                    </div>
+
+                    {# Tombol Ikon Filter Gabungan (Rentang Waktu + Item) di kanan atas #}
+                    <div class="static sm:relative shrink-0" id="chart-item-dropdown">
+                        <button type="button" id="chart-item-trigger"
+                                class="relative grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/20 {% if user.role == 'gudang' %}text-[#F4F8E9]{% else %}text-[#FFF1D6]{% endif %} transition active:scale-95 cursor-pointer"
+                                title="Filter Periode &amp; Item" aria-label="Filter Periode &amp; Item">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                            </svg>
+                            <span id="chart-item-active-dot" class="hidden absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full {% if user.role == 'gudang' %}bg-[#A4C639]{% else %}bg-[#FFC000]{% endif %}"></span>
+                        </button>
+                        <div id="chart-item-menu" class="hidden fixed inset-x-4 top-24 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                            <div class="mb-3 flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-gray-900">Filter</h3>
+                                <button type="button" id="chart-item-close"
+                                        class="grid h-7 w-7 place-items-center rounded-full bg-white text-gray-600 shadow-sm ring-1 ring-gray-200/80 hover:bg-gray-50 hover:text-gray-900 transition cursor-pointer"
+                                        title="Tutup" aria-label="Tutup">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+
+                            <div class="rounded-2xl border border-gray-100 divide-y divide-gray-100">
+                                {# Section 1: Filter berdasarkan Rentang Waktu #}
+                                <div class="p-3.5">
+                                    <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Rentang Waktu</div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" data-chart-period="bulan"
+                                                class="chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50">
+                                            Bulan Ini
+                                        </button>
+                                        <button type="button" data-chart-period="enam"
+                                                class="chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-utama/30 bg-utama/10 font-semibold text-utama">
+                                            6 Bulan
+                                        </button>
+                                        <button type="button" data-chart-period="tahun"
+                                                class="chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50">
+                                            1 Tahun
+                                        </button>
+                                        <button type="button" data-chart-period="semua"
+                                                class="chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50">
+                                            Semua Tahun
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {# Section 2: Filter berdasarkan Bahan Kemas #}
+                                <div class="p-3.5">
+                                    <div class="mb-2.5 text-xs font-semibold text-gray-500">Filter berdasarkan Bahan Kemas</div>
+                                    <div class="flex flex-wrap gap-2 max-h-52 overflow-y-auto [scrollbar-width:thin] pr-0.5">
+                                        <button type="button" data-chart-item="all" data-item-label="Semua Item"
+                                                class="chart-item-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-utama/30 bg-utama/10 font-semibold text-utama">
+                                            Semua
+                                        </button>
+                                        {% for it in chart_items %}
+                                            <button type="button" data-chart-item="{{ it.id }}" data-item-label="{{ it.name }}"
+                                                    class="chart-item-opt rounded-xl border px-3 py-1.5 text-xs transition max-w-full truncate cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50"
+                                                    title="{{ it.name }} ({{ it.code }})">
+                                                {{ it.name }}
+                                            </button>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Kanvas Grafik Dual Smooth Spline (Masuk & Keluar) #}
+                <div class="relative w-full h-[135px] sm:h-[200px] mt-2 sm:mt-3.5">
+                    <canvas id="stacked-chart"></canvas>
+                </div>
+            </div>
+
+            {# Ringkasan Legend Masuk & Keluar di Bawah #}
+            <div class="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 text-[11px]">
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="h-2.5 w-2.5 rounded-full {% if user.role == 'gudang' %}bg-[#A4C639]{% else %}bg-[#F8A91F]{% endif %}"></span>
+                        <span class="font-semibold {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-[#F3E9D7]/85{% endif %}">Masuk</span>
+                    </span>
+                    <span id="chart-sum-in" class="font-mono font-bold {% if user.role == 'gudang' %}text-[#A4C639]{% else %}text-[#F8A91F]{% endif %}">{{ total_in_6m|idnum }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="h-2.5 w-2.5 rounded-full {% if user.role == 'gudang' %}bg-[#F8A91F]{% else %}bg-[#EC6426]{% endif %}"></span>
+                        <span class="font-semibold {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-[#F3E9D7]/85{% endif %}">Keluar</span>
+                    </span>
+                    <span id="chart-sum-out" class="font-mono font-bold {% if user.role == 'gudang' %}text-[#F8A91F]{% else %}text-[#EC6426]{% endif %}">{{ total_out_6m|idnum }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===== KALENDER JADWAL KEDATANGAN (HP: PENUH BAWAH | PC: BARIS 2 KANAN 6/12) ===== #}
+    <div class="order-5 col-span-2 lg:order-5 lg:col-span-6 flex flex-col min-w-0">
+
+        {# COMPACT FULL-MONTH CALENDAR TILE: JADWAL KEDATANGAN (MINGGUAN DI HP + SEBULAN + POP-UP 3:4) #}
+        <div id="sec-jadwal" class="ui-card !rounded-2xl sm:!rounded-3xl !p-0 overflow-hidden shadow-xs flex flex-col justify-between flex-1">
+            {# Header Banner Berwarna Role #}
+            <div class="bg-utama px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between gap-2" style="color: var(--morph-ink, #F3E9D7);">
+                <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <span class="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                        <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="text-sm sm:text-lg font-extrabold tracking-tight leading-tight truncate">{{ calendar.title }}</h2>
+                    </div>
+                </div>
+                <div class="inline-flex items-center gap-1 rounded-full bg-white/15 p-0.5 sm:p-1 shrink-0">
+                    <a href="?bulan={{ calendar.prev }}" class="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full hover:bg-white/20 text-xs font-bold transition" title="Bulan Sebelumnya">‹</a>
+                    {% if not calendar.is_current %}
+                        <a href="?" class="rounded-full bg-white/20 hover:bg-white/30 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] font-bold transition">Kini</a>
+                    {% endif %}
+                    <a href="?bulan={{ calendar.next }}" class="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full hover:bg-white/20 text-xs font-bold transition" title="Bulan Berikutnya">›</a>
+                </div>
+            </div>
+
+            <div class="p-3 sm:p-5 flex-1 flex flex-col justify-between">
+                <div>
+                    {# Header Hari (SEN - MIN) dalam bar bertint #}
+                    <div class="grid grid-cols-7 gap-1 mb-1.5 sm:mb-2 rounded-xl bg-utama/[0.07] py-1 sm:py-1.5 px-1">
+                        {% for wd in calendar.weekdays %}
+                            <div class="text-center text-[10px] font-extrabold uppercase tracking-wider {% if wd == 'MIN' %}text-[#EC6426]{% else %}text-utama/75{% endif %}">
+                                {{ wd }}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    {# Grid Tanggal (Mingguan di HP, 1 Bulan Penuh di Tablet/Desktop) #}
+                    <div class="grid grid-cols-7 gap-1 sm:gap-1.5" id="month-grid">
+                        {% for day in calendar.days %}
+                            <button type="button"
+                                    data-date="{{ day.date_iso }}"
+                                    data-day="{{ day.day }}"
+                                    data-today="{% if day.is_today %}1{% else %}0{% endif %}"
+                                    data-in-month="{% if day.in_month %}1{% else %}0{% endif %}"
+                                    data-month-full="{{ day.month_full }}"
+                                    data-year="{{ day.year }}"
+                                    data-weekday-full="{{ day.weekday_full }}"
+                                    data-arrivals="{{ day.count }}"
+                                    data-items="{{ day.items_json|escape }}"
+                                    {% if day.count > 0 %}title="{{ day.count }} kedatangan · klik untuk lihat detail"{% endif %}
+                                    class="cal-day-pill relative flex flex-col items-center justify-center h-8 sm:h-9 rounded-xl transition-all duration-150 select-none
+                                           {% if day.count > 0 %}cursor-pointer{% else %}cursor-default{% endif %}
+                                           {% if day.is_today %}
+                                               bg-utama font-extrabold shadow-sm ring-2 ring-utama/25
+                                           {% elif not day.in_month %}
+                                               opacity-35 text-gray-500
+                                           {% elif day.count > 0 %}
+                                               bg-utama/12 text-utama hover:bg-utama/20 ring-1 ring-utama/30 font-extrabold
+                                           {% elif day.is_sunday %}
+                                               text-[#EC6426] font-semibold hover:bg-utama/[0.07]
+                                           {% else %}
+                                               text-gray-800 font-semibold hover:bg-utama/[0.07]
+                                           {% endif %}"
+                                    {% if day.is_today %}style="color: var(--morph-ink, #F3E9D7);"{% endif %}>
+                                <span class="text-xs font-mono leading-none whitespace-nowrap">{{ day.day }}</span>
+                                {% if day.count > 0 %}
+                                    <span class="mt-0.5 h-1.5 w-1.5 rounded-full {% if day.is_today %}bg-[#F8A91F]{% else %}bg-[#EC6426]{% endif %}"></span>
+                                {% endif %}
+                            </button>
+                        {% endfor %}
+                    </div>
+
+                    {# Toggle Mode Mingguan <-> Sebulan (Khusus HP < sm) #}
+                    <div class="sm:hidden mt-2 flex justify-center">
+                        <button type="button" id="cal-week-toggle" aria-expanded="false"
+                                class="inline-flex items-center gap-1 rounded-full bg-utama/10 hover:bg-utama/15 text-utama px-3 py-1 text-[11px] font-bold transition active:scale-95 cursor-pointer">
+                            <span id="cal-week-toggle-text">Lihat sebulan</span>
+                            <svg id="cal-week-toggle-icon" class="h-3 w-3 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                {# Footer Ringkas #}
+                <div class="mt-2.5 sm:mt-3.5 pt-2.5 sm:pt-3 border-t border-utama/12 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-gray-600">
+                            <span class="h-2 w-2 rounded-full bg-utama"></span>
+                            <span>Hari ini</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-gray-600">
+                            <span class="h-2 w-2 rounded-full bg-[#EC6426]"></span>
+                            <span>Kedatangan</span>
+                        </span>
+                    </div>
+                    <a href="{% url 'schedules.index' %}" class="inline-flex shrink-0 items-center gap-1 rounded-full {% if user.role == 'gudang' %}bg-[#A4C639] text-[#33401A] hover:brightness-95{% else %}bg-[#FFC000] text-[#461010] hover:brightness-95{% endif %} px-3.5 py-1 text-[11px] font-semibold shadow-2xs transition">
+                        <span>Semua Jadwal &amp; PO</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ================= POP-UP KEDATANGAN UKURAN 3:4 ================= #}
+<div id="cal-arrival-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+    <div id="cal-arrival-card" class="ui-card w-full max-w-[300px] sm:max-w-[320px] aspect-[3/4] !rounded-3xl shadow-2xl !p-5 flex flex-col justify-between overflow-hidden">
+        {# Header Pop-up 3:4 #}
+        <div class="shrink-0">
+            <div class="flex items-center justify-between gap-2">
+                <span id="cal-pop-month" class="text-[10px] font-bold uppercase tracking-widest text-utama"></span>
+                <button type="button" id="cal-pop-close" aria-label="Tutup"
+                        class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 transition cursor-pointer">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="mt-2 flex items-end justify-between gap-2">
+                <div>
+                    <div id="cal-pop-daynum" class="text-4xl font-bold font-mono tracking-tight text-slate-900 leading-none"></div>
+                    <div id="cal-pop-weekday" class="text-sm font-semibold text-slate-500 mt-1"></div>
+                </div>
+                <span id="cal-pop-count" class="rounded-full bg-utama/10 px-2.5 py-1 font-mono text-[10.5px] font-bold text-utama"></span>
+            </div>
+        </div>
+
+        {# Daftar Kedatangan Tanggal Tersebut #}
+        <div id="cal-pop-list" class="flex-1 min-h-0 overflow-y-auto my-3.5 space-y-2 pr-0.5 [scrollbar-width:thin]"></div>
+
+        {# Tombol Aksi Bawah #}
+        <div class="shrink-0 pt-2 border-t border-slate-100">
+            <a href="{% url 'schedules.index' %}" class="block w-full rounded-xl bg-utama py-2.5 text-center text-xs font-semibold text-white hover:opacity-95 transition">
+                Buka Jadwal &amp; PO →
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Kalender 1 Bulan Kompak (Mode Mingguan di HP) + Pop-up Kedatangan Ukuran 3:4
+    (function () {
+        const monthGrid = document.getElementById('month-grid');
+        const pills = Array.from(document.querySelectorAll('.cal-day-pill'));
+        const weekToggleBtn = document.getElementById('cal-week-toggle');
+        const weekToggleText = document.getElementById('cal-week-toggle-text');
+        const weekToggleIcon = document.getElementById('cal-week-toggle-icon');
+
+        if (pills.length) {
+            let activeIdx = pills.findIndex(p => p.dataset.today === '1');
+            if (activeIdx < 0) {
+                activeIdx = pills.findIndex(p => p.dataset.inMonth === '1' && parseInt(p.dataset.arrivals || '0', 10) > 0);
+            }
+            if (activeIdx < 0) {
+                activeIdx = pills.findIndex(p => p.dataset.inMonth === '1');
+            }
+            if (activeIdx < 0) activeIdx = 0;
+            const activeWeekRow = Math.floor(activeIdx / 7);
+            pills.forEach((p, idx) => {
+                if (Math.floor(idx / 7) !== activeWeekRow) {
+                    p.classList.add('is-other-week');
+                }
+            });
+        }
+
+        if (weekToggleBtn && monthGrid) {
+            weekToggleBtn.addEventListener('click', () => {
+                const expanded = monthGrid.classList.toggle('is-cal-expanded');
+                weekToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                if (weekToggleText) weekToggleText.textContent = expanded ? 'Minggu ini' : 'Lihat sebulan';
+                if (weekToggleIcon) weekToggleIcon.classList.toggle('rotate-180', expanded);
+            });
+        }
+
+        const modal = document.getElementById('cal-arrival-modal');
+        if (modal && modal.parentNode !== document.body) {
+            document.body.appendChild(modal);
+        }
+        const btnClose = document.getElementById('cal-pop-close');
+        const popMonth = document.getElementById('cal-pop-month');
+        const popDayNum = document.getElementById('cal-pop-daynum');
+        const popWeekday = document.getElementById('cal-pop-weekday');
+        const popCount = document.getElementById('cal-pop-count');
+        const popList = document.getElementById('cal-pop-list');
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function openPopup(btn) {
+            if (!modal) return;
+            let items = [];
+            try { items = JSON.parse(btn.dataset.items || '[]'); } catch (e) { items = []; }
+            if (!items.length) return;
+
+            if (popMonth) popMonth.textContent = (btn.dataset.monthFull || '').toUpperCase() + ' ' + (btn.dataset.year || '');
+            if (popDayNum) popDayNum.textContent = btn.dataset.day || '';
+            if (popWeekday) popWeekday.textContent = btn.dataset.weekdayFull || '';
+            if (popCount) popCount.textContent = items.length + ' Kedatangan';
+            if (popList) {
+                popList.innerHTML = items.map(it => {
+                    const toneCls = it.tone === 'emerald'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                        : it.tone === 'sky'
+                            ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/80'
+                            : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80';
+                    return '<div class="rounded-2xl bg-slate-50/90 border border-slate-200/70 p-3">'
+                        + '<div class="flex items-start justify-between gap-2">'
+                        + '<div class="text-xs font-bold text-slate-900 leading-snug">' + esc(it.material) + '</div>'
+                        + '<span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold shrink-0 ' + toneCls + '">' + esc(it.status) + '</span>'
+                        + '</div>'
+                        + '<div class="mt-1 text-[10.5px] text-slate-500 truncate">' + esc(it.supplier) + (it.po ? ' · PO ' + esc(it.po) : '') + '</div>'
+                        + '<div class="mt-1.5 font-mono text-xs font-bold text-utama">' + esc(it.qty) + ' <span class="font-normal text-slate-400 text-[10px]">' + esc(it.uom) + '</span></div>'
+                        + '</div>';
+                }).join('');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closePopup() {
+            if (modal) modal.classList.add('hidden');
+        }
+
+        pills.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (parseInt(btn.dataset.arrivals || '0', 10) > 0) {
+                    openPopup(btn);
+                }
+            });
+        });
+
+        if (btnClose) btnClose.addEventListener('click', closePopup);
+        if (modal) {
+            modal.addEventListener('click', (e) => { if (e.target === modal) closePopup(); });
+        }
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopup(); });
+    })();
+</script>
+
+
+
+
+
+
+
+{% if my_requests %}
+    <div class="mt-5 dash-card p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3 border-b border-slate-200/80 pb-2.5">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">Status Permintaan Bahan Kemas (Terbaru)</h2>
+            <a href="{% url 'requests.index' %}" class="text-xs font-semibold text-utama hover:underline transition">Lihat Semua →</a>
+        </div>
+        <div class="divide-y divide-slate-100">
+        {% for r in my_requests %}
+            <a href="{% url 'requests.show' r.pk %}" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-2.5 px-2 rounded-xl transition hover:bg-slate-50/80 group">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs font-bold text-slate-800 group-hover:text-utama transition-colors">{{ r.request_no }}</span>
+                    <span class="text-slate-300">·</span>
+                    <span class="text-xs font-medium text-slate-600">{{ r.department }}</span>
+                    {% if r.created_at %}
+                        <span class="font-mono text-[11px] text-utama font-bold bg-utama/10 px-2 py-0.5 rounded-full">Jam {{ r.created_at|date:"H:i" }}</span>
+                    {% endif %}
+                </div>
+                <div>{% badge r.status %}</div>
+            </a>
+        {% endfor %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/chart.min.js' %}"></script>
+<script>
+    if (typeof Chart === 'undefined') {
+        document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4"><\/script>');
+    }
+</script>
+
+{# Inisialisasi Dual Smooth Spline Line Chart 6 Bulan (Masuk & Keluar + Filter Item Ikon) #}
+<script>
+(function () {
+    const stackedCanvas = document.getElementById('stacked-chart');
+    if (stackedCanvas && typeof Chart !== 'undefined') {
+        const rawData = {{ stacked_chart_json|safe }};
+        const periods = rawData.periods || {
+            enam: { title: 'Grafik 6 Bulan', labels: rawData.labels || [], items: rawData.items || [] }
+        };
+        const isGudang = {% if user.role == 'gudang' %}true{% else %}false{% endif %};
+        const inColor = isGudang ? '#A4C639' : '#F8A91F';
+        const outColor = isGudang ? '#F8A91F' : '#EC6426';
+        const tickColor = isGudang ? 'rgba(244, 248, 233, 0.72)' : 'rgba(243, 233, 215, 0.78)';
+        const gridColor = isGudang ? 'rgba(244, 248, 233, 0.10)' : 'rgba(243, 233, 215, 0.12)';
+
+        let currentItemId = 'all';
+        let currentPeriodKey = 'enam';
+
+        const bigTotalEl = document.getElementById('chart-big-total');
+        const sumInEl = document.getElementById('chart-sum-in');
+        const sumOutEl = document.getElementById('chart-sum-out');
+        const periodTitleEl = document.getElementById('chart-period-title');
+        const itemLabelEl = document.getElementById('chart-selected-item-label');
+        const itemDropdown = document.getElementById('chart-item-dropdown');
+        const itemTrigger = document.getElementById('chart-item-trigger');
+        const itemMenu = document.getElementById('chart-item-menu');
+        const itemClose = document.getElementById('chart-item-close');
+        const itemActiveDot = document.getElementById('chart-item-active-dot');
+
+        function fmtCompact(v) {
+            const n = Number(v || 0);
+            if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(Math.round(n));
+        }
+
+        function computeSeries(itemId, periodKey) {
+            const pObj = periods[periodKey] || periods.enam || {};
+            const pLabels = pObj.labels || [];
+            const pItems = pObj.items || [];
+            const targetItems = itemId === 'all' ? pItems : pItems.filter(it => String(it.id) === String(itemId));
+            const inArr = pLabels.map((_, idx) =>
+                targetItems.reduce((acc, it) => acc + Number((it.inbound || [])[idx] || 0), 0)
+            );
+            const outArr = pLabels.map((_, idx) =>
+                targetItems.reduce((acc, it) => acc + Number((it.outbound || [])[idx] || 0), 0)
+            );
+            const totalIn = inArr.reduce((a, b) => a + b, 0);
+            const totalOut = outArr.reduce((a, b) => a + b, 0);
+            return { labels: pLabels, inArr, outArr, totalIn, totalOut, title: pObj.title || 'Grafik' };
+        }
+
+        function buildDatasets(itemId, periodKey) {
+            const { inArr, outArr, totalIn, totalOut, title } = computeSeries(itemId, periodKey);
+            const isMobile = window.innerWidth < 640;
+            if (periodTitleEl) periodTitleEl.textContent = title;
+            if (sumInEl) sumInEl.textContent = Math.round(totalIn).toLocaleString('id-ID');
+            if (sumOutEl) sumOutEl.textContent = Math.round(totalOut).toLocaleString('id-ID');
+            if (bigTotalEl) bigTotalEl.textContent = Math.round(totalIn).toLocaleString('id-ID');
+
+            return [
+                {
+                    label: 'Masuk',
+                    data: inArr,
+                    borderColor: inColor,
+                    backgroundColor: inColor,
+                    borderWidth: isMobile ? 2.8 : 3.5,
+                    fill: false,
+                    tension: 0.45,
+                    cubicInterpolationMode: 'monotone',
+                    pointRadius: isMobile ? 3.5 : 5,
+                    pointHoverRadius: 7.5,
+                    pointBackgroundColor: inColor,
+                    pointBorderColor: inColor,
+                    pointHoverBackgroundColor: inColor,
+                    pointHoverBorderColor: '#ffffff',
+                    pointHoverBorderWidth: 2,
+                },
+                {
+                    label: 'Keluar',
+                    data: outArr,
+                    borderColor: outColor,
+                    backgroundColor: outColor,
+                    borderWidth: isMobile ? 2.2 : 2.5,
+                    fill: false,
+                    tension: 0.45,
+                    cubicInterpolationMode: 'monotone',
+                    pointRadius: isMobile ? 3 : 4,
+                    pointHoverRadius: 6.5,
+                    pointBackgroundColor: outColor,
+                    pointBorderColor: outColor,
+                    pointHoverBackgroundColor: outColor,
+                    pointHoverBorderColor: '#ffffff',
+                    pointHoverBorderWidth: 2,
+                }
+            ];
+        }
+
+        const initLabels = (periods[currentPeriodKey] && periods[currentPeriodKey].labels) || [];
+        const ctx = stackedCanvas.getContext('2d');
+        const splineChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: initLabels,
+                datasets: buildDatasets(currentItemId, currentPeriodKey)
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 10, left: 2, right: 10, bottom: 2 } },
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                        borderColor: 'rgba(255, 255, 255, 0.14)',
+                        borderWidth: 1,
+                        titleFont: { size: 11.5, weight: 'bold' },
+                        bodyFont: { size: 11 },
+                        padding: 10,
+                        displayColors: true,
+                        callbacks: {
+                            label: function (context) {
+                                const val = Number(context.raw || 0);
+                                return ' ' + context.dataset.label + ': ' + val.toLocaleString('id-ID');
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: { color: tickColor, font: { size: 10.5, weight: '600' }, padding: 6 }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        border: { display: false },
+                        grid: { color: gridColor, drawTicks: false },
+                        ticks: {
+                            color: tickColor,
+                            font: { size: 10, weight: '600' },
+                            padding: 8,
+                            maxTicksLimit: window.innerWidth < 640 ? 4 : 5,
+                            callback: function (v) { return fmtCompact(v); }
+                        }
+                    }
+                }
+            }
+        });
+
+        function refreshChart() {
+            const series = computeSeries(currentItemId, currentPeriodKey);
+            splineChart.data.labels = series.labels;
+            splineChart.data.datasets = buildDatasets(currentItemId, currentPeriodKey);
+            splineChart.update();
+            if (itemActiveDot) {
+                itemActiveDot.classList.toggle('hidden', currentItemId === 'all' && currentPeriodKey === 'enam');
+            }
+        }
+
+        if (itemTrigger && itemMenu) {
+            itemTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                itemMenu.classList.toggle('hidden');
+            });
+            if (itemClose) {
+                itemClose.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    itemMenu.classList.add('hidden');
+                });
+            }
+            itemMenu.addEventListener('click', (e) => {
+                const pBtn = e.target.closest('.chart-period-opt');
+                if (pBtn) {
+                    currentPeriodKey = pBtn.dataset.chartPeriod || 'enam';
+                    itemMenu.querySelectorAll('.chart-period-opt').forEach(b => {
+                        const active = b === pBtn;
+                        b.className = active
+                            ? 'chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-utama/30 bg-utama/10 font-semibold text-utama'
+                            : 'chart-period-opt rounded-xl border px-3 py-1.5 text-xs transition cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50';
+                    });
+                    refreshChart();
+                    return;
+                }
+                const btn = e.target.closest('.chart-item-opt');
+                if (!btn) return;
+                currentItemId = btn.dataset.chartItem || 'all';
+                const lbl = btn.dataset.itemLabel || 'Semua Item';
+                if (itemLabelEl) itemLabelEl.textContent = lbl;
+                itemMenu.querySelectorAll('.chart-item-opt').forEach(b => {
+                    const active = b === btn;
+                    b.className = active
+                        ? 'chart-item-opt rounded-xl border px-3 py-1.5 text-xs transition max-w-full truncate cursor-pointer border-utama/30 bg-utama/10 font-semibold text-utama'
+                        : 'chart-item-opt rounded-xl border px-3 py-1.5 text-xs transition max-w-full truncate cursor-pointer border-gray-200 bg-white font-medium text-gray-700 hover:bg-gray-50';
+                });
+                refreshChart();
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (itemDropdown && itemMenu && !itemDropdown.contains(e.target)) itemMenu.classList.add('hidden');
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && itemMenu) itemMenu.classList.add('hidden');
+        });
+
+        window.addEventListener('resize', function () {
+            if (splineChart) splineChart.resize();
+        });
+    }
+})();
+</script>
+
+
+
+{# Animasi Count-Up KPI (Native 60fps tanpa dependency eksternal) #}
+<script>
+(function initKpiCountUp() {
+    function fmtNum(val, isFloat) {
+        if (isFloat) {
+            return Number(val).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+        }
+        return Math.round(val).toLocaleString('id-ID');
+    }
+
+    function runCountUp(el) {
+        const raw = el.dataset.target;
+        if (raw === undefined || raw === null || raw === '') return;
+        const target = parseFloat(raw);
+        if (isNaN(target) || target <= 0) return;
+
+        const isFloat = String(target).includes('.');
+        const duration = Math.min(Math.max(0.5, Math.log10(target + 1) * 0.28), 1.0);
+
+        const startTime = performance.now();
+        function frame(now) {
+            const progress = Math.min((now - startTime) / (duration * 1000), 1);
+            // Quartic ease-out untuk sensasi presisi
+            const eased = 1 - Math.pow(1 - progress, 4);
+            const current = target * eased;
+            el.textContent = fmtNum(current, isFloat);
+
+            if (progress < 1) {
+                requestAnimationFrame(frame);
+            } else {
+                el.textContent = fmtNum(target, isFloat);
+            }
+        }
+        requestAnimationFrame(frame);
+    }
+
+    function startAll() {
+        document.querySelectorAll('.kpi-count-up').forEach(runCountUp);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startAll);
+    } else {
+        startAll();
+    }
+})();
+</script>
+<script src="{% static 'js/dash-motion.js' %}?v=20261125a"></script>
+{% endblock %}

@@ -1,0 +1,1773 @@
+{% extends "base.html" %}
+{% block title %}Simpan Barang{% endblock %}
+{% block heading %}Simpan Barang ke Lokasi{% endblock %}
+
+{% block back_button %}
+<a href="{% url 'receipts.index' %}" class="grid h-9 w-9 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition active:scale-95 cursor-pointer shadow-2xs" title="Kembali ke Kedatangan" aria-label="Kembali">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Audio beep feedback for handheld barcode scanner -->
+<audio id="snd-success" src="data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"+Array(200).join("wAAgAA+w==") preload="auto"></audio>
+
+<!-- Stat Cards & Aksi Utama -->
+<div class="grid grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3 mb-5 items-stretch">
+    <div class="lg:col-span-4 rounded-2xl {% if user.role == 'gudang' %}bg-[#A4C639] border border-[#33401A]/15{% else %}bg-white border border-gray-100{% endif %} p-3 sm:p-4 shadow-2xs flex items-center justify-between gap-2 min-w-0">
+        <div class="min-w-0">
+            <div class="text-[10px] sm:text-[11px] font-bold {% if user.role == 'gudang' %}text-[#33401A]/80{% else %}text-amber-600{% endif %} uppercase tracking-wider truncate">Belum Disimpan</div>
+            <div class="text-base sm:text-xl font-black {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-gray-900{% endif %} mt-0.5 leading-tight" id="stat-staging-count">
+                {% if staging_pallets_count > 0 and staging_non_pallet_count > 0 %}
+                    {{ staging_pallets_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-gray-500{% endif %}">Palet</span> &middot; {{ staging_non_pallet_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-gray-500{% endif %}">Box</span>
+                {% elif staging_pallets_count > 0 %}
+                    {{ staging_pallets_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-gray-500{% endif %}">Palet</span>
+                {% elif staging_non_pallet_count > 0 %}
+                    {{ staging_non_pallet_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-gray-500{% endif %}">Box</span>
+                {% else %}
+                    0 <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#33401A]/75{% else %}text-gray-500{% endif %}">Muatan</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="h-8 w-8 sm:h-9 sm:w-9 rounded-xl {% if user.role == 'gudang' %}bg-[#33401A]/15 text-[#33401A]{% else %}bg-amber-50 text-amber-600{% endif %} flex items-center justify-center shrink-0">
+            {% icon "alert-triangle" "h-4 w-4" %}
+        </div>
+    </div>
+
+    <div class="lg:col-span-4 rounded-2xl {% if user.role == 'gudang' %}bg-[#33401A] border border-[#33401A]/20{% else %}bg-white border border-gray-100{% endif %} p-3 sm:p-4 shadow-2xs flex items-center justify-between gap-2 min-w-0">
+        <div class="min-w-0">
+            <div class="text-[10px] sm:text-[11px] font-bold {% if user.role == 'gudang' %}text-[#A4C639]{% else %}text-emerald-600{% endif %} uppercase tracking-wider truncate">Di Lokasi</div>
+            <div class="text-base sm:text-xl font-black {% if user.role == 'gudang' %}text-[#F4F8E9]{% else %}text-gray-900{% endif %} mt-0.5 leading-tight" id="stat-stored-count">
+                {% if stored_pallets_count > 0 and stored_non_pallet_count > 0 %}
+                    {{ stored_pallets_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-gray-500{% endif %}">Palet</span> &middot; {{ stored_non_pallet_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-gray-500{% endif %}">Box</span>
+                {% elif stored_pallets_count > 0 %}
+                    {{ stored_pallets_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-gray-500{% endif %}">Palet</span>
+                {% elif stored_non_pallet_count > 0 %}
+                    {{ stored_non_pallet_count }} <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-gray-500{% endif %}">Box</span>
+                {% else %}
+                    0 <span class="text-[11px] sm:text-xs font-medium {% if user.role == 'gudang' %}text-[#F4F8E9]/80{% else %}text-gray-500{% endif %}">Muatan</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="h-8 w-8 sm:h-9 sm:w-9 rounded-xl {% if user.role == 'gudang' %}bg-[#A4C639]/20 text-[#A4C639]{% else %}bg-emerald-50 text-emerald-600{% endif %} flex items-center justify-center shrink-0">
+            {% icon "check-circle" "h-4 w-4" %}
+        </div>
+    </div>
+
+    <div class="col-span-2 lg:col-span-4 flex flex-wrap items-center justify-end gap-2">
+        {% if oldest_unassigned_receipt %}
+            <a href="{% url 'receipts.show' oldest_unassigned_receipt.pk %}?open_assign=1"
+               class="inline-flex flex-1 lg:flex-initial items-center justify-center gap-2 rounded-xl {% if user.role == 'gudang' %}bg-[#33401A] text-[#F4F8E9] hover:brightness-110{% else %}bg-amber-600 hover:bg-amber-700 text-white{% endif %} px-4 py-2.5 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer"
+               title="FIFO: Surat Jalan paling lama ({{ oldest_unassigned_receipt.receipt_date|date:'d-m-Y' }}) belum dipaletkan. Klik untuk langsung mengikat ke palet.">
+                {% icon "pallet" "h-4 w-4 shrink-0" %}
+                <span>Ikat Palet (SJ {{ oldest_unassigned_receipt.delivery_note_no|default:oldest_unassigned_receipt.receipt_no }})</span>
+            </a>
+        {% else %}
+            <button type="button" id="btn-open-scanner-modal"
+                    data-fifo-receipt-id="{{ oldest_staging_receipt_id|default:'' }}"
+                    class="inline-flex flex-1 lg:flex-initial items-center justify-center gap-2 rounded-xl bg-utama px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:brightness-105 active:scale-95 transition cursor-pointer"
+                    title="FIFO: Buka scan simpan untuk Surat Jalan paling lama yang belum masuk lokasi">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/>
+                </svg>
+                <span>Scan Simpan</span>
+            </button>
+        {% endif %}
+        {% if user.role == 'kepala' or user.role == 'spv' %}
+        <a href="{% url 'master.locations' %}" class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 shadow-2xs transition">
+            Master Lokasi
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- TABEL DOKUMEN SURAT JALAN SIAP SIMPAN -->
+<div class="ui-card !rounded-3xl !p-4 sm:!p-5 shadow-xs space-y-3.5 mb-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-utama/12 pb-3">
+        <div class="flex items-center gap-2.5">
+            <span class="grid h-8 w-8 place-items-center rounded-xl bg-utama/12 text-utama">
+                {% icon "file-text" "h-4 w-4" %}
+            </span>
+            <h2 class="text-base font-extrabold tracking-tight text-gray-900">Siap Disimpan</h2>
+            <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-extrabold shadow-2xs" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);" id="staging-receipts-count">{{ staging_by_receipt|length }}</span>
+        </div>
+        <!-- Search Box Kapsul -->
+        <div class="relative w-full sm:w-56">
+            <input type="text" id="search-receipt-table" placeholder="Search" autocomplete="off"
+                   class="block w-full rounded-full border border-utama/25 bg-white/80 py-2 pl-4 pr-10 text-xs text-gray-800 placeholder:text-gray-500 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/15">
+            <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-utama">{% icon "search" "h-4 w-4" %}</span>
+        </div>
+    </div>
+
+    <!-- Mobile Card View (Tanpa Terpotong Horizontal) -->
+    <div class="md:hidden space-y-2.5" id="receipts-mobile-list">
+        {% for grp in staging_by_receipt %}
+            <div class="receipt-mobile-card rounded-2xl border border-utama/20 bg-utama/[0.06] p-3.5 shadow-2xs space-y-2.5 transition"
+                 data-receipt-id="{{ grp.receipt.id|default:'0' }}"
+                 data-search="{{ grp.delivery_note_no|lower }} {{ grp.po_number|lower }} {{ grp.materials_display|lower }} {{ grp.supplier_name|lower }}">
+                <!-- Baris Atas: No. SJ (Header) + PO & Tanggal (Sub) di kiri, Badge Qty & Palet di kanan -->
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <button type="button" class="btn-open-detail font-mono font-black text-[15px] tracking-tight text-utama hover:underline cursor-pointer text-left block truncate"
+                                data-receipt-id="{{ grp.receipt.id|default:'0' }}">
+                            {{ grp.delivery_note_no }}
+                        </button>
+                        <div class="flex flex-wrap items-center gap-x-2 text-[11.5px] font-mono font-medium text-gray-600 mt-0.5">
+                            {% if grp.po_number %}<span>PO {{ grp.po_number }}</span>{% endif %}
+                            <span>{{ grp.receipt_date|date:"d-m-Y"|default:"-" }}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end gap-1 shrink-0">
+                        <span class="inline-flex items-center rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-extrabold shadow-2xs whitespace-nowrap" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                            {{ grp.total_qty|idnum }} {{ grp.uom }}
+                        </span>
+                        <span class="inline-flex items-center rounded-full bg-[#F8A91F] text-[#3B2A22] px-2.5 py-0.5 text-[11px] font-extrabold shadow-2xs whitespace-nowrap">
+                            {% if grp.uses_pallet %}
+                                {% if grp.is_carton %}{{ grp.total_pallets }} Palet{% else %}{{ grp.total_boxes }} Box · {{ grp.total_pallets }} Palet{% endif %}
+                            {% else %}
+                                {{ grp.total_boxes }} Box
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Kotak Item & Supplier (Sub-header) -->
+                <div class="rounded-xl bg-utama/[0.06] border border-utama/15 px-3 py-2 space-y-0.5">
+                    <div class="text-[13px] font-bold text-gray-900 leading-snug break-words">{{ grp.materials_display }}</div>
+                    <div class="text-[11.5px] font-medium text-gray-600 truncate">{{ grp.supplier_name }}</div>
+                    {% if grp.batches_display and grp.batches_display != '-' %}
+                        <div class="text-[11px] font-mono text-gray-500 truncate">Batch: {{ grp.batches_display }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Progres Tersimpan + Tombol Aksi -->
+                <div class="flex items-center justify-between gap-3 pt-0.5">
+                    <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex items-center justify-between gap-2 text-[11.5px]">
+                            <span class="font-bold text-gray-800">
+                                <span class="receipt-stored-count text-[#3451A3]">{{ grp.stored_count }}</span><span class="font-normal text-gray-500"> / <span class="receipt-total-count">{{ grp.total_count }}</span> {{ grp.unit_label }}</span>
+                            </span>
+                            {% if grp.is_complete %}
+                                <span class="receipt-status-pill text-[11px] font-bold text-[#2D7766]">✓ Lengkap</span>
+                            {% else %}
+                                <span class="receipt-status-pill text-[11px] font-bold text-[#EC6426]">Sisa <span class="receipt-remaining-count">{{ grp.remaining_count }}</span></span>
+                            {% endif %}
+                        </div>
+                        <div class="w-full bg-[#3451A3]/15 rounded-full h-1.5 overflow-hidden">
+                            <div class="receipt-progress-bar h-1.5 rounded-full {% if grp.is_complete %}bg-[#2D7766]{% elif grp.progress_pct >= 50 %}bg-[#3451A3]{% else %}bg-[#F8A91F]{% endif %} transition-all duration-500"
+                                 style="width: {{ grp.progress_pct }}%;"></div>
+                        </div>
+                    </div>
+
+                    {% if grp.is_complete %}
+                        <button type="button"
+                                class="btn-open-detail shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#A4C639] text-[#33401A] px-3.5 py-1.5 text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer"
+                                data-receipt-id="{{ grp.receipt.id|default:'0' }}">
+                            {% icon "eye" "h-4 w-4 shrink-0" %}
+                            <span>Detail</span>
+                        </button>
+                    {% else %}
+                        <button type="button"
+                                class="btn-open-detail shrink-0 inline-flex items-center gap-1.5 rounded-full bg-utama px-3.5 py-1.5 text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer"
+                                style="background-color: var(--utama); color: var(--morph-ink, #ffffff);"
+                                data-receipt-id="{{ grp.receipt.id|default:'0' }}">
+                            {% icon "map-pin" "h-4 w-4 shrink-0" %}
+                            <span>Simpan</span>
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="rounded-2xl border border-dashed border-utama/20 p-6 text-center text-xs font-semibold text-[#2D7766]">
+                ✓ Semua surat jalan sudah tersimpan di lokasi.
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Desktop Table View -->
+    <div class="hidden md:block overflow-x-auto">
+        <table class="capsule-table w-full text-left text-xs border-collapse" id="table-receipts-staging">
+            <thead class="text-left text-xs">
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-[11px] font-bold uppercase tracking-wider shadow-xs" style="background-color: var(--utama);">
+                    <th class="py-3 pl-4 rounded-l-2xl">No. SJ</th>
+                    <th class="py-3 px-3">Item &amp; Supplier</th>
+                    <th class="py-3 px-3">Tanggal</th>
+                    <th class="py-3 px-3 text-right">Qty</th>
+                    <th class="py-3 px-3">Tersimpan</th>
+                    <th class="py-3 pr-4 text-right rounded-r-2xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100" id="receipts-tbody">
+                {% for grp in staging_by_receipt %}
+                    <tr class="hover:bg-gray-50/60 transition receipt-row"
+                        data-receipt-id="{{ grp.receipt.id|default:'0' }}"
+                        data-sj="{{ grp.delivery_note_no }}"
+                        data-po="{{ grp.po_number }}"
+                        data-supplier="{{ grp.supplier_name }}"
+                        data-item="{{ grp.materials_display }}"
+                        data-date="{{ grp.receipt_date|date:'d-m-Y'|default:'-' }}"
+                        data-qty="{{ grp.total_qty }} {{ grp.uom }}"
+                        data-boxes="{{ grp.total_boxes }}"
+                        data-pallets="{{ grp.total_pallets }}"
+                        data-stored="{{ grp.stored_count }}"
+                        data-total="{{ grp.total_count }}"
+                        data-remaining="{{ grp.remaining_count }}"
+                        data-unit="{{ grp.unit_label }}"
+                        data-uses-pallet="{{ grp.uses_pallet|yesno:'true,false' }}"
+                        data-script-id="{{ grp.detail_script_id }}"
+                        data-search="{{ grp.delivery_note_no|lower }} {{ grp.po_number|lower }} {{ grp.materials_display|lower }} {{ grp.supplier_name|lower }}">
+                        <!-- No. Surat Jalan -->
+                        <td class="pl-4 pr-3 py-3 whitespace-nowrap">
+                            <button type="button" class="btn-open-detail font-bold text-utama hover:underline font-mono text-xs cursor-pointer text-left block"
+                                    data-receipt-id="{{ grp.receipt.id|default:'0' }}">
+                                {{ grp.delivery_note_no }}
+                            </button>
+                            {% if grp.po_number %}
+                                <div class="text-[11px] text-gray-400 font-mono mt-0.5">PO {{ grp.po_number }}</div>
+                            {% endif %}
+                        </td>
+
+                        <!-- Item & Supplier -->
+                        <td class="px-3 py-3">
+                            <div class="font-semibold text-gray-900">{{ grp.materials_display }}</div>
+                            <div class="text-[11px] text-gray-500">{{ grp.supplier_name }}</div>
+                            {% if grp.batches_display and grp.batches_display != '-' %}
+                                <div class="text-[10.5px] text-gray-400 font-mono truncate max-w-[240px]" title="Batch: {{ grp.batches_display }}">Batch: {{ grp.batches_display }}</div>
+                            {% endif %}
+                        </td>
+
+                        <!-- Tanggal -->
+                        <td class="px-3 py-3 whitespace-nowrap text-xs text-gray-500">
+                            {{ grp.receipt_date|date:"d-m-Y"|default:"-" }}
+                        </td>
+
+                        <!-- Qty & Muatan -->
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                            <div class="font-bold text-gray-900 text-xs">
+                                {{ grp.total_qty|idnum }} <span class="text-[11px] font-normal text-gray-500">{{ grp.uom }}</span>
+                            </div>
+                            <div class="text-[11px] text-gray-400">
+                                {% if grp.uses_pallet %}
+                                    {% if grp.is_carton %}
+                                        {{ grp.total_pallets }} Palet
+                                    {% else %}
+                                        {{ grp.total_boxes }} Box &middot; {{ grp.total_pallets }} Palet
+                                    {% endif %}
+                                {% else %}
+                                    {{ grp.total_boxes }} Box
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        <!-- Status Penyimpanan -->
+                        <td class="px-3 py-3 min-w-[170px]">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="font-bold text-gray-800">
+                                        <span class="receipt-stored-count text-[#3451A3]">{{ grp.stored_count }}</span><span class="font-normal text-gray-400"> / <span class="receipt-total-count">{{ grp.total_count }}</span> {{ grp.unit_label }}</span>
+                                    </span>
+                                    {% if grp.is_complete %}
+                                        <span class="receipt-status-pill text-[10.5px] font-bold text-[#2D7766]">✓ Lengkap</span>
+                                    {% else %}
+                                        <span class="receipt-status-pill text-[10.5px] font-bold text-[#EC6426]">Sisa <span class="receipt-remaining-count">{{ grp.remaining_count }}</span></span>
+                                    {% endif %}
+                                </div>
+                                <div class="w-full bg-[#3451A3]/15 rounded-full h-2 overflow-hidden">
+                                    <div class="receipt-progress-bar h-2 rounded-full {% if grp.is_complete %}bg-[#2D7766]{% elif grp.progress_pct >= 50 %}bg-[#3451A3]{% else %}bg-[#F8A91F]{% endif %} transition-all duration-500"
+                                         style="width: {{ grp.progress_pct }}%;"></div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Aksi: Tombol Icon Saja -->
+                        <td class="pl-3 pr-4 py-3 text-right whitespace-nowrap">
+                            {% if grp.is_complete %}
+                                <button type="button"
+                                        class="btn-open-detail h-8 w-8 rounded-full inline-flex items-center justify-center border {% if user.role == 'gudang' %}border-[#A4C639]/60 bg-[#A4C639]/25 text-[#33401A] hover:bg-[#33401A] hover:text-[#F4F8E9]{% else %}border-utama/30 bg-utama/10 text-utama hover:bg-utama hover:text-white{% endif %} shadow-2xs transition cursor-pointer"
+                                        data-receipt-id="{{ grp.receipt.id|default:'0' }}"
+                                        title="Lihat Detail Muatan (Lengkap)" aria-label="Lihat Detail">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                            {% else %}
+                                <button type="button"
+                                        class="btn-open-detail h-8 w-8 rounded-full inline-flex items-center justify-center bg-utama hover:brightness-105 active:scale-95 text-white shadow-xs transition cursor-pointer"
+                                        data-receipt-id="{{ grp.receipt.id|default:'0' }}"
+                                        title="Scan Simpan Muatan Surat Jalan Ini" aria-label="Scan Simpan">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                                </button>
+                            {% endif %}
+
+                            <!-- Data Hidden JSON untuk Modal Popup -->
+                            {{ grp.boxes_detail|json_script:grp.detail_script_id }}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr id="empty-receipts-row">
+                        <td colspan="6" class="px-3 py-8 text-center text-gray-500 text-xs">
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                                <svg class="h-4 w-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                <span>Semua surat jalan sudah tersimpan di lokasi.</span>
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TABEL LOKASI TERSIMPAN -->
+<div class="ui-card !rounded-3xl !p-4 sm:!p-5 shadow-xs space-y-3.5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-utama/12 pb-3">
+        <div class="flex items-center gap-2.5">
+            <span class="grid h-8 w-8 place-items-center rounded-xl bg-utama/12 text-utama">
+                {% icon "map-pin" "h-4 w-4" %}
+            </span>
+            <h2 class="text-base font-extrabold tracking-tight text-gray-900">Lokasi Tersimpan</h2>
+            <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-extrabold shadow-2xs" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">{{ stored_locations|length }}</span>
+        </div>
+    </div>
+
+    <!-- Mobile Accordion Card View (Tanpa Terpotong Horizontal) -->
+    <div class="md:hidden space-y-2.5" id="stored-locations-mobile">
+        {% for loc_item in stored_locations %}
+            <div class="rounded-2xl border border-utama/20 bg-utama/[0.06] shadow-2xs overflow-hidden">
+                <button type="button"
+                        onclick="(function(btn){ var p=document.getElementById(btn.dataset.target); if(!p) return; var open=p.classList.toggle('hidden'); btn.setAttribute('aria-expanded', open?'false':'true'); var ch=btn.querySelector('.loc-mob-chev'); if(ch) ch.classList.toggle('rotate-180', !open); })(this)"
+                        data-target="mob-sub-loc-{{ loc_item.location.id }}"
+                        aria-expanded="false"
+                        class="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left cursor-pointer transition hover:bg-utama/[0.05]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="h-8 w-8 rounded-full bg-utama flex items-center justify-center shrink-0 shadow-2xs" style="color: var(--morph-ink);">
+                            {% icon "map-pin" "h-4 w-4" %}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-mono font-black text-gray-900 text-[15px] tracking-tight truncate">{{ loc_item.code }}</div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                {% if loc_item.pallet_count > 0 %}
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#F8A91F] text-[#3B2A22] shadow-2xs whitespace-nowrap">
+                                        {{ loc_item.pallet_count }}/{{ loc_item.location.capacity_pallets }} Palet
+                                    </span>
+                                    {% if loc_item.non_pallet_count > 0 %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F8A91F] text-[#3B2A22] whitespace-nowrap">
+                                            +{{ loc_item.non_pallet_count }} Box
+                                        </span>
+                                    {% endif %}
+                                {% elif loc_item.non_pallet_count > 0 %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F8A91F] text-[#3B2A22] whitespace-nowrap">
+                                        {{ loc_item.non_pallet_count }} Box
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#64748B] text-white">Kosong</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="btn-role-print grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-2xs">
+                        <svg class="h-4 w-4 transition-transform duration-200 loc-mob-chev" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </button>
+
+                <div id="mob-sub-loc-{{ loc_item.location.id }}" class="hidden border-t border-utama/15 bg-utama/[0.04] px-3.5 py-2.5 divide-y divide-utama/12">
+                    {% for plt in loc_item.pallets %}
+                        <div class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2" data-pallet-row="{{ plt.barcode }}">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono font-extrabold text-[11px] bg-[#F8A91F] text-[#3B2A22] px-2.5 py-0.5 rounded-full shadow-2xs">{{ plt.barcode }}</span>
+                                    <span class="font-mono font-bold text-[11px] bg-[#2D7766] text-white px-2.5 py-0.5 rounded-full">{{ plt.qty_label }}</span>
+                                </div>
+                                <div class="text-[13px] font-bold text-gray-900 leading-snug break-words">{{ plt.material_name }}</div>
+                                <div class="text-[11px] font-mono text-gray-600">Batch: {{ plt.batch_no }}</div>
+                            </div>
+                            <button type="button" class="btn-select-staging-pallet h-8 w-8 shrink-0 rounded-full inline-flex items-center justify-center bg-[#EC6426] hover:bg-[#D3531B] text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                                    data-barcode="{{ plt.barcode }}"
+                                    title="Pindah lokasi untuk palet {{ plt.barcode }}"
+                                    aria-label="Pindah Lokasi">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                            </button>
+                        </div>
+                    {% endfor %}
+                    {% for bx in loc_item.non_pallet_boxes %}
+                        <div class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2" data-pallet-row="{{ bx.barcode }}">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-[#F8A91F] text-[#3B2A22]">{{ bx.barcode }}</span>
+                                    <span class="font-mono font-bold text-[11px] bg-[#2D7766] text-white px-2.5 py-0.5 rounded-full">{{ bx.qty }} {{ bx.uom }}</span>
+                                </div>
+                                <div class="text-[13px] font-bold text-gray-900 leading-snug break-words">{{ bx.material_name }}</div>
+                                <div class="text-[11px] font-mono text-gray-600">Batch: {{ bx.batch_no }}</div>
+                            </div>
+                            <button type="button" class="btn-select-staging-pallet h-8 w-8 shrink-0 rounded-full inline-flex items-center justify-center bg-[#EC6426] hover:bg-[#D3531B] text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                                    data-barcode="{{ bx.barcode }}"
+                                    title="Pindah lokasi untuk muatan {{ bx.barcode }}"
+                                    aria-label="Pindah Lokasi">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                            </button>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="rounded-2xl border border-dashed border-utama/20 p-6 text-center text-xs text-gray-400">
+                Belum ada lokasi yang terisi palet atau muatan.
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Desktop Table View -->
+    <div class="hidden md:block overflow-x-auto">
+        <table class="capsule-table w-full text-left text-xs border-collapse">
+            <thead class="text-left text-xs">
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-xs font-semibold shadow-xs" style="background-color: var(--utama);">
+                    <th class="py-3.5 pl-4 font-semibold rounded-l-2xl w-1/3 min-w-[160px]">Kode Lokasi</th>
+                    <th class="py-3.5 px-3 font-semibold text-left">Isi</th>
+                    <th class="py-3.5 pr-4 font-semibold text-right rounded-r-2xl w-20">Detail</th>
+                </tr>
+            </thead>
+            <tbody id="stored-locations-tbody" class="divide-y divide-gray-100">
+                {% for loc_item in stored_locations %}
+                    <!-- Baris Utama: Lokasi Fisik -->
+                    <tr class="hover:bg-gray-50/80 transition-colors cursor-pointer group location-parent-row"
+                        data-loc-target="sub-loc-{{ loc_item.location.id }}"
+                        data-loc-code="{{ loc_item.code }}"
+                        title="Klik untuk membuka / menutup rincian di lokasi {{ loc_item.code }}">
+                        <td class="py-3.5 pl-4">
+                            <div class="flex items-center gap-2.5">
+                                <span class="h-8 w-8 rounded-full bg-utama flex items-center justify-center shrink-0 shadow-2xs" style="color: var(--morph-ink);">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                </span>
+                                <div>
+                                    <div class="font-mono font-black text-gray-900 text-xs sm:text-sm tracking-wide">
+                                        {{ loc_item.code }}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3 text-left">
+                            <div class="flex flex-col items-start gap-1">
+                                {% if loc_item.pallet_count > 0 %}
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#F8A91F] text-[#3B2A22] shadow-2xs">
+                                        {% icon "pallet" "h-3.5 w-3.5" %}
+                                        <span>{{ loc_item.pallet_count }} / {{ loc_item.location.capacity_pallets }} Palet</span>
+                                    </span>
+                                    {% if loc_item.non_pallet_count > 0 %}
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F8A91F] text-[#3B2A22] shadow-2xs" title="Muatan tanpa palet yang tersimpan berdampingan di lokasi ini">
+                                            +{{ loc_item.non_pallet_count }} Box Tambahan
+                                        </span>
+                                    {% endif %}
+                                {% elif loc_item.non_pallet_count > 0 %}
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#F8A91F] text-[#3B2A22] shadow-2xs">
+                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                                        <span>{{ loc_item.non_pallet_count }} Box (Non-Palet)</span>
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#64748B] text-white shadow-2xs">Kosong</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="py-3.5 pr-4 text-right">
+                            <button type="button" class="btn-toggle-loc-dropdown btn-role-print grid h-8 w-8 place-items-center rounded-full transition shadow-2xs cursor-pointer ml-auto"
+                                    data-target="sub-loc-{{ loc_item.location.id }}"
+                                    aria-expanded="false"
+                                    title="Lihat rincian muatan di lokasi {{ loc_item.code }}"
+                                    aria-label="Lihat Rincian">
+                                <svg class="h-4 w-4 transition-transform duration-200 loc-chevron" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                        </td>
+                    </tr>
+
+                    <!-- Baris Anak: Dropdown Daftar Palet di Lokasi Ini -->
+                    <tr id="sub-loc-{{ loc_item.location.id }}" class="hidden {% if user.role == 'gudang' %}bg-[#F4F8E9]/60{% else %}bg-gray-50/70{% endif %} transition-all location-sub-row">
+                        <td colspan="3" class="p-3 sm:px-6 sm:py-3.5">
+                            <div class="rounded-2xl border {% if user.role == 'gudang' %}border-[#33401A]/15{% else %}border-gray-200/90{% endif %} bg-white p-3.5 shadow-xs space-y-2.5">
+                                <div class="flex items-center justify-between text-xs font-bold text-gray-700 pb-2 border-b border-gray-100">
+                                    <span class="flex items-center gap-1.5">
+                                        <svg class="h-4 w-4 text-utama" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                                        <span>Daftar Palet &amp; Muatan di Lokasi <code class="font-mono bg-utama font-extrabold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs" style="color: var(--morph-ink);">{{ loc_item.code }}</code></span>
+                                    </span>
+                                    <span class="font-mono text-gray-500 font-semibold text-[11px]">{{ loc_item.pallet_count }} / {{ loc_item.location.capacity_pallets }} palet (Maks {{ loc_item.location.capacity_pallets }})</span>
+                                </div>
+                                <div class="divide-y divide-gray-100">
+                                    {% for plt in loc_item.pallets %}
+                                        <div class="py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-gray-50/80 px-2 rounded-xl transition" data-pallet-row="{{ plt.barcode }}">
+                                            <div class="flex items-center gap-3">
+                                                <span class="inline-flex items-center gap-1 font-mono font-extrabold text-xs px-2.5 py-1 rounded-full bg-[#F8A91F] text-[#3B2A22] shadow-2xs">
+                                                    {{ plt.barcode }}
+                                                </span>
+                                                <div>
+                                                    <div class="font-bold text-gray-900 text-xs">{{ plt.material_name }}</div>
+                                                    <div class="text-[10.5px] text-gray-400">Batch: {{ plt.batch_no }}</div>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="font-mono font-bold text-xs bg-[#2D7766] text-white px-3 py-1 rounded-full shadow-2xs">
+                                                    {{ plt.qty_label }}
+                                                </span>
+                                                <button type="button" class="btn-select-staging-pallet h-8 w-8 rounded-full inline-flex items-center justify-center bg-[#EC6426] hover:bg-[#D3531B] text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                                                        data-barcode="{{ plt.barcode }}"
+                                                        title="Pindah lokasi untuk palet {{ plt.barcode }}"
+                                                        aria-label="Pindah Lokasi">
+                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+
+                                    {% for bx in loc_item.non_pallet_boxes %}
+                                        <div class="py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-gray-50/80 px-2 rounded-xl transition" data-pallet-row="{{ bx.barcode }}">
+                                            <div class="flex items-center gap-3">
+                                                <span class="inline-flex items-center gap-1 font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-[#F8A91F] text-[#3B2A22] shadow-2xs">
+                                                    {{ bx.barcode }}
+                                                </span>
+                                                <div>
+                                                    <div class="font-bold text-gray-900 text-xs">{{ bx.material_name }} <span class="text-[10px] {% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#632713]{% endif %} font-semibold">(Non-Palet)</span></div>
+                                                    <div class="text-[10.5px] text-gray-400">Isi: {{ bx.qty }} {{ bx.uom }} · Batch: {{ bx.batch_no }}</div>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="font-mono font-bold text-xs bg-[#2D7766] text-white px-3 py-1 rounded-full shadow-2xs">
+                                                    {{ bx.qty }} {{ bx.uom }}
+                                                </span>
+                                                <button type="button" class="btn-select-staging-pallet h-8 w-8 rounded-full inline-flex items-center justify-center bg-[#EC6426] hover:bg-[#D3531B] text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                                                        data-barcode="{{ bx.barcode }}"
+                                                        title="Pindah lokasi untuk muatan {{ bx.barcode }}"
+                                                        aria-label="Pindah Lokasi">
+                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr id="empty-stored-row">
+                        <td colspan="3" class="px-3 py-8 text-center text-gray-400">
+                            <div class="flex flex-col items-center justify-center gap-2">
+                                <svg class="h-8 w-8 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                                <span>Belum ada lokasi yang terisi palet atau muatan.</span>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- POPUP MODAL 1: SCAN SIMPAN BARANG                                         -->
+<!-- ========================================================================= -->
+<div id="modal-scanner" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="sikemas-modal-card rounded-[26px] shadow-2xl max-w-md w-full ring-1 ring-utama/20 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <!-- Header Solid Warna Role -->
+        <div class="sikemas-modal-head shrink-0 px-5 py-4 flex items-center gap-3">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shadow-2xs shrink-0" style="color: var(--morph-ink);">
+                {% icon "map-pin" "h-5 w-5" %}
+            </span>
+            <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-extrabold tracking-tight truncate">Scan Simpan</h2>
+                <p class="text-[11px] opacity-85 truncate mt-0.5">Simpan atau pindah lokasi palet/box</p>
+            </div>
+        </div>
+
+        <!-- Form & Body -->
+        <form method="POST" action="{% url 'putaway.store' %}" id="form-putaway" class="flex flex-col min-h-0 flex-1">
+            {% csrf_token %}
+            <div class="overflow-y-auto flex-1 p-4 sm:p-5 space-y-3">
+                <div id="scan-alert" class="hidden p-2.5 rounded-xl text-xs font-semibold"></div>
+
+                <!-- Step 1: Barcode Palet / Box -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 px-0.5">
+                        <label for="input-pallet-barcode" class="text-xs font-extrabold text-gray-900 flex items-center gap-2">
+                            <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-utama font-mono text-[10px] font-extrabold" style="color: var(--morph-ink);">1</span>
+                            <span>Barcode Palet / Box</span>
+                        </label>
+                        <div id="pallet-preview-box" class="text-[11px] font-semibold text-utama truncate max-w-[160px]">
+                            {% if prefill_pallet or prefill_box %}✓ {{ prefill_pallet|default:prefill_box }}{% endif %}
+                        </div>
+                    </div>
+                    <div class="r-pill-nest relative flex items-center h-10 rounded-full border border-utama/25 bg-white pl-4 pr-1 gap-1.5 shadow-2xs focus-within:border-utama focus-within:ring-2 focus-within:ring-utama/15 transition">
+                        <input type="text" name="pallet_code" id="input-pallet-barcode" value="{% if prefill_pallet %}{{ prefill_pallet }}{% elif prefill_box %}{{ prefill_box }}{% endif %}"
+                               placeholder="Scan atau ketik kode palet/box..." autofocus autocomplete="off"
+                               class="stepper-input flex-1 min-w-0 bg-transparent font-mono text-xs font-bold uppercase tracking-wide text-gray-900 placeholder:font-sans placeholder:normal-case placeholder:font-medium placeholder:tracking-normal placeholder-gray-400 focus:outline-none border-0 p-0 m-0"
+                               style="border:none!important;box-shadow:none!important;outline:none!important;background:transparent!important;padding:0!important;margin:0!important;transform:none!important;height:auto!important;line-height:normal!important;">
+                        <button type="button" id="btn-clear-pallet" class="hidden text-gray-400 hover:text-gray-700 h-7 w-7 rounded-full flex items-center justify-center text-sm cursor-pointer">&times;</button>
+                        <button type="button" onclick="if(window.openScanner){window.openScanner(function(code){var i=document.getElementById('input-pallet-barcode');if(i){i.value=code;i.dispatchEvent(new Event('input'));}var l=document.getElementById('input-loc-barcode');if(l)l.focus();});}"
+                                class="h-8 pl-1 pr-3 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-[11px] font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                                title="Scan QR Palet/Box" aria-label="Scan QR Palet/Box">
+                            <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                                </svg>
+                            </span>
+                            <span class="tracking-tight">Scan QR</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Barcode Lokasi -->
+                <div id="box-loc-wrapper" class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 px-0.5">
+                        <label for="input-loc-barcode" class="text-xs font-extrabold text-gray-900 flex items-center gap-2">
+                            <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#2D7766] text-white font-mono text-[10px] font-extrabold">2</span>
+                            <span>Barcode Lokasi Tujuan</span>
+                        </label>
+                        <div id="loc-preview-box" class="text-[11px] font-semibold text-[#2D7766] truncate max-w-[140px]"></div>
+                    </div>
+                    <div class="r-pill-nest relative flex items-center h-10 rounded-full border border-[#2D7766]/30 bg-white pl-4 pr-1 gap-1.5 shadow-2xs focus-within:border-[#2D7766] focus-within:ring-2 focus-within:ring-[#2D7766]/15 transition">
+                        <input type="text" name="location_code" id="input-loc-barcode" list="available_locations_list"
+                               placeholder="Scan atau pilih lokasi tujuan..." autocomplete="off"
+                               class="stepper-input flex-1 min-w-0 bg-transparent font-mono text-xs font-bold uppercase tracking-wide text-gray-900 placeholder:font-sans placeholder:normal-case placeholder:font-medium placeholder:tracking-normal placeholder-gray-400 focus:outline-none border-0 p-0 m-0"
+                               style="border:none!important;box-shadow:none!important;outline:none!important;background:transparent!important;padding:0!important;margin:0!important;transform:none!important;height:auto!important;line-height:normal!important;">
+                        <button type="button" id="btn-clear-loc" class="hidden text-gray-400 hover:text-gray-700 h-7 w-7 rounded-full flex items-center justify-center text-sm cursor-pointer">&times;</button>
+                        <button type="button" onclick="if(window.openScanner){window.openScanner(function(code){var i=document.getElementById('input-loc-barcode');if(i){i.value=code;i.dispatchEvent(new Event('input'));}});}"
+                                class="h-8 pl-1 pr-3 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-[11px] font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                                title="Scan QR Lokasi" aria-label="Scan QR Lokasi">
+                            <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                    <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                                </svg>
+                            </span>
+                            <span class="tracking-tight">Scan QR</span>
+                        </button>
+                        <datalist id="available_locations_list">
+                            {% for loc in available_locations %}
+                                <option value="{{ loc.code }}">{{ loc.code }}</option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                </div>
+
+                <!-- Log Sesi Scan Berjalan (Ringkas) -->
+                <div class="rounded-2xl border border-utama/12 bg-utama/[0.04] px-3 py-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11.5px] font-extrabold text-gray-800">Riwayat Scan (<span id="session-count">0</span>)</span>
+                        <button type="button" id="btn-clear-session-log" class="text-[11px] font-semibold text-[#EC6426] hover:underline transition hidden cursor-pointer">Bersihkan</button>
+                    </div>
+                    <div id="session-feed" class="space-y-1.5 max-h-28 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+                        <div id="session-feed-empty" class="text-[11px] text-gray-500 py-1 text-center">Belum ada pemindaian.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer 2 Tombol Sejajar -->
+            <div class="shrink-0 grid grid-cols-2 gap-2 px-4 py-3 sm:px-5 border-t border-utama/15">
+                <button type="button" id="btn-close-scanner-modal"
+                        class="w-full rounded-full border border-utama/20 bg-white/90 hover:bg-white py-2 px-3 text-xs font-bold text-gray-700 transition active:scale-98 cursor-pointer text-center">
+                    Batal
+                </button>
+                <button type="submit" id="btn-submit-putaway"
+                        class="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-utama py-2 px-3 text-xs font-extrabold shadow-sm hover:opacity-95 active:scale-98 transition cursor-pointer whitespace-nowrap"
+                        style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                    <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span>Simpan</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- POPUP MODAL 2: SCAN SIMPAN PER SURAT JALAN (FIFO / DETAIL)                -->
+<!-- ========================================================================= -->
+<div id="modal-receipt-detail" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in">
+    <div class="sikemas-modal-card relative w-full max-w-md rounded-[26px] shadow-2xl ring-1 ring-utama/20 flex flex-col max-h-[90vh] overflow-hidden my-auto text-left">
+        <!-- Header Solid Warna Role -->
+        <div class="sikemas-modal-head shrink-0 px-5 py-4 flex items-center gap-3">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shadow-2xs shrink-0" style="color: var(--morph-ink);">
+                {% icon "map-pin" "h-5 w-5" %}
+            </span>
+            <div class="min-w-0 flex-1">
+                <h3 class="text-sm font-extrabold tracking-tight truncate" id="modal-receipt-title">Scan Simpan</h3>
+                <p class="text-[11px] opacity-85 truncate mt-0.5" id="modal-receipt-subtitle">-</p>
+            </div>
+        </div>
+
+        <!-- Body Modal -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs [scrollbar-width:thin]">
+            <!-- Info Target Simpan (Kontras Warna SI-KEMAS) -->
+            <div id="detail-target-card" class="rounded-2xl border border-utama/15 bg-utama/[0.07] px-3.5 py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0 space-y-1">
+                    <span id="detail-target-title" class="inline-flex items-center rounded-full bg-[#F8A91F] text-[#3B2A22] px-2.5 py-0.5 text-xs font-extrabold font-mono shadow-2xs max-w-full truncate">-</span>
+                    <p id="detail-target-desc" class="text-[11.5px] font-semibold text-gray-700 truncate">-</p>
+                </div>
+                <div id="detail-target-badge" class="shrink-0">
+                    <span id="detail-target-badge-text" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#EC6426] text-white font-mono shadow-2xs">
+                        -
+                    </span>
+                </div>
+            </div>
+
+            <!-- Input Barcode Lokasi (Pill Konsentris + Custom Dropdown) -->
+            <div class="space-y-2" id="detail-loc-combobox">
+                <div class="r-pill-nest relative flex items-center h-10 rounded-full border border-utama/25 bg-white pl-4 pr-1 gap-1 shadow-2xs focus-within:border-utama focus-within:ring-2 focus-within:ring-utama/15 transition">
+                    <input type="text" id="detail-scan-loc"
+                           autocomplete="off"
+                           class="stepper-input flex-1 min-w-0 bg-transparent font-mono text-xs font-bold uppercase tracking-wide text-gray-900 placeholder:font-sans placeholder:normal-case placeholder:font-medium placeholder:tracking-normal placeholder-gray-400 focus:outline-none border-0 p-0 m-0"
+                           style="border:none!important;box-shadow:none!important;outline:none!important;background:transparent!important;padding:0!important;margin:0!important;transform:none!important;height:auto!important;line-height:normal!important;"
+                           placeholder="Scan atau pilih kode lokasi…">
+
+                    <input type="hidden" id="detail-scan-barcode" value="">
+
+                    <button type="button" id="btn-toggle-detail-loc-dd"
+                            class="grid h-7 w-7 shrink-0 place-items-center rounded-full text-gray-400 hover:text-utama hover:bg-utama/8 transition cursor-pointer"
+                            title="Pilih dari daftar lokasi" aria-label="Daftar Lokasi">
+                        <svg id="detail-loc-dd-chevron" class="h-3.5 w-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+
+                    <button type="button" id="btn-camera-detail-scan"
+                            class="h-8 pl-1 pr-3 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-[11px] font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                            title="Scan QR Lokasi" aria-label="Scan QR Lokasi">
+                        <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                            </svg>
+                        </span>
+                        <span class="tracking-tight">Scan QR</span>
+                    </button>
+                </div>
+
+                <!-- Custom Dropdown Daftar Lokasi -->
+                <div id="detail-loc-dropdown" class="hidden ui-dropdown rounded-2xl border border-utama/25 p-2.5 shadow-lg space-y-2" style="background-color: var(--role-bg, #F4F8E9);">
+                    <div class="flex items-center justify-between px-1 pb-1.5 border-b border-utama/15 text-[11px] font-extrabold text-utama">
+                        <span>Pilih Lokasi Tujuan</span>
+                        <span id="detail-loc-dd-count" class="rounded-full bg-utama px-2 py-0.5 font-mono text-[10px] font-extrabold shadow-2xs" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">{{ available_locations|length }} lokasi</span>
+                    </div>
+                    <div id="detail-loc-dd-items" class="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+                        {% for loc in available_locations %}
+                        <button type="button"
+                                class="detail-loc-dd-item ui-dropdown-item flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl border border-[#2D7766]/30 bg-[#2D7766]/12 hover:bg-[#2D7766] text-left transition cursor-pointer group active:scale-95"
+                                data-loc-code="{{ loc.code }}"
+                                data-search="{{ loc.code|lower }} {{ loc.name|default:''|lower }}">
+                            <span class="font-mono text-xs font-extrabold text-[#1B4D42] group-hover:text-white truncate">{{ loc.code }}</span>
+                            {% if loc.available_slots != None %}
+                            <span class="rounded-full bg-[#2D7766] text-white group-hover:bg-white group-hover:text-[#2D7766] px-2 py-0.5 font-mono text-[10px] font-extrabold shrink-0 transition">{{ loc.available_slots }}</span>
+                            {% endif %}
+                        </button>
+                        {% empty %}
+                        <div class="col-span-2 py-3 text-center text-[11px] text-gray-500">Belum ada lokasi aktif.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Opsi Bulk -->
+                <div id="detail-bulk-toggle-wrap" class="flex items-center justify-between px-1 text-[11.5px] font-medium text-gray-700">
+                    <label class="flex items-center gap-2 cursor-pointer select-none hover:text-gray-900 transition">
+                        <input type="checkbox" id="chk-detail-bulk-loc" class="rounded border-utama/30 accent-utama cursor-pointer">
+                        <span>Simpan semua sisa ke lokasi yang sama</span>
+                    </label>
+                    <span id="detail-remaining-badge" class="hidden"></span>
+                </div>
+
+                <!-- Feedback Status -->
+                <div id="detail-scan-feedback" class="hidden text-xs py-2 px-3 rounded-xl font-semibold"></div>
+            </div>
+
+            <!-- Rincian Muatan (Accordion Aksen Lapis Blue — List Ringkas Tanpa Terpotong) -->
+            <details class="group rounded-2xl border border-[#3451A3]/20 bg-[#3451A3]/[0.06] overflow-hidden text-xs">
+                <summary class="flex items-center justify-between px-3.5 py-2.5 hover:bg-[#3451A3]/[0.08] cursor-pointer list-none select-none font-bold text-[#1E3370] transition">
+                    <span class="flex items-center gap-2">
+                        <svg class="h-3.5 w-3.5 text-[#3451A3] group-open:rotate-90 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        <span>Daftar Muatan</span>
+                    </span>
+                    <span id="modal-info-pallets" class="rounded-full bg-[#3451A3] px-2.5 py-0.5 text-[10.5px] font-mono font-extrabold text-[#F0F7FB] shadow-2xs">-</span>
+                    <span id="modal-info-qty" class="hidden">-</span>
+                </summary>
+                <div class="border-t border-[#3451A3]/15 bg-white p-2">
+                    <div id="modal-boxes-tbody" class="divide-y divide-utama/10 max-h-48 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <!-- Footer 2 Tombol Sejajar -->
+        <div class="shrink-0 grid grid-cols-2 gap-2 px-4 py-3 sm:px-5 border-t border-utama/15">
+            <button type="button" id="btn-close-detail-modal"
+                    class="w-full rounded-full border border-utama/20 bg-white/90 hover:bg-white py-2 px-3 text-xs font-bold text-gray-700 transition active:scale-98 cursor-pointer text-center">
+                Batal
+            </button>
+            <button type="button" id="btn-detail-scan-submit"
+                    class="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-utama py-2 px-3 text-xs font-extrabold shadow-sm hover:opacity-95 active:scale-98 transition cursor-pointer whitespace-nowrap"
+                    style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span id="btn-detail-scan-label">Simpan</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const inputPallet = document.getElementById('input-pallet-barcode');
+    const inputLoc = document.getElementById('input-loc-barcode');
+    const form = document.getElementById('form-putaway');
+    const alertBox = document.getElementById('scan-alert');
+    const palletPreview = document.getElementById('pallet-preview-box');
+    const locPreview = document.getElementById('loc-preview-box');
+    const btnClearPallet = document.getElementById('btn-clear-pallet');
+    const btnClearLoc = document.getElementById('btn-clear-loc');
+    const chkLockLoc = document.getElementById('chk-lock-loc');
+    const badgeLocLocked = document.getElementById('badge-loc-locked');
+    const boxLocWrapper = document.getElementById('box-loc-wrapper');
+    const sessionFeed = document.getElementById('session-feed');
+    const sessionCountEl = document.getElementById('session-count');
+    const btnClearSessionLog = document.getElementById('btn-clear-session-log');
+    const statStagingCount = document.getElementById('stat-staging-count');
+    const statStoredCount = document.getElementById('stat-stored-count');
+    const storedTbody = document.getElementById('stored-pallets-tbody');
+
+    // Modal 1: Scanner Modal Elements
+    const modalScanner = document.getElementById('modal-scanner');
+    const btnOpenScannerModal = document.getElementById('btn-open-scanner-modal');
+    const btnCloseScannerModal = document.getElementById('btn-close-scanner-modal');
+    const btnCloseScannerBottom = document.getElementById('btn-close-scanner-bottom');
+
+    // Modal 2: Detail Surat Jalan Elements
+    const modalDetail = document.getElementById('modal-receipt-detail');
+    const btnCloseDetailModal = document.getElementById('btn-close-detail-modal');
+    const btnCloseDetailBottom = document.getElementById('btn-close-detail-bottom');
+    const modalTitle = document.getElementById('modal-receipt-title');
+    const modalSubtitle = document.getElementById('modal-receipt-subtitle');
+    const modalInfoQty = document.getElementById('modal-info-qty');
+    const modalInfoPallets = document.getElementById('modal-info-pallets');
+    const modalBoxesTbody = document.getElementById('modal-boxes-tbody');
+    const detailScanLoc = document.getElementById('detail-scan-loc');
+    const detailScanBarcode = document.getElementById('detail-scan-barcode');
+    const btnDetailScanSubmit = document.getElementById('btn-detail-scan-submit');
+    const btnDetailScanLabel = document.getElementById('btn-detail-scan-label');
+    const btnCameraDetailScan = document.getElementById('btn-camera-detail-scan');
+    const detailScanFeedback = document.getElementById('detail-scan-feedback');
+
+    // Clean Target Card Elements
+    const detailTargetTitle = document.getElementById('detail-target-title');
+    const detailTargetDesc = document.getElementById('detail-target-desc');
+    const detailTargetBadge = document.getElementById('detail-target-badge');
+    const detailTargetBadgeText = document.getElementById('detail-target-badge-text');
+    const chkDetailBulkLoc = document.getElementById('chk-detail-bulk-loc');
+    const detailRemainingBadge = document.getElementById('detail-remaining-badge');
+    const detailBulkToggleWrap = document.getElementById('detail-bulk-toggle-wrap');
+
+    let currentReceiptId = null;
+    let currentReceiptBoxes = [];
+    let isCurrentPalletMode = false;
+    let isDetailSubmitting = false;
+
+    function showDetailFeedback(msg, isSuccess = true) {
+        if (!detailScanFeedback) return;
+        detailScanFeedback.className = isSuccess
+            ? 'text-xs font-medium rounded-lg px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+            : 'text-xs font-medium rounded-lg px-2.5 py-1.5 bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800';
+        detailScanFeedback.textContent = msg;
+        detailScanFeedback.classList.remove('hidden');
+    }
+
+    let sessionScans = 0;
+
+    // Web Audio API beep synthesizer for handheld scanners
+    let audioCtx = null;
+    function getAudioCtx() {
+        if (!audioCtx) {
+            const AudioClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioClass) audioCtx = new AudioClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    }
+
+    function playBeep(freq = 880, duration = 0.08, type = 'sine') {
+        try {
+            if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, ctx.currentTime);
+            gain.gain.setValueAtTime(0.2, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + duration);
+        } catch (e) {}
+    }
+
+    function getUnstoredItems(boxesData, isPalletMode) {
+        if (!boxesData || boxesData.length === 0) return [];
+        if (isPalletMode) {
+            const palletsMap = {};
+            boxesData.forEach(b => {
+                const pCode = (b.pallet_barcode || 'Non-Palet').trim();
+                if (!palletsMap[pCode]) {
+                    palletsMap[pCode] = {
+                        code: pCode,
+                        boxes: [],
+                        is_stored: true,
+                        batch_no: b.batch_no || '-',
+                        qty: 0,
+                        uom: b.uom || 'Pcs'
+                    };
+                }
+                palletsMap[pCode].boxes.push(b);
+                palletsMap[pCode].qty += (b.qty || 0);
+                if (!b.is_stored) {
+                    palletsMap[pCode].is_stored = false;
+                }
+            });
+            return Object.values(palletsMap).filter(p => !p.is_stored);
+        } else {
+            return boxesData.filter(b => !b.is_stored);
+        }
+    }
+
+    function refreshDetailTargetCard(boxesData, isPalletMode) {
+        const unstored = getUnstoredItems(boxesData, isPalletMode);
+        const total = isPalletMode ? (new Set(boxesData.map(b => b.pallet_barcode || 'Non-Palet'))).size : boxesData.length;
+        const stored = Math.max(0, total - unstored.length);
+
+        if (modalInfoPallets) {
+            modalInfoPallets.textContent = `${stored}/${total}`;
+        }
+
+        if (detailRemainingBadge) {
+            detailRemainingBadge.textContent = `${unstored.length} tersisa`;
+        }
+
+        if (detailBulkToggleWrap) {
+            detailBulkToggleWrap.classList.toggle('hidden', unstored.length <= 1);
+        }
+
+        if (unstored.length === 0) {
+            if (detailTargetTitle) detailTargetTitle.textContent = '✓ Semua Tersimpan';
+            if (detailTargetDesc) detailTargetDesc.textContent = 'Seluruh muatan sudah berada di lokasi.';
+            if (detailTargetBadgeText) detailTargetBadgeText.textContent = 'Lengkap';
+            if (detailScanBarcode) detailScanBarcode.value = '';
+            if (btnDetailScanSubmit) {
+                btnDetailScanSubmit.disabled = true;
+                btnDetailScanSubmit.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            if (btnDetailScanLabel) btnDetailScanLabel.textContent = 'Selesai';
+            return null;
+        }
+
+        const activeTarget = unstored[0];
+        const targetBarcode = activeTarget.code || activeTarget.box_barcode;
+        if (detailScanBarcode) {
+            detailScanBarcode.value = targetBarcode;
+        }
+
+        if (detailTargetTitle) {
+            detailTargetTitle.textContent = targetBarcode;
+        }
+        if (detailTargetDesc) {
+            const batchText = activeTarget.batch_no && activeTarget.batch_no !== '-' ? ` · Batch ${activeTarget.batch_no}` : '';
+            detailTargetDesc.textContent = `${activeTarget.qty} ${activeTarget.uom}${batchText}`;
+        }
+        if (detailTargetBadgeText) {
+            detailTargetBadgeText.textContent = `Sisa ${unstored.length}`;
+        }
+
+        if (btnDetailScanSubmit) {
+            btnDetailScanSubmit.disabled = false;
+            btnDetailScanSubmit.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        if (btnDetailScanLabel) btnDetailScanLabel.textContent = 'Simpan ke Lokasi';
+
+        return activeTarget;
+    }
+
+    function renderModalBoxesTable(boxesData, isPalletMode) {
+        if (!modalBoxesTbody) return;
+        if (!boxesData || boxesData.length === 0) {
+            modalBoxesTbody.innerHTML = `<div class="py-4 text-center text-gray-400 text-xs">Tidak ada data muatan box aktif untuk dokumen ini.</div>`;
+            return;
+        }
+
+        modalBoxesTbody.innerHTML = boxesData.map(box => {
+            const isStored = box.is_stored;
+            const palletCode = box.pallet_barcode || 'Non-Palet';
+            const chooseCode = palletCode !== 'Non-Palet' ? palletCode : box.box_barcode;
+            const palletBadge = isPalletMode ? `<span class="inline-flex items-center rounded-full bg-[#F8A91F] text-[#3B2A22] px-2 py-0.5 font-mono text-[10px] font-extrabold shrink-0">${palletCode}</span>` : '';
+
+            return `
+                <div class="modal-box-row flex items-center justify-between gap-2 py-2 px-1.5 hover:bg-utama/[0.04] transition" data-pallet="${palletCode}" data-box="${box.box_barcode}">
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-mono font-extrabold text-gray-900 text-xs truncate">${box.box_barcode}</span>
+                            ${palletBadge}
+                        </div>
+                        <div class="text-[10.5px] text-gray-500 font-mono truncate">
+                            ${box.qty} ${box.uom}${box.batch_no && box.batch_no !== '-' ? ` · Batch ${box.batch_no}` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="modal-cell-status">
+                            ${isStored ? `
+                                <span class="inline-flex items-center rounded-full bg-[#2D7766] text-white px-2 py-0.5 text-[10px] font-bold">✓ Tersimpan</span>
+                            ` : `
+                                <span class="inline-flex items-center rounded-full bg-[#EC6426]/15 text-[#9A3412] px-2 py-0.5 text-[10px] font-bold">Menunggu</span>
+                            `}
+                        </span>
+                        <button type="button" class="btn-select-from-modal h-7 w-7 rounded-full inline-flex items-center justify-center ${isStored ? 'bg-gray-100 text-gray-500 hover:bg-gray-200' : 'bg-utama/12 text-utama hover:bg-utama hover:text-white'} transition cursor-pointer shadow-2xs"
+                                data-barcode="${chooseCode}"
+                                title="${isStored ? 'Pindah Lokasi' : 'Pilih Target Ini'}"
+                                aria-label="${isStored ? 'Pindah' : 'Pilih'}">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        modalBoxesTbody.querySelectorAll('.btn-select-from-modal').forEach(b => {
+            b.addEventListener('click', function () {
+                const bc = this.dataset.barcode;
+                if (detailScanBarcode) detailScanBarcode.value = bc;
+                if (detailTargetTitle) {
+                    detailTargetTitle.textContent = bc;
+                }
+                playBeep(720, 0.05, 'sine');
+                if (detailScanLoc) {
+                    detailScanLoc.focus();
+                    detailScanLoc.select();
+                }
+                showDetailFeedback(`Target diubah ke ${bc}. Pindai barcode lokasi untuk menyimpan.`, true);
+            });
+        });
+    }
+
+    // Custom Dropdown Daftar Lokasi di Modal Detail
+    (function () {
+        const ddWrap = document.getElementById('detail-loc-combobox');
+        const ddBox = document.getElementById('detail-loc-dropdown');
+        const ddBtn = document.getElementById('btn-toggle-detail-loc-dd');
+        const ddChev = document.getElementById('detail-loc-dd-chevron');
+        const ddCount = document.getElementById('detail-loc-dd-count');
+        const inp = document.getElementById('detail-scan-loc');
+        if (!ddBox || !inp) return;
+
+        function setOpen(open) {
+            ddBox.classList.toggle('hidden', !open);
+            if (ddChev) ddChev.classList.toggle('rotate-180', open);
+        }
+        function filterItems() {
+            const q = (inp.value || '').trim().toLowerCase();
+            let vis = 0;
+            ddBox.querySelectorAll('.detail-loc-dd-item').forEach(btn => {
+                const m = !q || (btn.dataset.search || '').includes(q);
+                btn.classList.toggle('hidden', !m);
+                if (m) vis++;
+            });
+            if (ddCount) ddCount.textContent = vis + ' lokasi';
+        }
+        ddBtn?.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const willOpen = ddBox.classList.contains('hidden');
+            filterItems();
+            setOpen(willOpen);
+        });
+        inp.addEventListener('focus', function () { filterItems(); setOpen(true); });
+        inp.addEventListener('input', function () { filterItems(); setOpen(true); });
+        ddBox.querySelectorAll('.detail-loc-dd-item').forEach(btn => {
+            btn.addEventListener('click', function () {
+                inp.value = this.dataset.locCode || '';
+                setOpen(false);
+            });
+        });
+        document.addEventListener('click', function (e) {
+            if (ddWrap && !ddWrap.contains(e.target)) setOpen(false);
+        });
+    })();
+
+    // POPUP MODAL 2: DETAIL MUATAN, PALET & LOKASI PER SURAT JALAN
+    function openReceiptDetailModal(receiptId) {
+        currentReceiptId = receiptId;
+        const row = document.querySelector(`.receipt-row[data-receipt-id="${receiptId}"]`);
+        if (!row) return;
+
+        const sj = row.dataset.sj || '-';
+        const po = row.dataset.po || '-';
+        const supplier = row.dataset.supplier || '-';
+        const item = row.dataset.item || '-';
+        const date = row.dataset.date || '-';
+        const qty = row.dataset.qty || '-';
+        const boxes = row.dataset.boxes || '0';
+        const pallets = row.dataset.pallets || '0';
+        const isPalletMode = row.dataset.usesPallet === 'true';
+
+        if (modalTitle) modalTitle.textContent = `SJ ${sj}`;
+        if (modalSubtitle) modalSubtitle.textContent = item;
+        if (modalInfoQty) modalInfoQty.textContent = isPalletMode ? `${qty} (${boxes} Box · ${pallets} Palet)` : `${qty} (${boxes} Box)`;
+
+        const modalPalletTh = document.querySelector('.modal-th-pallet');
+        if (modalPalletTh) {
+            modalPalletTh.classList.toggle('hidden', !isPalletMode);
+        }
+
+        // Read JSON detail boxes
+        const scriptId = row.dataset.scriptId;
+        const scriptEl = document.getElementById(scriptId);
+        let boxesData = [];
+        if (scriptEl) {
+            try {
+                boxesData = JSON.parse(scriptEl.textContent);
+            } catch (e) {
+                boxesData = [];
+            }
+        }
+        currentReceiptBoxes = boxesData;
+        isCurrentPalletMode = isPalletMode;
+
+        // Reset state
+        isDetailSubmitting = false;
+        if (chkDetailBulkLoc) chkDetailBulkLoc.checked = false;
+
+        // Refresh Target Card
+        refreshDetailTargetCard(boxesData, isPalletMode);
+
+        // Populate table inside accordion
+        renderModalBoxesTable(boxesData, isPalletMode);
+
+        // Reset Location input
+        if (detailScanLoc) {
+            detailScanLoc.value = '';
+            detailScanLoc.disabled = false;
+        }
+        if (detailScanFeedback) detailScanFeedback.classList.add('hidden');
+
+        modalDetail?.classList.remove('hidden');
+
+        // KURSOR OTOMATIS AKTIF DI INPUT LOKASI
+        if (detailScanLoc) {
+            detailScanLoc.focus();
+            setTimeout(() => detailScanLoc?.focus(), 60);
+            setTimeout(() => detailScanLoc?.focus(), 180);
+        }
+    }
+
+    // Update tabel Daftar Lokasi & Palet Tersimpan di bawah secara reaktif
+    function updateStoredLocationsDOM(data, barcode) {
+        try {
+            const storedLocTbody = document.getElementById('stored-locations-tbody');
+            if (!storedLocTbody) return;
+
+            const emptyRow = document.getElementById('empty-stored-row');
+            if (emptyRow) emptyRow.remove();
+
+            const isPallet = !!data.pallet;
+            const code = isPallet ? data.pallet : (data.box_barcode || barcode);
+            const badgeClass = isPallet ? (data.pallet_badge || 'bg-purple-100 text-purple-900 border-purple-300') : 'bg-amber-50 text-amber-800 border-amber-300';
+            const dotClass = isPallet ? (data.pallet_dot || 'bg-purple-500') : 'bg-amber-500';
+            const labelSubtitle = isPallet ? `Batch: ${data.batch_no || '-'}` : `Isi: ${data.total_qty || 0} ${data.uom || ''} · Batch: ${data.batch_no || '-'}`;
+            const isCartonOrPallet = isPallet || (data.material_names && data.material_names.toLowerCase().includes('karton'));
+            const displayQty = data.qty_label || (data.total_qty ? `${Number(data.total_qty).toLocaleString('id-ID')} ${data.uom || 'Pcs'}` : (isPallet ? '1 Palet' : '1 Box'));
+
+            const existingLocRow = storedLocTbody.querySelector(`.location-parent-row[data-loc-code="${data.location}"]`);
+            if (existingLocRow) {
+                const targetId = existingLocRow.dataset.locTarget;
+                const subRow = document.getElementById(targetId);
+                if (subRow) {
+                    // Otomatis buka accordion agar operator dapat melihat item yang baru tersimpan
+                    subRow.classList.remove('hidden');
+                    const btn = existingLocRow.querySelector('.btn-toggle-loc-dropdown');
+                    if (btn) {
+                        btn.setAttribute('aria-expanded', 'true');
+                        btn.querySelector('.loc-chevron')?.classList.add('rotate-180');
+                        btn.classList.add('bg-utama/15', 'text-utama');
+                        btn.title = 'Tutup rincian';
+                    }
+                    const subContainer = subRow.querySelector('.divide-y');
+                    if (subContainer) {
+                        let existingItem = subContainer.querySelector(`[data-pallet-row="${code}"]`);
+                        if (!existingItem) {
+                            existingItem = document.createElement('div');
+                            existingItem.className = 'py-2.5 flex flex-wrap items-center justify-between gap-3 bg-emerald-50/50 px-2 rounded-xl transition animate-pulse';
+                            existingItem.setAttribute('data-pallet-row', code);
+                            subContainer.prepend(existingItem);
+                        }
+                        existingItem.innerHTML = `
+                            <div class="flex items-center gap-3">
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold border px-2.5 py-1 rounded-lg ${badgeClass}">
+                                    <span class="h-2 w-2 rounded-full ${dotClass}"></span>
+                                    ${code}
+                                </span>
+                                <div>
+                                    <div class="text-xs font-semibold text-gray-900">${data.receipt_no || '-'}</div>
+                                    <div class="text-[11px] text-gray-500 font-mono">${labelSubtitle}</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs font-mono font-bold text-gray-900">${displayQty}</div>
+                                <div class="text-[11px] text-emerald-700 font-semibold">Tersimpan di Lokasi</div>
+                            </div>
+                        `;
+                    }
+                }
+            }
+        } catch (err) {
+            console.error('updateStoredLocationsDOM error:', err);
+        }
+    }
+
+    // Helper: Buka Modal Pindah Lokasi dan otomatis isi barcode palet/muatan
+    function openMoveLocationModal(barcode) {
+        if (!barcode) return;
+        if (modalScanner) {
+            modalScanner.classList.remove('hidden');
+            modalScanner.classList.add('flex');
+        }
+        if (inputPallet) {
+            inputPallet.value = barcode;
+            inputPallet.dispatchEvent(new Event('input'));
+        }
+        if (inputLoc) {
+            inputLoc.value = '';
+            inputLoc.dispatchEvent(new Event('input'));
+        }
+        setTimeout(function () {
+            if (inputLoc) inputLoc.focus();
+        }, 120);
+    }
+
+    // Delegasi tombol Pindah Lokasi pada Mobile Card View
+    const storedLocationsMobile = document.getElementById('stored-locations-mobile');
+    if (storedLocationsMobile) {
+        storedLocationsMobile.addEventListener('click', function (e) {
+            const selectBtn = e.target.closest('.btn-select-staging-pallet');
+            if (!selectBtn) return;
+            e.stopPropagation();
+            openMoveLocationModal(selectBtn.dataset.barcode || selectBtn.getAttribute('data-barcode'));
+        });
+    }
+
+    // Toggle Accordion & Aksi Pindah Lokasi pada Tabel Lokasi Tersimpan
+    const storedLocationsTbody = document.getElementById('stored-locations-tbody');
+    if (storedLocationsTbody) {
+        storedLocationsTbody.addEventListener('click', function (e) {
+            // 1. Tombol Pindah Lokasi untuk Palet Tertentu
+            const selectBtn = e.target.closest('.btn-select-staging-pallet');
+            if (selectBtn) {
+                e.stopPropagation();
+                openMoveLocationModal(selectBtn.dataset.barcode || selectBtn.getAttribute('data-barcode'));
+                return;
+            }
+
+            // 2. Tombol atau Baris untuk Buka/Tutup Rincian Lokasi
+            const toggleBtn = e.target.closest('.btn-toggle-loc-dropdown');
+            const parentRow = e.target.closest('.location-parent-row');
+
+            if (!toggleBtn && !parentRow) return;
+
+            let targetId = null;
+            let btn = null;
+
+            if (toggleBtn) {
+                e.stopPropagation();
+                targetId = toggleBtn.getAttribute('data-target') || toggleBtn.dataset.target;
+                btn = toggleBtn;
+            } else if (parentRow) {
+                if (e.target.closest('button') || e.target.closest('a')) return;
+                targetId = parentRow.getAttribute('data-loc-target') || parentRow.dataset.locTarget;
+                btn = parentRow.querySelector('.btn-toggle-loc-dropdown');
+            }
+
+            if (!targetId) return;
+            const subRow = document.getElementById(targetId);
+            if (!subRow) return;
+
+            const isCurrentlyHidden = subRow.classList.contains('hidden');
+            subRow.classList.toggle('hidden', !isCurrentlyHidden);
+
+            if (btn) {
+                btn.setAttribute('aria-expanded', isCurrentlyHidden ? 'true' : 'false');
+                const chevron = btn.querySelector('.loc-chevron');
+                if (chevron) {
+                    chevron.classList.toggle('rotate-180', isCurrentlyHidden);
+                }
+                btn.classList.toggle('bg-utama/15', isCurrentlyHidden);
+                btn.classList.toggle('text-utama', isCurrentlyHidden);
+                btn.title = isCurrentlyHidden ? 'Tutup rincian' : 'Lihat rincian muatan';
+            }
+        });
+    }
+
+    // Eksekusi Simpan Continuous Scan dari Modal Detail (AUTO-SUBMIT)
+    function submitDetailContinuousScan() {
+        if (isDetailSubmitting) return;
+
+        const loc = (detailScanLoc?.value || '').trim().toUpperCase();
+        const barcode = (detailScanBarcode?.value || '').trim();
+
+        if (!loc) {
+            showDetailFeedback('Pindai atau pilih barcode lokasi tujuan terlebih dahulu.', false);
+            detailScanLoc?.focus();
+            playBeep(320, 0.15, 'sawtooth');
+            return;
+        }
+
+        if (!barcode) {
+            showDetailFeedback('Semua muatan pada surat jalan ini sudah tersimpan.', true);
+            return;
+        }
+
+        isDetailSubmitting = true;
+        if (btnDetailScanSubmit) btnDetailScanSubmit.disabled = true;
+        if (btnDetailScanLabel) btnDetailScanLabel.textContent = `Menyimpan ke ${loc}...`;
+        if (detailScanLoc) detailScanLoc.disabled = true;
+
+        const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+        const postData = new URLSearchParams();
+        postData.append('csrfmiddlewaretoken', csrf);
+        postData.append('location_code', loc);
+        postData.append('box_barcode', barcode);
+        postData.append('pallet_code', barcode);
+
+        fetch("{% url 'receipts.putaway.store' %}", {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: postData.toString(),
+        })
+        .then(res => res.json().then(data => ({ status: res.status, ok: res.ok, body: data })))
+        .then(result => {
+            isDetailSubmitting = false;
+            if (btnDetailScanSubmit) btnDetailScanSubmit.disabled = false;
+            if (btnDetailScanLabel) btnDetailScanLabel.textContent = 'Simpan ke Lokasi';
+            if (detailScanLoc) detailScanLoc.disabled = false;
+
+            if (result.ok && result.body.ok) {
+                const data = result.body;
+                playBeep(880, 0.08, 'sine');
+                showDetailFeedback(`✓ ${barcode} berhasil disimpan di Lokasi ${data.location}`, true);
+
+                // Update JSON di script tag dan currentReceiptBoxes
+                const activeReceiptId = currentReceiptId || data.receipt_id;
+                const targetRow = document.querySelector(`.receipt-row[data-receipt-id="${activeReceiptId}"]`);
+                if (targetRow) {
+                    const scriptId = targetRow.dataset.scriptId;
+                    const scriptEl = document.getElementById(scriptId);
+                    if (scriptEl) {
+                        try {
+                            const arr = JSON.parse(scriptEl.textContent);
+                            arr.forEach(box => {
+                                if (box.box_barcode === barcode || box.pallet_barcode === barcode.toUpperCase()) {
+                                    box.is_stored = true;
+                                    box.location_code = data.location;
+                                    box.zone = data.zone;
+                                }
+                            });
+                            scriptEl.textContent = JSON.stringify(arr);
+                            currentReceiptBoxes = arr;
+                        } catch(e) {}
+                    }
+
+                    // Update main table counts
+                    const storedCountEl = targetRow.querySelector('.receipt-stored-count');
+                    const totalCountEl = targetRow.querySelector('.receipt-total-count');
+                    const remainingCountEl = targetRow.querySelector('.receipt-remaining-count');
+                    const progressBar = targetRow.querySelector('.receipt-progress-bar');
+                    const pillEl = targetRow.querySelector('.receipt-status-pill');
+
+                    const totalCount = parseInt(totalCountEl ? totalCountEl.textContent : (targetRow.dataset.total || '0'), 10) || 0;
+                    let storedCount = parseInt(storedCountEl ? storedCountEl.textContent : (targetRow.dataset.stored || '0'), 10) || 0;
+                    storedCount = Math.min(totalCount, storedCount + 1);
+
+                    if (storedCountEl) storedCountEl.textContent = storedCount;
+                    targetRow.dataset.stored = storedCount;
+
+                    const remainingCount = Math.max(0, totalCount - storedCount);
+                    if (remainingCountEl) remainingCountEl.textContent = remainingCount;
+
+                    const pct = totalCount > 0 ? Math.min(100, Math.round((storedCount / totalCount) * 100)) : 100;
+                    if (progressBar) progressBar.style.width = `${pct}%`;
+
+                    if (remainingCount === 0 && pillEl) {
+                        pillEl.className = 'receipt-status-pill inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200';
+                        pillEl.textContent = '✓ Lengkap';
+                    }
+                }
+
+                // Update accordion table
+                renderModalBoxesTable(currentReceiptBoxes, isCurrentPalletMode);
+
+                // Update tabel Daftar Lokasi & Palet Tersimpan di bawah
+                updateStoredLocationsDOM(data, barcode);
+
+                // Check BULK Mode
+                const isBulk = chkDetailBulkLoc && chkDetailBulkLoc.checked;
+                const nextTarget = refreshDetailTargetCard(currentReceiptBoxes, isCurrentPalletMode);
+
+                if (isBulk && nextTarget) {
+                    if (detailScanLoc) detailScanLoc.value = loc;
+                    setTimeout(() => {
+                        submitDetailContinuousScan();
+                    }, 220);
+                } else {
+                    if (detailScanLoc) {
+                        detailScanLoc.value = '';
+                        detailScanLoc.focus();
+                        setTimeout(() => detailScanLoc?.focus(), 60);
+                    }
+                }
+            } else {
+                playBeep(320, 0.15, 'sawtooth');
+                const errMsg = result.body?.message || 'Gagal menyimpan ke lokasi.';
+                showDetailFeedback(`✕ ${errMsg}`, false);
+                detailScanLoc?.select();
+            }
+        })
+        .catch(err => {
+            isDetailSubmitting = false;
+            if (btnDetailScanSubmit) btnDetailScanSubmit.disabled = false;
+            if (btnDetailScanLabel) btnDetailScanLabel.textContent = 'Simpan ke Lokasi';
+            if (detailScanLoc) detailScanLoc.disabled = false;
+            playBeep(320, 0.15, 'sawtooth');
+            showDetailFeedback('✕ Terjadi kesalahan koneksi saat menyimpan.', false);
+        });
+    }
+
+    // Auto-Submit saat Enter di input Lokasi
+    detailScanLoc?.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            submitDetailContinuousScan();
+        }
+    });
+
+    btnDetailScanSubmit?.addEventListener('click', function (e) {
+        e.preventDefault();
+        submitDetailContinuousScan();
+    });
+
+    // Scanner Kamera Barcode Lokasi
+    btnCameraDetailScan?.addEventListener('click', function () {
+        if (typeof window.openScanner === 'function') {
+            window.openScanner(function (barcode) {
+                const cleanCode = (barcode || '').trim().toUpperCase();
+                if (!cleanCode) return;
+                if (detailScanLoc) detailScanLoc.value = cleanCode;
+                submitDetailContinuousScan();
+            }, { keepOpen: false });
+        } else {
+            alert('Fitur kamera scanner tidak didukung atau periksa izin kamera pada peramban Anda.');
+        }
+    });
+
+    function closeDetailModal() {
+        modalDetail?.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.btn-open-detail').forEach(btn => {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            const rId = this.dataset.receiptId;
+            openReceiptDetailModal(rId);
+        });
+    });
+
+    // Live Search untuk Tabel Desktop & Kartu Mobile
+    document.getElementById('search-receipt-table')?.addEventListener('input', function () {
+        const q = (this.value || '').trim().toLowerCase();
+        let vis = 0;
+        document.querySelectorAll('#receipts-tbody .receipt-row').forEach(tr => {
+            const match = !q || (tr.dataset.search || '').includes(q);
+            tr.classList.toggle('hidden', !match);
+            if (match) vis++;
+        });
+        document.querySelectorAll('#receipts-mobile-list .receipt-mobile-card').forEach(card => {
+            const match = !q || (card.dataset.search || '').includes(q);
+            card.classList.toggle('hidden', !match);
+        });
+        const cntEl = document.getElementById('staging-receipts-count');
+        if (cntEl) cntEl.textContent = vis;
+    });
+
+    // Tombol Scan Simpan (FIFO: otomatis buka Surat Jalan paling lama yang belum masuk lokasi)
+    btnOpenScannerModal?.addEventListener('click', function () {
+        // Cari baris FIFO pertama di tabel yang masih punya sisa belum disimpan
+        let fifoId = null;
+        const rows = document.querySelectorAll('#receipts-tbody .receipt-row');
+        for (const r of rows) {
+            const rem = parseInt(r.dataset.remaining || '0', 10);
+            if (rem > 0 && r.dataset.receiptId) {
+                fifoId = r.dataset.receiptId;
+                break;
+            }
+        }
+        if (!fifoId && this.dataset.fifoReceiptId) {
+            fifoId = this.dataset.fifoReceiptId;
+        }
+        if (fifoId) {
+            openReceiptDetailModal(fifoId);
+        } else if (modalScanner) {
+            modalScanner.classList.remove('hidden');
+            setTimeout(() => inputPallet?.focus(), 100);
+        }
+    });
+
+    function closeScannerModal() {
+        modalScanner?.classList.add('hidden');
+    }
+
+    btnCloseScannerModal?.addEventListener('click', closeScannerModal);
+    btnCloseScannerBottom?.addEventListener('click', closeScannerModal);
+    modalScanner?.addEventListener('click', function (e) {
+        if (e.target === modalScanner) closeScannerModal();
+    });
+
+    btnCloseDetailModal?.addEventListener('click', closeDetailModal);
+    btnCloseDetailBottom?.addEventListener('click', closeDetailModal);
+    modalDetail?.addEventListener('click', function (e) {
+        if (e.target === modalDetail) closeDetailModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeScannerModal();
+            closeDetailModal();
+        }
+    });
+
+    // Clear session feed
+    btnClearSessionLog?.addEventListener('click', function () {
+        sessionScans = 0;
+        if (sessionCountEl) sessionCountEl.textContent = '0';
+        if (sessionFeed) {
+            sessionFeed.innerHTML = `
+                <div id="session-feed-empty" class="text-[11px] text-gray-400 py-2 italic text-center">
+                    Belum ada pemindaian di sesi ini. Silakan mulai scan palet dan lokasi di atas.
+                </div>
+            `;
+        }
+        this.classList.add('hidden');
+    });
+
+    // CONTINUOUS AJAX SUBMIT WITHOUT FULL PAGE RELOAD
+    form?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const pCode = inputPallet.value.trim();
+        const lCode = inputLoc.value.trim();
+
+        if (!pCode) {
+            showAlert('Scan atau isi barcode palet/muatan terlebih dahulu.', false);
+            inputPallet.focus();
+            return;
+        }
+        if (!lCode) {
+            showAlert('Scan atau pilih barcode lokasi tujuan.', false);
+            inputLoc.focus();
+            return;
+        }
+
+        const formData = new FormData(form);
+        const submitBtn = document.getElementById('btn-submit-putaway');
+        if (submitBtn) submitBtn.disabled = true;
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            body: formData,
+        })
+        .then(res => res.json().then(data => ({ status: res.status, ok: res.ok, body: data })))
+        .then(result => {
+            if (submitBtn) submitBtn.disabled = false;
+            if (result.ok && result.body.ok) {
+                const data = result.body;
+                showAlert(data.message, true);
+
+                // Update session feed
+                sessionScans++;
+                if (sessionCountEl) sessionCountEl.textContent = sessionScans;
+                if (btnClearSessionLog) btnClearSessionLog.classList.remove('hidden');
+
+                const emptyFeed = document.getElementById('session-feed-empty');
+                if (emptyFeed) emptyFeed.remove();
+
+                const logItem = document.createElement('div');
+                logItem.className = 'flex items-center justify-between text-xs p-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-gray-800 animate-fadeIn';
+                logItem.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-[10px] text-gray-400">${data.timestamp || ''}</span>
+                        <span class="font-mono font-bold text-utama">${data.pallet || data.box_barcode}</span>
+                        <span class="text-gray-400">➔</span>
+                        <span class="font-mono font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">${data.location}</span>
+                        <span class="text-gray-600">(${data.material_names || '-'})</span>
+                    </div>
+                    <span class="font-mono text-gray-500 font-semibold">${data.total_qty || 0} ${data.uom || ''}</span>
+                `;
+                if (sessionFeed) sessionFeed.prepend(logItem);
+
+                // Update Bento Stats Counter
+                if (statStagingCount) {
+                    const matchP = statStagingCount.innerHTML.match(/(\d+)\s*<span[^>]*>Palet<\/span>/i);
+                    const matchB = statStagingCount.innerHTML.match(/(\d+)\s*<span[^>]*>Box<\/span>/i);
+                    let pVal = matchP ? parseInt(matchP[1]) : (parseInt(statStagingCount.textContent) || 0);
+                    let bVal = matchB ? parseInt(matchB[1]) : 0;
+
+                    if (data.is_non_pallet) {
+                        if (bVal > 0) bVal -= 1;
+                    } else {
+                        if (pVal > 0) pVal -= 1;
+                    }
+
+                    const parts = [];
+                    if (pVal > 0) parts.push(`${pVal} <span class="text-xs font-medium text-amber-500">Palet</span>`);
+                    if (bVal > 0) parts.push(`${bVal} <span class="text-xs font-medium text-amber-500">Box</span>`);
+                    statStagingCount.innerHTML = parts.length ? parts.join(' · ') : `0 <span class="text-xs font-medium text-amber-500">Muatan</span>`;
+                }
+                if (statStoredCount) {
+                    const matchP = statStoredCount.innerHTML.match(/(\d+)\s*<span[^>]*>Palet<\/span>/i);
+                    const matchB = statStoredCount.innerHTML.match(/(\d+)\s*<span[^>]*>Box<\/span>/i);
+                    let pVal = matchP ? parseInt(matchP[1]) : (parseInt(statStoredCount.textContent) || 0);
+                    let bVal = matchB ? parseInt(matchB[1]) : 0;
+
+                    if (data.is_non_pallet) {
+                        bVal += 1;
+                    } else {
+                        pVal += 1;
+                    }
+
+                    const parts = [];
+                    if (pVal > 0) parts.push(`${pVal} <span class="text-xs font-medium text-emerald-500">Palet</span>`);
+                    if (bVal > 0) parts.push(`${bVal} <span class="text-xs font-medium text-emerald-500">Box</span>`);
+                    statStoredCount.innerHTML = parts.length ? parts.join(' · ') : `0 <span class="text-xs font-medium text-emerald-500">Muatan</span>`;
+                }
+
+                // Update Surat Jalan Table Row
+                const palletCode = (data.pallet || '').toUpperCase();
+                const receiptId = data.receipt_id;
+                let targetRow = null;
+                if (receiptId) {
+                    targetRow = document.querySelector(`.receipt-row[data-receipt-id="${receiptId}"]`);
+                }
+
+                if (targetRow) {
+                    const isPalletMode = targetRow.dataset.usesPallet === 'true';
+                    const unit = targetRow.dataset.unit || (isPalletMode ? 'Palet' : 'Box');
+                    let storedCount = parseInt(targetRow.dataset.stored) || 0;
+                    let totalCount = parseInt(targetRow.dataset.total) || 0;
+                    let remainingCount = parseInt(targetRow.dataset.remaining) || 0;
+
+                    storedCount = Math.min(totalCount, storedCount + 1);
+                    remainingCount = Math.max(0, totalCount - storedCount);
+                    targetRow.dataset.stored = storedCount;
+                    targetRow.dataset.remaining = remainingCount;
+
+                    const storedCountEl = targetRow.querySelector('.receipt-stored-count');
+                    const remainingCountEl = targetRow.querySelector('.receipt-remaining-count');
+                    const progressBar = targetRow.querySelector('.receipt-progress-bar');
+                    const pillEl = targetRow.querySelector('.receipt-status-pill');
+
+                    if (storedCountEl) storedCountEl.textContent = storedCount;
+                    if (remainingCountEl) remainingCountEl.textContent = remainingCount;
+
+                    const pct = totalCount > 0 ? Math.min(100, Math.round((storedCount / totalCount) * 100)) : 100;
+                    if (progressBar) progressBar.style.width = `${pct}%`;
+
+                    if (remainingCount === 0 && pillEl) {
+                        pillEl.className = 'receipt-status-pill inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200';
+                        pillEl.textContent = '✓ Lengkap';
+                    }
+
+                    // Update JSON in script tag so opening modal reflects stored status
+                    const scriptId = targetRow.dataset.scriptId;
+                    const scriptEl = document.getElementById(scriptId);
+                    if (scriptEl) {
+                        try {
+                            const arr = JSON.parse(scriptEl.textContent);
+                            arr.forEach(box => {
+                                if (box.pallet_barcode === palletCode || box.box_barcode === data.box_barcode) {
+                                    box.is_stored = true;
+                                    box.location_code = data.location;
+                                    box.zone = data.zone;
+                                }
+                            });
+                            scriptEl.textContent = JSON.stringify(arr);
+                        } catch (e) {}
+                    }
+                }
+
+                // If Detail Modal is open, update rows
+                if (modalDetail && !modalDetail.classList.contains('hidden') && modalBoxesTbody) {
+                    const modalRows = modalBoxesTbody.querySelectorAll(`tr[data-pallet="${palletCode}"]`);
+                    modalRows.forEach(r => {
+                        const locCell = r.querySelector('.modal-cell-loc');
+                        const statusCell = r.querySelector('.modal-cell-status');
+                        const actionCell = r.querySelector('.modal-cell-action');
+
+                        if (locCell) {
+                            locCell.innerHTML = `
+                                <div class="font-mono font-black text-gray-900 text-xs">${data.location}</div>
+                                <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500">${data.zone}</span>
+                            `;
+                        }
+                        if (statusCell) {
+                            statusCell.innerHTML = `
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                    ✓ Tersimpan
+                                </span>
+                            `;
+                        }
+                        if (actionCell) {
+                            actionCell.innerHTML = `
+                                <button type="button" class="btn-select-from-modal h-7 w-7 rounded-full inline-flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-gray-200 transition cursor-pointer shadow-2xs"
+                                        data-barcode="${palletCode}"
+                                        title="Pindah Lokasi" aria-label="Pindah Lokasi">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                </button>
+                            `;
+                        }
+                        r.classList.add('bg-emerald-50/50');
+                        setTimeout(() => r.classList.remove('bg-emerald-50/50'), 1500);
+                    });
+                }
+
+                // Update Stored Locations Table dynamically
+                updateStoredLocationsDOM(data, palletCode);
+
+                // CONTINUOUS SCAN WORKFLOW (Default: lokasi tetap dipertahankan untuk scan beruntun)
+                inputPallet.value = '';
+                updateClearBtns();
+
+                if (inputLoc.value.trim()) {
+                    if (palletPreview) {
+                        palletPreview.innerHTML = `<span>Siap scan berikutnya → <b class="text-[#2D7766]">${inputLoc.value.trim()}</b></span>`;
+                    }
+                } else {
+                    if (palletPreview) palletPreview.innerHTML = '';
+                }
+                inputPallet.focus();
+            } else {
+                showAlert(result.body.message || 'Terjadi kesalahan saat menyimpan ke lokasi.', false);
+                inputLoc.focus();
+                inputLoc.select();
+            }
+        })
+        .catch(err => {
+            if (submitBtn) submitBtn.disabled = false;
+            showAlert('Gagal menghubungi server. Periksa koneksi jaringan Anda.', false);
+        });
+    });
+});
+</script>
+{% endblock %}

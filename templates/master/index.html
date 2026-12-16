@@ -1,0 +1,934 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.title }}{% endblock %}
+{% block heading %}Master Data — {{ cfg.title }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+    {# Tab Navigasi Master Data (Item, Supplier, Palet, Lokasi) #}
+    <div class="flex items-center max-w-full">
+        <nav class="ui-card inline-flex flex-nowrap items-center gap-1 sm:gap-1.5 !rounded-full !p-1 sm:!p-1.5 shadow-sm max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Jenis master data">
+            {% for k, t in tabs %}
+                <a href="{% if k == 'palet' %}{% url 'master.pallets' %}{% elif k == 'lokasi' %}{% url 'master.locations' %}{% else %}{% url 'master.index' k %}{% endif %}"
+                   class="mt-tab relative inline-flex shrink-0 whitespace-nowrap items-center justify-center overflow-hidden rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs transition-colors duration-150 font-semibold
+                          {% if type == k %}on bg-utama text-white shadow-md shadow-utama/30
+                          {% else %}bg-transparent text-utama/75 hover:bg-utama/10 hover:text-utama{% endif %}">
+                    <span>{{ t }}</span>
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+
+    <button type="button" id="btn-open-master-modal"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-utama px-4 py-2 text-xs font-semibold text-white shadow-md shadow-utama/25 transition hover:brightness-105 active:scale-95 cursor-pointer whitespace-nowrap"
+            title="Tambah {{ cfg.title }} Baru">
+        <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </span>
+        <span>Tambah {{ cfg.title }}</span>
+    </button>
+</div>
+<!-- Tabel / Daftar Master Data (Full Width) -->
+<div class="capsule-card !rounded-3xl !p-3.5 sm:!p-6 shadow-xs min-w-0">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-utama/15 pb-3.5">
+        <div class="flex items-center gap-2.5">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+            </span>
+            <h2 class="text-sm font-extrabold text-gray-900">
+                {% if type == 'supplier' %}Daftar Supplier{% else %}Daftar {{ cfg.title }}{% endif %}
+            </h2>
+            {% if type == 'supplier' %}
+                <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ suppliers_by_material|length }} Item</span>
+            {% endif %}
+        </div>
+
+        {% if type == 'supplier' %}
+            <div class="relative w-full sm:w-56">
+                <input id="supplier-search" type="text" placeholder="Search" autocomplete="off"
+                       class="h-9 w-full rounded-full border border-utama/25 bg-white/90 pl-4 pr-10 text-xs font-medium text-gray-800 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/20">
+                <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-utama" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if type == 'supplier' %}
+    <!-- Daftar Supplier Dikelompokkan per Item (Grid Card Sesuai Warna Role) -->
+    <div id="supplier-group-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {% for group in suppliers_by_material %}
+        <div class="supplier-group-card group/card relative overflow-hidden flex flex-col justify-between rounded-2xl border border-utama/15 bg-utama/[0.06] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-utama/35 hover:shadow-sm"
+             data-search="{% if group.material %}{{ group.material.name|lower }} {{ group.material.code|lower }}{% else %}supplier lainnya{% endif %} {% for row in group.rows %}{{ row.obj.name|lower }} {% endfor %}">
+            {# Garis aksen atas mengikuti warna role (--utama) #}
+            <div class="h-1 w-full bg-gradient-to-r from-utama via-utama/80 to-utama/40"></div>
+
+            <div class="flex-1 flex flex-col">
+                <!-- Header Item & Kapasitas Muatan dengan tint warna role -->
+                <div class="flex items-start justify-between gap-3 px-4 py-3.5 border-b border-utama/12 bg-utama/[0.05]">
+                    <div class="min-w-0">
+                        <div class="font-bold text-gray-900 text-xs sm:text-sm leading-snug">
+                            {% if group.material %}{{ group.material.name }}{% else %}Supplier Lainnya{% endif %}
+                        </div>
+                        {% if group.material %}
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                                <span class="font-mono">{{ group.material.code }}</span>
+                                {% if group.material.category %}<span class="text-gray-300">·</span><span>{{ group.material.category.name }}</span>{% endif %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% if group.material %}
+                        <span class="shrink-0 rounded-full bg-[#F8EAC7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#461010] ring-1 ring-[#461010]/15 shadow-2xs whitespace-nowrap">
+                            {{ group.material.default_box_capacity|idnum }} <span class="font-sans font-semibold">{{ group.material.uom }} / {{ group.material.packaging_name }}</span>
+                        </span>
+                    {% endif %}
+                </div>
+
+                <!-- Daftar Supplier untuk Item Ini -->
+                <div class="p-3.5 space-y-2">
+                    {% for row in group.rows %}
+                    <div class="master-row flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 border border-utama/12 hover:border-utama/30 hover:shadow-2xs transition"
+                         data-row-id="{{ row.obj.id }}"
+                         data-update-url="{% url 'master.update' type row.obj.id %}"
+                         data-materials="[{% for id in row.material_ids %}{{ id }}{% if not forloop.last %},{% endif %}{% endfor %}]"
+                         data-material-names="[{% for m in row.materials_list %}&quot;{{ m.name|escapejs }}&quot;{% if not forloop.last %},{% endif %}{% endfor %}]">
+
+                        <input name="name" type="hidden" value="{{ row.obj.name }}" form="u{{ row.obj.id }}">
+                        <input name="phone" type="hidden" value="{{ row.obj.phone|default:'' }}" form="u{{ row.obj.id }}">
+                        <input name="address" type="hidden" value="{{ row.obj.address|default:'' }}" form="u{{ row.obj.id }}">
+                        <form method="POST" action="{% url 'master.update' type row.obj.id %}" id="u{{ row.obj.id }}">{% csrf_token %}</form>
+
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-2 w-2 shrink-0 rounded-full bg-utama ring-2 ring-utama/20"></span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-semibold text-gray-900 text-xs truncate">{{ row.obj.name }}</span>
+                                    {% if row.materials_list|length > 1 %}
+                                        <span class="rounded-full bg-utama/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-utama shrink-0">
+                                            +{{ row.materials_list|length|add:"-1" }} item
+                                        </span>
+                                    {% endif %}
+                                </div>
+                                {% if row.obj.address or row.obj.phone %}
+                                    <div class="text-[10.5px] text-gray-400 truncate">
+                                        {% if row.obj.address %}{{ row.obj.address }}{% endif %}{% if row.obj.address and row.obj.phone %} · {% endif %}{% if row.obj.phone %}<span class="font-mono">{{ row.obj.phone }}</span>{% endif %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="inline-flex items-center gap-1.5 shrink-0">
+                            <button type="button" class="row-view-btn grid h-7 w-7 place-items-center rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer" title="Lihat detail supplier" aria-label="Lihat detail supplier">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            </button>
+                            <button type="button" class="row-edit-btn grid h-7 w-7 place-items-center rounded-full bg-[#F8A91F] text-[#3B2A22] hover:opacity-90 shadow-2xs transition cursor-pointer" title="Ubah data supplier" aria-label="Ubah data supplier">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </button>
+                            <form method="POST" action="{% url 'master.destroy' type row.obj.id %}" class="inline" onsubmit="return confirm('Hapus supplier {{ row.obj.name|escapejs }}?')">{% csrf_token %}
+                                <button type="submit" class="grid h-7 w-7 place-items-center rounded-full bg-[#EC6426] text-white hover:opacity-90 shadow-2xs transition cursor-pointer" title="Hapus supplier" aria-label="Hapus supplier">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="flex items-center justify-between rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-3 py-2.5 text-[11px] text-gray-400">
+                        <span>Belum ada supplier terdaftar.</span>
+                        <button type="button" class="inline-flex items-center gap-1 rounded-full bg-utama/10 text-utama hover:bg-utama hover:text-white font-semibold px-2.5 py-1 text-[10.5px] transition cursor-pointer" onclick="document.getElementById('btn-open-master-modal').click()">
+                            + Hubungkan
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <div class="col-span-full rounded-2xl border border-gray-100 bg-gray-50/50 py-10 text-center text-xs text-gray-400">
+                Belum ada data supplier.
+            </div>
+        {% endfor %}
+    </div>
+    <p id="supplier-empty-search" class="hidden py-8 text-center text-xs text-gray-400">Tidak ada item atau supplier yang cocok dengan pencarian.</p>
+    <script>
+    (function () {
+        const input = document.getElementById('supplier-search');
+        const cards = Array.from(document.querySelectorAll('.supplier-group-card'));
+        const emptyMsg = document.getElementById('supplier-empty-search');
+        if (!input || !cards.length) return;
+        input.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            let shown = 0;
+            cards.forEach((c) => {
+                const ok = !q || (c.dataset.search || '').includes(q);
+                c.classList.toggle('hidden', !ok);
+                if (ok) shown++;
+            });
+            if (emptyMsg) emptyMsg.classList.toggle('hidden', shown > 0);
+        });
+    })();
+    </script>
+
+    {% else %}
+    <!-- Mobile Card View (Zero Overflow di HP) -->
+    <div class="md:hidden space-y-2.5">
+        {% for row in rows %}
+            <div class="rounded-2xl border border-utama/15 bg-utama/[0.05] p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        {% if row.obj.code %}
+                            <div class="font-mono text-[11px] font-bold text-utama tracking-tight">{{ row.obj.code }}</div>
+                        {% endif %}
+                        <div class="text-sm font-extrabold text-gray-900 leading-snug break-words mt-0.5">{{ row.obj.name }}</div>
+                    </div>
+
+                    <div class="inline-flex items-center gap-1.5 shrink-0">
+                        {% if type == 'material' %}
+                        <button type="button"
+                                onclick="document.querySelector('tr.master-row[data-row-id=\'{{ row.obj.id }}\'] .row-view-btn')?.click()"
+                                class="grid h-8 w-8 place-items-center rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer"
+                                title="Lihat detail item" aria-label="Lihat detail item">
+                            {% icon "eye" "h-3.5 w-3.5" %}
+                        </button>
+                        {% endif %}
+                        <button type="button"
+                                onclick="document.querySelector('tr.master-row[data-row-id=\'{{ row.obj.id }}\'] .row-edit-btn')?.click()"
+                                class="grid h-8 w-8 place-items-center rounded-full bg-[#F8A91F] text-[#3B2A22] hover:opacity-90 shadow-2xs transition cursor-pointer"
+                                title="Ubah data" aria-label="Ubah data">
+                            {% icon "pen" "h-3.5 w-3.5" %}
+                        </button>
+                        <form method="POST" action="{% url 'master.destroy' type row.obj.id %}" class="inline" onsubmit="return confirm('Hapus data ini?')">{% csrf_token %}
+                            <button type="submit" class="grid h-8 w-8 place-items-center rounded-full bg-[#EC6426] text-white hover:opacity-90 shadow-2xs transition cursor-pointer" title="Hapus data" aria-label="Hapus data">
+                                {% icon "trash" "h-3.5 w-3.5" %}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                {% if type == 'material' %}
+                <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-utama/10">
+                    {% if row.obj.category %}
+                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-2xs
+                            {% if 'plastik' in row.obj.category.name|lower %}bg-[#461010] text-white
+                            {% elif 'karton' in row.obj.category.name|lower %}bg-[#FFC000] text-[#461010]
+                            {% else %}bg-[#6B1D1D] text-white{% endif %}">
+                            {{ row.obj.category.name }}
+                        </span>
+                    {% endif %}
+                    {% if row.obj.packaging_type %}
+                        <span class="inline-flex items-center rounded-full bg-[#F8EAC7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#461010] ring-1 ring-[#461010]/15 shadow-2xs">
+                            {{ row.obj.default_box_capacity }} {{ row.obj.uom }} / {{ row.obj.packaging_name }}
+                        </span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        {% empty %}
+            <div class="rounded-2xl border border-dashed border-utama/25 bg-utama/[0.04] px-4 py-8 text-center text-xs text-gray-500">
+                Belum ada data.
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- TAMPILAN TABEL DESKTOP (MATERIAL & LAINNYA) -->
+    <div class="hidden md:block overflow-x-auto">
+    <table class="capsule-table w-full text-xs border-collapse">
+        <thead>
+            <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} text-xs font-semibold shadow-xs" style="background-color: var(--utama);">
+                {% for f in cfg.fields %}
+                    <th class="py-3.5 px-3 whitespace-nowrap {% if forloop.first %}rounded-l-2xl pl-4{% endif %} {% if type == 'material' and f.0 != 'code' and f.0 != 'name' %}hidden{% endif %}">
+                        {{ f.1 }}
+                    </th>
+                {% endfor %}
+                <th class="py-3.5 pr-4 text-right rounded-r-2xl">Aksi</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+        {% for row in rows %}
+            <tr class="master-row hover:bg-gray-50/80 transition-colors align-middle" data-row-id="{{ row.obj.id }}" data-update-url="{% url 'master.update' type row.obj.id %}">
+                {% for c in row.cells %}
+                    <td class="px-3 py-2.5 {% if c.kind == 'checkbox' %}text-center{% endif %} {% if type == 'material' and c.name != 'code' and c.name != 'name' %}hidden{% endif %}">
+                        {% if c.name == 'code' %}
+                            <span class="font-mono text-xs font-bold text-gray-800">{{ c.value }}</span>
+                            <input name="{{ c.name }}" type="hidden" value="{{ c.value }}" form="u{{ row.obj.id }}">
+                        {% elif c.name == 'name' %}
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-gray-900">{{ c.value }}</span>
+                                {% if type == 'material' and row.obj.category %}
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-2xs
+                                        {% if 'plastik' in row.obj.category.name|lower %}bg-[#461010] text-white
+                                        {% elif 'karton' in row.obj.category.name|lower %}bg-[#FFC000] text-[#461010]
+                                        {% else %}bg-[#6B1D1D] text-white{% endif %}">
+                                        {{ row.obj.category.name }}
+                                    </span>
+                                {% endif %}
+                                {% if type == 'material' and row.obj.packaging_type %}
+                                    <span class="inline-flex items-center rounded-full bg-[#F8EAC7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#461010] ring-1 ring-[#461010]/15 shadow-2xs" title="Standar muatan: {{ row.obj.default_box_capacity }} {{ row.obj.uom }} per {{ row.obj.packaging_name }}">
+                                        {{ row.obj.default_box_capacity }} {{ row.obj.uom }} / {{ row.obj.packaging_name }}
+                                    </span>
+                                {% endif %}
+                            </div>
+                            <input name="{{ c.name }}" type="hidden" value="{{ c.value }}" form="u{{ row.obj.id }}">
+                        {% elif c.kind == 'select' %}
+                            <select name="{{ c.name }}" form="u{{ row.obj.id }}" class="min-w-[130px] w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm">
+                                <option value="">—</option>
+                                {% for cid, cname in categories %}<option value="{{ cid }}" {% if c.value|stringformat:"s" == cid|stringformat:"s" %}selected{% endif %}>{{ cname }}</option>{% endfor %}
+                            </select>
+                        {% elif c.kind == 'checkbox' %}
+                            <input name="{{ c.name }}" type="checkbox" form="u{{ row.obj.id }}" {% if c.value %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-utama focus:ring-utama">
+                        {% else %}
+                            <input name="{{ c.name }}" type="{{ c.kind }}" value="{{ c.value }}" form="u{{ row.obj.id }}" {% if c.required %}required{% endif %}
+                                   class="{% if c.name == 'uom' %}min-w-[72px]{% elif c.name == 'min_stock' or c.name == 'max_stock' %}min-w-[85px]{% else %}min-w-[140px]{% endif %} w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm">
+                        {% endif %}
+                    </td>
+                {% endfor %}
+                <td class="px-2 py-1.5 whitespace-nowrap text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                        {% if type == 'material' %}
+                        <button type="button" class="row-view-btn grid h-7 w-7 place-items-center rounded-full bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer" title="Lihat detail item" aria-label="Lihat detail item">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                        {% endif %}
+                        <button type="button" class="row-edit-btn grid h-7 w-7 place-items-center rounded-full bg-[#F8A91F] text-[#3B2A22] hover:opacity-90 shadow-2xs transition cursor-pointer" title="Ubah data" aria-label="Ubah data">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                        </button>
+                        <form method="POST" action="{% url 'master.destroy' type row.obj.id %}" class="inline" onsubmit="return confirm('Hapus data ini?')">{% csrf_token %}
+                            <button type="submit" class="grid h-7 w-7 place-items-center rounded-full bg-[#EC6426] text-white hover:opacity-90 shadow-2xs transition cursor-pointer" title="Hapus data" aria-label="Hapus data">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        {% empty %}<tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">Belum ada data.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+
+    {# form pembaruan per baris (dirujuk lewat atribut form="u<id>") #}
+    {% for row in rows %}
+        <form method="POST" action="{% url 'master.update' type row.obj.id %}" id="u{{ row.obj.id }}">{% csrf_token %}</form>
+    {% endfor %}
+    <div class="mt-3">{% paginate page_obj %}</div>
+</div>
+
+{% if type == 'material' %}
+<datalist id="supplier-list">
+    {% for s in suppliers %}<option value="{{ s.name }}">{% endfor %}
+</datalist>
+{% endif %}
+{% endblock %}
+
+{% block modals %}
+<!-- Modal Pop-Up Tambah / Ubah Master Data -->
+<div id="master-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="master-form-title">
+    <div id="master-modal-backdrop" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"></div>
+
+    <div class="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200 transition-all my-auto text-left flex flex-col max-h-[90vh] overflow-hidden">
+        <form id="master-form" method="POST" action="{% url 'master.index' type %}" data-create-action="{% url 'master.index' type %}" class="flex flex-col min-h-0 flex-1">
+            {% csrf_token %}
+            <!-- Modal Header (shrink-0) -->
+            <div class="sikemas-modal-head shrink-0 flex items-center justify-between gap-2 px-5 py-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    </span>
+                    <h2 id="master-form-title" class="text-sm sm:text-base font-extrabold tracking-tight">Tambah data</h2>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="master-cancel-edit" class="hidden rounded-full bg-white/20 px-3 py-1 text-xs font-semibold hover:bg-white/30 transition cursor-pointer" style="color: var(--morph-ink);">Batal ubah</button>
+                    <button type="button" id="master-close-modal" class="sikemas-modal-close" title="Tutup" aria-label="Tutup">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body (flex-1 overflow-y-auto) -->
+            <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 [scrollbar-width:thin]">
+                <div id="master-edit-banner" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Sedang mengubah data: <b id="master-edit-label"></b>. Ubah isian di bawah lalu klik <b>Simpan Perubahan</b>.
+                </div>
+
+                {% for c in new_cells %}
+                    {% if c.kind == 'checkbox' %}
+                        <label class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+                            <input name="{{ c.name }}" type="checkbox" {% if c.value %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-utama focus:ring-utama">
+                            {{ c.label }}
+                        </label>
+                    {% else %}
+                    <div>
+                        <label class="text-xs font-medium text-gray-700">{{ c.label }}</label>
+                        <div class="mt-1">
+                            {% if c.kind == 'select' %}
+                                <select name="{{ c.name }}" class="no-custom-select w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    <option value="">—</option>
+                                    {% for cid, cname in categories %}<option value="{{ cid }}" {% if c.value|stringformat:"s" == cid|stringformat:"s" %}selected{% endif %}>{{ cname }}</option>{% endfor %}
+                                </select>
+                            {% elif c.kind == 'select_supplier' %}
+                                <select name="{{ c.name }}" class="no-custom-select w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    <option value="">— Pilih Supplier —</option>
+                                    {% for s in suppliers %}<option value="{{ s.id }}" {% if c.value|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                                </select>
+                            {% elif c.kind == 'supplier' %}
+                                <input name="{{ c.name }}" type="text" list="supplier-list" value="{{ c.value }}" placeholder="Ketik atau pilih nama supplier"
+                                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                            {% else %}
+                                <input name="{{ c.name }}" type="{{ c.kind }}" value="{{ c.value }}" {% if c.required %}required{% endif %}
+                                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+
+                {% if type == 'material' %}
+                <p class="text-[11px] text-gray-400">Nonaktifkan <b>nomor batch</b> &amp; <b>palet</b> untuk item seperti Isolasi dan Kabelties.</p>
+                {% elif type == 'supplier' %}
+                <div class="relative" id="sup-dropdown-wrap">
+                    <label class="text-xs font-medium text-gray-700 block mb-1">Item yang Disuplai</label>
+                    <button type="button" id="sup-dropdown-btn" class="w-full flex items-center justify-between rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-left transition hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-utama/20 cursor-pointer">
+                        <span id="sup-dropdown-label" class="truncate text-gray-400 text-xs">Pilih item...</span>
+                        <span class="flex items-center gap-1.5 shrink-0 ml-2">
+                            <span id="sup-dropdown-count" class="hidden rounded-full bg-utama/10 text-utama px-2 py-0.5 text-[10px] font-bold">0</span>
+                            <svg class="h-4 w-4 text-gray-400 transition-transform duration-200" id="sup-dropdown-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </span>
+                    </button>
+
+                    <!-- Panel Dropdown Pop-up -->
+                    <div id="sup-dropdown-panel" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl border border-gray-200 bg-white p-3 shadow-xl space-y-2 dark:bg-[#151c2c] dark:border-[#242f47]">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-700">
+                            <span class="text-xs font-bold text-gray-800 dark:text-gray-100">Daftar Master Item</span>
+                            <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-1.5 text-[11px]">
+                                    <button type="button" id="chk-all-items" class="text-utama hover:underline font-semibold cursor-pointer">Pilih semua</button>
+                                    <span class="text-gray-300 dark:text-gray-600">|</span>
+                                    <button type="button" id="chk-none-items" class="text-gray-500 hover:underline cursor-pointer dark:text-gray-400">Kosongkan</button>
+                                </div>
+                                <button type="button" id="sup-dropdown-exit-top" title="Exit / Tutup Pop up" aria-label="Exit pop up" class="grid h-6 w-6 place-items-center rounded-full bg-gray-100 hover:bg-red-100 hover:text-red-600 text-gray-500 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-red-950/40 dark:hover:text-red-300 transition cursor-pointer">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <input type="text" id="filter-sup-items" placeholder="Cari kode atau nama item..." class="w-full rounded-lg border border-gray-200 bg-gray-50 pl-8 pr-2.5 py-1.5 text-xs text-gray-700 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-utama dark:bg-[#0b0f19] dark:border-gray-700 dark:text-gray-200">
+                            <svg class="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <div id="sup-items-box" class="max-h-52 overflow-y-auto rounded-xl border border-gray-100 bg-gray-50/70 p-1.5 space-y-1 [scrollbar-width:thin] dark:bg-[#0b0f19] dark:border-gray-700">
+                            {% for m in all_materials %}
+                            <label class="sup-item-row flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-700 hover:bg-white cursor-pointer transition select-none dark:text-gray-300 dark:hover:bg-gray-800" data-search="{{ m.name|lower }}" data-name="{{ m.name }}">
+                                <input type="checkbox" name="materials" value="{{ m.id }}" class="sup-mat-chk h-4 w-4 rounded border-gray-300 text-utama focus:ring-utama">
+                                <span class="font-medium text-gray-900 truncate dark:text-gray-100">{{ m.name }}</span>
+                                <span class="text-[10px] text-gray-400 shrink-0">({{ m.uom }})</span>
+                            </label>
+                            {% empty %}
+                            <p class="text-xs text-gray-400 py-3 text-center">Belum ada data master item.</p>
+                            {% endfor %}
+                        </div>
+                        <div class="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                            <span id="sup-dropdown-summary">0 item terpilih</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="sup-dropdown-exit-btn" class="grid h-7 w-7 place-items-center rounded-lg border border-gray-200 bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-red-900/30 dark:hover:text-red-300 transition cursor-pointer" title="Exit" aria-label="Exit">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                                <button type="button" id="sup-dropdown-close" class="rounded-lg bg-utama/10 text-utama px-2.5 py-1 font-semibold hover:bg-utama/20 transition cursor-pointer">Selesai</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Modal Footer (shrink-0) -->
+            <div class="shrink-0 flex items-center gap-2 p-4 sm:p-5 pt-3 border-t border-gray-100 bg-gray-50/70">
+                <button type="submit" id="master-submit-btn" class="flex-1 rounded-xl bg-utama py-2.5 text-sm font-semibold text-white shadow-xs transition hover:brightness-105 active:scale-[.98] cursor-pointer">Simpan</button>
+                <button type="button" id="master-exit-btn" class="rounded-xl border border-gray-200 bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-200 transition active:scale-95 cursor-pointer" title="Batal" aria-label="Batal">
+                    Batal
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Pop-Up Lihat Detail Item (View) -->
+<div id="master-view-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="master-view-title">
+    <div id="master-view-backdrop" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"></div>
+
+    <div class="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl ring-1 ring-gray-200 transition-all my-auto text-left flex flex-col max-h-[90vh] overflow-hidden">
+        <!-- Header (shrink-0) -->
+        <div class="shrink-0 flex items-start justify-between gap-2 border-b border-gray-100 p-4 sm:p-5">
+            <div class="flex items-start gap-2.5 min-w-0">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-utama/10 text-utama mt-0.5">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                </span>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-utama">Detail {{ cfg.title }}</div>
+                    <h2 id="master-view-title" class="text-base font-bold text-gray-900 break-words leading-snug">Detail {{ cfg.title }}</h2>
+                    <p id="master-view-subtitle" class="text-xs font-mono text-gray-500 mt-0.5"></p>
+                </div>
+            </div>
+            <button type="button" id="master-view-close" class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-600 transition cursor-pointer" title="Tutup" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Body (flex-1 overflow-y-auto) -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 [scrollbar-width:thin]">
+            <dl class="divide-y divide-gray-100 rounded-xl border border-gray-100 bg-gray-50/60 px-4 py-1 text-sm">
+                {% if type == 'material' %}
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Satuan (UoM)</dt>
+                    <dd id="view-val-uom" class="font-semibold text-gray-900">—</dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Standar Barcode / Muatan</dt>
+                    <dd id="view-val-packaging" class="font-semibold text-utama">—</dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Stok minimum</dt>
+                    <dd id="view-val-min-stock" class="font-mono font-semibold text-gray-900">0</dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Stok maksimum</dt>
+                    <dd id="view-val-max-stock" class="font-mono font-semibold text-gray-900">0</dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Pakai nomor batch</dt>
+                    <dd id="view-val-track-batch"></dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Disimpan di atas palet</dt>
+                    <dd id="view-val-use-pallet"></dd>
+                </div>
+                {% elif type == 'supplier' %}
+                <div class="flex items-start justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500 shrink-0">Nama supplier</dt>
+                    <dd id="view-val-sup-name" class="font-bold text-gray-900 text-right break-words">—</dd>
+                </div>
+                <div class="flex items-start justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500 shrink-0">Item yang disuplai</dt>
+                    <dd id="view-val-sup-materials" class="font-semibold text-utama text-right break-words">—</dd>
+                </div>
+                <div class="flex items-center justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500">Telepon</dt>
+                    <dd id="view-val-phone" class="font-mono font-semibold text-gray-900">—</dd>
+                </div>
+                <div class="flex items-start justify-between py-2.5 gap-4">
+                    <dt class="text-xs font-medium text-gray-500 shrink-0">Alamat</dt>
+                    <dd id="view-val-address" class="font-semibold text-gray-900 text-right break-words">—</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </div>
+
+        <!-- Footer (shrink-0) -->
+        <div class="shrink-0 flex items-center justify-end gap-2 p-4 sm:p-5 pt-3 border-t border-gray-100 bg-gray-50/70">
+            <button type="button" id="master-view-edit-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-4 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-105 transition cursor-pointer">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                Ubah Data
+            </button>
+            <button type="button" id="master-view-close-bottom" class="rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200 transition cursor-pointer">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function initMasterPage() {
+        var modal = document.getElementById('master-modal');
+        var modalBackdrop = document.getElementById('master-modal-backdrop');
+        var btnOpenModal = document.getElementById('btn-open-master-modal');
+        var btnCloseModal = document.getElementById('master-close-modal');
+        var masterForm = document.getElementById('master-form');
+        var formTitle = document.getElementById('master-form-title');
+        var submitBtn = document.getElementById('master-submit-btn');
+        var cancelBtn = document.getElementById('master-cancel-edit');
+        var banner = document.getElementById('master-edit-banner');
+        var bannerLabel = document.getElementById('master-edit-label');
+        if (!masterForm || !modal) return;
+
+        function openModal() {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(function () {
+                var firstInput = masterForm.querySelector('input:not([type="hidden"]):not([type="checkbox"]), select');
+                if (firstInput) firstInput.focus();
+            }, 50);
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (typeof toggleDropdown === 'function') toggleDropdown(false);
+        }
+
+        function resetToCreateMode() {
+            masterForm.action = masterForm.dataset.createAction;
+            masterForm.reset();
+            var supMatChks = masterForm.querySelectorAll('.sup-mat-chk');
+            supMatChks.forEach(function (c) { c.checked = false; });
+            if (typeof updateDropdownSummary === 'function') updateDropdownSummary();
+            if (formTitle) formTitle.textContent = 'Tambah data {{ cfg.title }}';
+            if (submitBtn) submitBtn.textContent = 'Simpan';
+            if (cancelBtn) cancelBtn.classList.add('hidden');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        if (btnOpenModal) {
+            btnOpenModal.addEventListener('click', function () {
+                resetToCreateMode();
+                openModal();
+            });
+        }
+        if (btnCloseModal) {
+            btnCloseModal.addEventListener('click', closeModal);
+        }
+        if (modalBackdrop) {
+            modalBackdrop.addEventListener('click', closeModal);
+        }
+
+        var viewModal = document.getElementById('master-view-modal');
+        var viewBackdrop = document.getElementById('master-view-backdrop');
+        var viewClose = document.getElementById('master-view-close');
+        var viewCloseBottom = document.getElementById('master-view-close-bottom');
+        var viewEditBtn = document.getElementById('master-view-edit-btn');
+        var currentViewRow = null;
+
+        function closeViewModal() {
+            if (!viewModal) return;
+            viewModal.classList.add('hidden');
+            viewModal.classList.remove('flex');
+            currentViewRow = null;
+        }
+
+        if (viewClose) viewClose.addEventListener('click', closeViewModal);
+        if (viewCloseBottom) viewCloseBottom.addEventListener('click', closeViewModal);
+        if (viewBackdrop) viewBackdrop.addEventListener('click', closeViewModal);
+        if (viewEditBtn) {
+            viewEditBtn.addEventListener('click', function () {
+                var tr = currentViewRow;
+                closeViewModal();
+                if (tr) {
+                    var editBtn = tr.querySelector('.row-edit-btn');
+                    if (editBtn) editBtn.click();
+                }
+            });
+        }
+
+        function badgeYesNo(checked) {
+            return checked
+                ? '<span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Ya</span>'
+                : '<span class="inline-flex items-center rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-semibold text-gray-600">Tidak</span>';
+        }
+
+        document.querySelectorAll('.master-row').forEach(function (tr) {
+            var rowBtn = tr.querySelector('.row-edit-btn');
+            var viewBtn = tr.querySelector('.row-view-btn');
+            var inputs = tr.querySelectorAll('input, select');
+            if (viewBtn && viewModal) {
+                viewBtn.addEventListener('click', function () {
+                    currentViewRow = tr;
+                    var codeEl = tr.querySelector('[name="code"]');
+                    var nameEl = tr.querySelector('[name="name"]');
+                    var uomEl = tr.querySelector('[name="uom"]');
+                    var minEl = tr.querySelector('[name="min_stock"]');
+                    var maxEl = tr.querySelector('[name="max_stock"]');
+                    var batchEl = tr.querySelector('[name="track_batch"]');
+                    var palletEl = tr.querySelector('[name="use_pallet"]');
+                    var packEl = tr.querySelector('[name="packaging_type"]');
+                    var capEl = tr.querySelector('[name="default_box_capacity"]');
+                    var phoneEl = tr.querySelector('[name="phone"]');
+                    var addrEl = tr.querySelector('[name="address"]');
+
+                    var titleEl = document.getElementById('master-view-title');
+                    var subEl = document.getElementById('master-view-subtitle');
+                    if (titleEl) titleEl.textContent = nameEl ? nameEl.value : 'Detail {{ cfg.title }}';
+                    if (subEl) subEl.textContent = codeEl ? codeEl.value : '';
+
+                    var vUom = document.getElementById('view-val-uom');
+                    var vPackaging = document.getElementById('view-val-packaging');
+                    var vMin = document.getElementById('view-val-min-stock');
+                    var vMax = document.getElementById('view-val-max-stock');
+                    var vBatch = document.getElementById('view-val-track-batch');
+                    var vPallet = document.getElementById('view-val-use-pallet');
+                    var vPhone = document.getElementById('view-val-phone');
+                    var vAddr = document.getElementById('view-val-address');
+                    var vSupName = document.getElementById('view-val-sup-name');
+                    var vMatSups = document.getElementById('view-val-mat-suppliers');
+
+                    var uomVal = uomEl ? uomEl.value : '—';
+                    var packVal = packEl && packEl.value ? packEl.value : (palletEl && palletEl.checked ? 'Palet' : 'Box');
+                    var capVal = capEl && capEl.value ? Number(capEl.value).toLocaleString('id-ID') : '100';
+                    if (vUom) vUom.textContent = uomVal || '—';
+                    if (vPackaging) vPackaging.textContent = capVal + ' ' + (uomVal || '') + ' per ' + packVal;
+                    if (vMin) vMin.textContent = Number(minEl ? minEl.value : 0).toLocaleString('id-ID') + (uomVal ? ' ' + uomVal : '');
+                    if (vMax) vMax.textContent = Number(maxEl ? maxEl.value : 0).toLocaleString('id-ID') + (uomVal ? ' ' + uomVal : '');
+                    if (vBatch) vBatch.innerHTML = badgeYesNo(batchEl ? batchEl.checked : false);
+                    if (vPallet) vPallet.innerHTML = badgeYesNo(palletEl ? palletEl.checked : false);
+                    if (vSupName) vSupName.textContent = (nameEl && nameEl.value.trim()) ? nameEl.value.trim() : '—';
+                    if (vMatSups) vMatSups.textContent = tr.dataset.suppliers ? tr.dataset.suppliers : '—';
+                    var vSupMats = document.getElementById('view-val-sup-materials');
+                    if (vSupMats) {
+                        var matNames = [];
+                        try { matNames = JSON.parse(tr.dataset.materialNames || '[]'); } catch (err) {}
+                        vSupMats.textContent = matNames.length ? matNames.join(', ') : '— (belum ada)';
+                    }
+                    if (vPhone) vPhone.textContent = (phoneEl && phoneEl.value.trim()) ? phoneEl.value.trim() : '—';
+                    if (vAddr) vAddr.textContent = (addrEl && addrEl.value.trim()) ? addrEl.value.trim() : '—';
+
+                    viewModal.classList.remove('hidden');
+                    viewModal.classList.add('flex');
+                });
+            }
+
+            if (rowBtn) {
+                rowBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    masterForm.action = tr.dataset.updateUrl;
+                    inputs.forEach(function (el) {
+                        var target = masterForm.querySelector('[name="' + el.name + '"]');
+                        if (!target) return;
+                        if (el.type === 'checkbox') {
+                            target.checked = el.checked;
+                        } else {
+                            target.value = el.value;
+                        }
+                        target.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+
+                    // Sinkronisasi centang item yang disuplai (jika pada master supplier)
+                    var supMatChks = masterForm.querySelectorAll('.sup-mat-chk');
+                    if (supMatChks.length) {
+                        supMatChks.forEach(function (c) { c.checked = false; });
+                        if (tr.dataset.materials) {
+                            try {
+                                var matIds = JSON.parse(tr.dataset.materials || '[]');
+                                supMatChks.forEach(function (c) {
+                                    c.checked = matIds.indexOf(parseInt(c.value, 10)) !== -1;
+                                });
+                            } catch (err) {}
+                        }
+                        if (typeof updateDropdownSummary === 'function') updateDropdownSummary();
+                    }
+
+                    var labelInput = tr.querySelector('[name="name"]') || tr.querySelector('[name="code"]');
+                    var labelText = labelInput ? labelInput.value : ('#' + tr.dataset.rowId);
+                    if (formTitle) formTitle.textContent = 'Ubah data ' + (labelText ? (': ' + labelText) : '');
+                    if (submitBtn) submitBtn.textContent = 'Simpan Perubahan';
+                    if (cancelBtn) cancelBtn.classList.remove('hidden');
+                    if (banner && bannerLabel) {
+                        bannerLabel.textContent = labelText;
+                        banner.classList.remove('hidden');
+                    }
+                    openModal();
+                });
+            }
+        });
+
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', function () {
+                resetToCreateMode();
+            });
+        }
+
+        // Tombol Exit / Batal Formulir Input/Ubah Master Data
+        var masterExitBtn = document.getElementById('master-exit-btn');
+        if (masterExitBtn) {
+            masterExitBtn.addEventListener('click', function () {
+                resetToCreateMode();
+                closeModal();
+            });
+        }
+
+        // Dropdown Multi-Select Item Supplier
+        var ddBtn = document.getElementById('sup-dropdown-btn');
+        var ddPanel = document.getElementById('sup-dropdown-panel');
+        var ddChevron = document.getElementById('sup-dropdown-chevron');
+        var ddClose = document.getElementById('sup-dropdown-close');
+        var ddExitTop = document.getElementById('sup-dropdown-exit-top');
+        var ddExitBtn = document.getElementById('sup-dropdown-exit-btn');
+        var ddWrap = document.getElementById('sup-dropdown-wrap');
+
+        function updateDropdownSummary() {
+            var chks = Array.from(masterForm.querySelectorAll('.sup-mat-chk:checked'));
+            var labelEl = document.getElementById('sup-dropdown-label');
+            var countEl = document.getElementById('sup-dropdown-count');
+            var summaryEl = document.getElementById('sup-dropdown-summary');
+            if (!labelEl) return;
+            var count = chks.length;
+            if (countEl) {
+                countEl.textContent = count;
+                countEl.classList.toggle('hidden', count === 0);
+            }
+            if (summaryEl) {
+                summaryEl.textContent = count + ' item terpilih';
+            }
+            if (count === 0) {
+                labelEl.textContent = 'Pilih item...';
+                labelEl.className = 'truncate text-gray-400 text-xs';
+            } else if (count === 1) {
+                var row = chks[0].closest('.sup-item-row');
+                labelEl.textContent = row ? (row.dataset.code + ' - ' + row.dataset.name) : '1 item dipilih';
+                labelEl.className = 'truncate font-medium text-gray-800 text-xs';
+            } else if (count === 2) {
+                var names = chks.map(function(c) {
+                    var r = c.closest('.sup-item-row');
+                    return r ? r.dataset.name : '';
+                }).filter(Boolean);
+                labelEl.textContent = names.join(', ');
+                labelEl.className = 'truncate font-medium text-gray-800 text-xs';
+            } else {
+                var firstTwo = chks.slice(0, 2).map(function(c) {
+                    var r = c.closest('.sup-item-row');
+                    return r ? r.dataset.name : '';
+                }).filter(Boolean);
+                labelEl.textContent = firstTwo.join(', ') + ' +' + (count - 2) + ' lainnya';
+                labelEl.className = 'truncate font-medium text-gray-800 text-xs';
+            }
+        }
+
+        function toggleDropdown(open) {
+            if (!ddPanel) return;
+            var show = open === undefined ? ddPanel.classList.contains('hidden') : open;
+            ddPanel.classList.toggle('hidden', !show);
+            if (ddChevron) ddChevron.classList.toggle('rotate-180', show);
+            if (show) {
+                var search = document.getElementById('filter-sup-items');
+                if (search) search.focus();
+            }
+        }
+
+        if (ddBtn) {
+            ddBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleDropdown();
+            });
+        }
+        if (ddClose) {
+            ddClose.addEventListener('click', function (e) {
+                e.preventDefault();
+                toggleDropdown(false);
+            });
+        }
+        if (ddExitTop) {
+            ddExitTop.addEventListener('click', function (e) {
+                e.preventDefault();
+                toggleDropdown(false);
+            });
+        }
+        if (ddExitBtn) {
+            ddExitBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                toggleDropdown(false);
+            });
+        }
+        document.addEventListener('click', function (e) {
+            if (ddWrap && !ddWrap.contains(e.target)) {
+                toggleDropdown(false);
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                if (ddPanel && !ddPanel.classList.contains('hidden')) {
+                    toggleDropdown(false);
+                } else if (viewModal && !viewModal.classList.contains('hidden')) {
+                    closeViewModal();
+                } else if (!modal.classList.contains('hidden')) {
+                    closeModal();
+                }
+            }
+        });
+
+        masterForm.querySelectorAll('.sup-mat-chk').forEach(function (c) {
+            c.addEventListener('change', updateDropdownSummary);
+        });
+
+        // Pencarian dan pintasan centang item supplier
+        var searchIn = document.getElementById('filter-sup-items');
+        if (searchIn) {
+            searchIn.addEventListener('input', function () {
+                var q = this.value.trim().toLowerCase();
+                document.querySelectorAll('.sup-item-row').forEach(function (row) {
+                    row.style.display = (!q || (row.dataset.search || '').indexOf(q) !== -1) ? '' : 'none';
+                });
+            });
+        }
+        var chkAll = document.getElementById('chk-all-items');
+        var chkNone = document.getElementById('chk-none-items');
+        if (chkAll) {
+            chkAll.addEventListener('click', function () {
+                document.querySelectorAll('.sup-item-row:not([style*="display: none"]) .sup-mat-chk').forEach(function (c) {
+                    c.checked = true;
+                });
+                updateDropdownSummary();
+            });
+        }
+        if (chkNone) {
+            chkNone.addEventListener('click', function () {
+                document.querySelectorAll('.sup-mat-chk').forEach(function (c) {
+                    c.checked = false;
+                });
+                updateDropdownSummary();
+            });
+        }
+        updateDropdownSummary();
+
+        // Logika penomoran kode otomatis untuk material
+        var nameIn = masterForm.querySelector('input[name="name"]');
+        var codeIn = masterForm.querySelector('input[name="code"]');
+        var tbIn = masterForm.querySelector('input[name="track_batch"]');
+        var upIn = masterForm.querySelector('input[name="use_pallet"]');
+        if (nameIn && codeIn) {
+            var codeTouched = !!codeIn.value;
+            codeIn.addEventListener('input', function () { codeTouched = !!codeIn.value.trim(); });
+
+            var existing = Array.from(document.querySelectorAll('td input[name="code"]')).map(function (el) { return (el.value || '').toUpperCase(); });
+            function makePrefix(name) {
+                var low = name.toLowerCase();
+                if (low.indexOf('isolasi') !== -1) return 'ISL';
+                if (low.indexOf('solasi') !== -1) return 'SOL';
+                if (low.indexOf('kabel') !== -1 || low.indexOf('cable') !== -1) return 'KBT';
+                if (low.indexOf('karton') !== -1) return 'KRT';
+                if (low.indexOf('plastik') !== -1) return 'PLS';
+                var letters = name.toUpperCase().replace(/[^A-Z]/g, '');
+                var cons = letters.replace(/[AEIOU]/g, '');
+                var p = (letters.charAt(0) + cons.slice(1)).slice(0, 3);
+                return (p.length >= 3 ? p : (letters + 'XXX').slice(0, 3));
+            }
+            function nextCode(prefix) {
+                var max = 0;
+                existing.forEach(function (c) {
+                    if (c.indexOf(prefix + '-') === 0) {
+                        var n = parseInt(c.slice(prefix.length + 1), 10);
+                        if (!isNaN(n) && n > max) max = n;
+                    }
+                });
+                return prefix + '-' + String(max + 1).padStart(3, '0');
+            }
+            nameIn.addEventListener('input', function () {
+                var val = nameIn.value.trim();
+                var isCreateMode = masterForm.getAttribute('action') === masterForm.dataset.createAction;
+                if (isCreateMode) {
+                    if (!codeTouched) {
+                        codeIn.value = val ? nextCode(makePrefix(val)) : '';
+                    }
+                    var low = val.toLowerCase();
+                    var noBatch = low.indexOf('solasi') !== -1 || low.indexOf('isolasi') !== -1 || low.indexOf('kabelties') !== -1 || low.indexOf('kabel ties') !== -1 || low.indexOf('cable ties') !== -1;
+                    if (tbIn) tbIn.checked = !noBatch;
+                    if (upIn) upIn.checked = !noBatch;
+                }
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initMasterPage);
+    } else {
+        initMasterPage();
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Persetujuan QC{% endblock %}
+{% block heading %}Persetujuan Hasil QC{% endblock %}
+{% block head %}{% endblock %}
+
+{% block content %}
+<div class="ui-card capsule-card rounded-[28px]">
+    <div class="mb-4 flex items-center justify-between">
+        <h2 class="ui-title">
+            <span class="ico">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </span>
+            Menunggu Persetujuan Kepala Gudang
+            <span class="ui-count t-kuning">{{ rows|length }}</span>
+        </h2>
+    </div>
+
+    <div class="ui-scroll">
+        <table class="capsule-table w-full">
+            <thead>
+                <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                    <th class="py-3.5 pl-4 font-semibold rounded-l-2xl">Surat Jalan / Batch</th>
+                    <th class="py-3.5 px-3 font-semibold">Material &amp; Supplier</th>
+                    <th class="py-3.5 px-3 font-semibold">Inspektur</th>
+                    <th class="py-3.5 px-3 font-semibold">Hasil QC</th>
+                    <th class="py-3.5 pr-4 font-semibold r rounded-r-2xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in rows %}
+                <tr>
+                    <td class="whitespace-nowrap font-medium text-xs">
+                        <a class="text-utama underline decoration-utama/30 underline-offset-2 hover:decoration-utama" href="{% url 'receipts.show' r.qc.receipt.pk %}">
+                            {{ r.qc.receipt.delivery_note_no|default:r.qc.receipt.receipt_no }}
+                        </a>
+                        <div class="text-[11px] text-gray-500">{{ r.qc.created_at|date:"d/m/Y H:i" }}</div>
+                    </td>
+                    <td>
+                        <div class="font-medium text-gray-900">{{ r.qc.receipt.material.name }}</div>
+                        <div class="text-[11px] text-gray-500">{{ r.qc.receipt.supplier.name }}</div>
+                    </td>
+                    <td class="text-xs">
+                        {{ r.qc.inspector.get_full_name|default:r.qc.inspector.username }}
+                    </td>
+                    <td>
+                        {% badge r.qc.status %}
+                        <div class="mt-1 text-[11px] text-gray-500">
+                            Diterima: <strong>{{ r.qc.passed_qty|idnum }}</strong> / Ditolak: <strong>{{ r.qc.rejected_qty|idnum }}</strong>
+                        </div>
+                    </td>
+                    <td class="r whitespace-nowrap">
+                        <div class="inline-flex items-center gap-2">
+                            <form method="POST" action="{% url 'qc.decide' r.qc.pk %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="decision" value="setuju">
+                                <button type="submit" class="rounded-full bg-emerald-600 px-3.5 py-1 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-2xs cursor-pointer">Setujui</button>
+                            </form>
+                            <form method="POST" action="{% url 'qc.decide' r.qc.pk %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="decision" value="tolak">
+                                <button type="submit" class="rounded-full border border-rose-300 bg-rose-50 px-3.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 transition shadow-2xs cursor-pointer" onclick="return confirm('Tolak hasil pemeriksaan ini?')">Tolak</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="5">
+                        <div class="ui-empty">
+                            <span class="ic">
+                                <svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </span>
+                            Tidak ada pemeriksaan QC yang menunggu persetujuan.
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,169 @@
+{
+  "dashboard": [
+    "kepala",
+    "spv",
+    "gudang",
+    "produksi",
+    "qc"
+  ],
+  "inbound": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "requests": [
+    "kepala",
+    "spv",
+    "produksi"
+  ],
+  "outbound": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "qc_inspect": [
+    "kepala",
+    "spv",
+    "gudang",
+    "qc"
+  ],
+  "qc_approval": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inventory": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "master_users": [
+    "kepala",
+    "spv"
+  ],
+  "dashboard.stock": [
+    "kepala",
+    "spv",
+    "gudang",
+    "produksi",
+    "qc"
+  ],
+  "dashboard.performance": [
+    "kepala",
+    "spv",
+    "gudang",
+    "produksi",
+    "qc"
+  ],
+  "dashboard.chart": [
+    "kepala",
+    "spv",
+    "gudang",
+    "produksi",
+    "qc"
+  ],
+  "inbound.schedule": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inbound.receipt": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inbound.putaway": [
+    "kepala",
+    "spv"
+  ],
+  "inbound.edit_qty": [
+    "kepala",
+    "spv"
+  ],
+  "inbound.approve_reprint": [
+    "kepala",
+    "spv"
+  ],
+  "outbound.allocate": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "outbound.dispatch": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "outbound.print_doc": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "qc_inspect.sample": [
+    "kepala",
+    "spv",
+    "qc"
+  ],
+  "qc_inspect.print": [
+    "kepala",
+    "spv",
+    "gudang",
+    "qc"
+  ],
+  "qc_inspect.sample_return": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "qc_approval.return": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "qc_approval.exchange": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "requests.create": [
+    "kepala",
+    "spv",
+    "produksi"
+  ],
+  "requests.confirm": [
+    "kepala",
+    "spv",
+    "produksi"
+  ],
+  "inventory.stock": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inventory.history": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inventory.opname": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "inventory.pallet": [
+    "kepala",
+    "spv",
+    "gudang"
+  ],
+  "master_users.master": [
+    "kepala",
+    "spv"
+  ],
+  "master_users.users": [
+    "kepala"
+  ],
+  "master_users.audit": [
+    "kepala",
+    "spv"
+  ]
+}

@@ -1,0 +1,446 @@
+<!-- ==================== POP-UP MODAL FORM PERMINTAAN BARU ==================== -->
+<style>
+@keyframes modalPopIn {
+  0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-pop-animate {
+  animation: modalPopIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.modal-rq-row { transition: background 0.15s ease; }
+.modal-rq-row:hover { background: rgba(93, 78, 143, 0.04); }
+.modal-rq-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--utama);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.modal-rq-avail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  padding: 0.15rem 0.55rem;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  transition: all 0.2s;
+}
+.modal-rq-avail.none {
+  background: #f1f5f9;
+  color: #64748b;
+}
+.modal-rq-avail.over {
+  background: #fee2e2;
+  color: #b91c1c;
+  animation: shakeAlert 0.4s ease;
+}
+@keyframes shakeAlert {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+.modal-rq-del {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  transition: all 0.15s;
+}
+.modal-rq-del:hover {
+  background: #ef4444;
+  color: #fff;
+}
+</style>
+
+<div id="modal-create-request" style="display: none;" class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 hidden" role="dialog" aria-modal="true" aria-labelledby="modal-request-title">
+    <div id="modal-create-request-backdrop" onclick="closeCreateRequestModal(event)" class="fixed inset-0 cursor-pointer"></div>
+
+    <!-- White Card Modal Box (Rounded modern, fits phone & desktop) -->
+    <div id="modal-create-request-box" class="relative w-full max-w-2xl lg:max-w-3xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-100 z-10 my-auto text-left transition-all duration-300 transform scale-95 opacity-0 overflow-hidden">
+        
+        <!-- Header Modal (Sticky top) -->
+        <div class="sikemas-modal-head px-5 py-4 sm:px-6 shrink-0 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 id="modal-request-title" class="text-sm sm:text-base font-extrabold tracking-tight flex items-center gap-2 truncate">
+                        <span>Form Permintaan Barang Baru</span>
+                        <span class="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold">Produksi</span>
+                    </h3>
+                    <p class="text-[11px] opacity-80 mt-0.5 truncate hidden sm:block">Pengajuan kebutuhan bahan kemas dari bagian produksi ke gudang.</p>
+                </div>
+            </div>
+            <button type="button" id="btn-close-create-request" onclick="closeCreateRequestModal(event)" class="sikemas-modal-close" title="Tutup Modal" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Form Modal Body (Scrollable vertically) -->
+        <form method="POST" action="{% url 'requests.create' %}" id="create-request-form" novalidate class="flex flex-col flex-1 min-h-0 space-y-0">
+            {% csrf_token %}
+
+            <div class="flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-7 space-y-4">
+                
+                <!-- Card 1: Informasi Permintaan -->
+                <div class="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                    <div class="flex items-center justify-between border-b border-slate-200/80 pb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Informasi Permintaan</span>
+                        <span class="text-[11px] text-slate-500">Pemohon: <b class="text-slate-800">{{ user.name }}</b></span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-700 block mb-1">Bagian</label>
+                            <input name="department" id="modal_req_dept" value="{{ old.department|default:'' }}" placeholder="cth: PACKING 2" required oninput="this.value = this.value.toUpperCase()"
+                                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold uppercase text-slate-800 placeholder-slate-400 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-700 block mb-1">No. Permintaan</label>
+                            <input disabled value="{{ request_no }}" class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs sm:text-sm font-mono font-bold text-utama">
+                            <input type="hidden" name="request_number" value="{{ request_no }}">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-700 block mb-1">Tanggal Permintaan <span class="text-rose-500">*</span></label>
+                            <input type="date" name="request_date" id="modal_req_date" value="{{ today }}" required
+                                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-slate-700">Dibutuhkan Pada</label>
+                                <span class="text-[10px] text-slate-400">Jam sekarang</span>
+                            </div>
+                            <input type="datetime-local" name="needed_at" id="modal_needed_at" value="{{ now_datetime }}"
+                                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Daftar Barang Diminta -->
+                <div class="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider">Daftar Barang Diminta</h4>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Pilih item bahan kemas dan jumlah yang dibutuhkan.</p>
+                        </div>
+                        <button type="button" id="modal-req-add-row" class="rounded-full bg-utama/10 hover:bg-utama/20 text-utama px-3.5 py-1 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            <span>Tambah Baris</span>
+                        </button>
+                    </div>
+
+                    <!-- Header Kolom Desktop (Tampil pada md+) -->
+                    <div class="hidden md:grid md:grid-cols-12 gap-2 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                        <span class="col-span-1 text-center">#</span>
+                        <span class="col-span-5">Nama Item <span class="text-rose-500">*</span></span>
+                        <span class="col-span-2">Kode Item</span>
+                        <span class="col-span-2 text-center">Jumlah <span class="text-rose-500">*</span></span>
+                        <span class="col-span-2 text-center">Stok Gudang</span>
+                    </div>
+
+                    <!-- Container Baris Barang -->
+                    <div id="modal-req-rows" class="space-y-2.5"></div>
+
+                    <!-- Catatan Tambahan (Opsional) -->
+                    <div class="pt-2 border-t border-slate-100">
+                        <label class="text-[11px] font-bold text-slate-700 block mb-1">Catatan Tambahan (Opsional)</label>
+                        <textarea name="notes" rows="2" placeholder="Catatan untuk petugas gudang atau PIC..." oninput="this.value = this.value.toUpperCase()"
+                                  class="w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white p-2.5 text-xs sm:text-sm uppercase text-slate-800 placeholder-slate-400 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition"></textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Footer Navigasi (Pill Button Inside White Card) -->
+            <div class="px-5 sm:px-7 py-3.5 sm:py-4 border-t border-slate-100 bg-white shrink-0 flex items-center justify-end gap-3">
+                <button type="submit" id="btn-submit-create-request" class="w-full sm:w-auto rounded-full bg-utama hover:bg-utama/90 px-7 py-2.5 text-xs sm:text-sm font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    <span>Ajukan Permintaan</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{ materials|json_script:"modal-req-materials-data" }}
+{{ stock|json_script:"modal-req-stock-data" }}
+
+<!-- Script Controller Modal Permintaan Baru -->
+<script>
+(function () {
+    'use strict';
+
+    var modal = document.getElementById('modal-create-request');
+    var modalBox = document.getElementById('modal-create-request-box');
+    var backdrop = document.getElementById('modal-create-request-backdrop');
+    var btnClose = document.getElementById('btn-close-create-request');
+    var btnCancel = document.getElementById('btn-cancel-create-request');
+    var btnAddRow = document.getElementById('modal-req-add-row');
+    var rowsContainer = document.getElementById('modal-req-rows');
+    var form = document.getElementById('create-request-form');
+
+    var materials = [];
+    var stock = {};
+    try {
+        var matEl = document.getElementById('modal-req-materials-data');
+        if (matEl) materials = JSON.parse(matEl.textContent) || [];
+        var stockEl = document.getElementById('modal-req-stock-data');
+        if (stockEl) stock = JSON.parse(stockEl.textContent) || {};
+    } catch (e) {
+        materials = [];
+        stock = {};
+    }
+
+    var rowCounter = 0;
+
+    function renumberRows() {
+        if (!rowsContainer) return;
+        var rowEls = rowsContainer.querySelectorAll('.modal-rq-row');
+        rowEls.forEach(function (el, idx) {
+            var numBadge = el.querySelector('.modal-rq-num');
+            if (numBadge) numBadge.textContent = idx + 1;
+        });
+    }
+
+    function addRow(prefill) {
+        if (!rowsContainer) return;
+        var idx = rowCounter++;
+        var row = document.createElement('div');
+        row.className = 'modal-rq-row flex flex-wrap md:grid md:grid-cols-12 items-center gap-2.5 p-2.5 rounded-xl border border-slate-200/90 bg-white shadow-2xs';
+
+        var optionsHtml = '<option value="">— Pilih Item —</option>';
+        materials.forEach(function (m) {
+            optionsHtml += '<option value="' + m.id + '" data-code="' + (m.code || '') + '">' + m.name + ' (' + (m.uom || 'Pcs') + ')</option>';
+        });
+
+        row.innerHTML = `
+            <div class="w-7 h-7 shrink-0 md:col-span-1 flex justify-center items-center">
+                <span class="modal-rq-num">${idx + 1}</span>
+            </div>
+            <div class="flex-1 min-w-[190px] md:col-span-5">
+                <label class="md:hidden text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Nama Item *</label>
+                <select name="items[${idx}][material_id]" required class="modal-req-sel w-full rounded-lg border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:border-utama focus:outline-none">
+                    ${optionsHtml}
+                </select>
+            </div>
+            <div class="w-28 md:w-auto md:col-span-2">
+                <label class="md:hidden text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Kode Item</label>
+                <input type="text" readonly placeholder="—" class="modal-req-code w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 font-mono text-xs text-slate-600 outline-none">
+            </div>
+            <div class="shrink-0 md:col-span-2 flex flex-col md:items-center">
+                <label class="md:hidden text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Jumlah *</label>
+                <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                    <button type="button" class="btn-step-minus px-2 py-1 text-slate-500 hover:bg-slate-100 active:scale-95 text-xs font-bold transition">&minus;</button>
+                    <input type="number" min="1" step="1" name="items[${idx}][qty]" placeholder="1" value="${prefill && prefill.qty ? prefill.qty : '1'}" required
+                           class="modal-req-qty w-16 text-center text-xs sm:text-sm font-black font-mono text-slate-900 border-0 outline-none py-1">
+                    <button type="button" class="btn-step-plus px-2 py-1 text-slate-500 hover:bg-slate-100 active:scale-95 text-xs font-bold transition">+</button>
+                </div>
+            </div>
+            <div class="w-auto md:col-span-2 flex items-center justify-between md:justify-center gap-2">
+                <span class="modal-rq-avail modal-req-avail none">Stok: —</span>
+                <button type="button" class="modal-rq-del hover:scale-105 active:scale-95 cursor-pointer ml-auto md:ml-2" title="Hapus baris">&times;</button>
+            </div>
+        `;
+
+        var sel = row.querySelector('.modal-req-sel');
+        var codeInp = row.querySelector('.modal-req-code');
+        var qtyInp = row.querySelector('.modal-req-qty');
+        var availBadge = row.querySelector('.modal-req-avail');
+        var btnMinus = row.querySelector('.btn-step-minus');
+        var btnPlus = row.querySelector('.btn-step-plus');
+        var btnDel = row.querySelector('.modal-rq-del');
+
+        if (prefill && prefill.material_id) {
+            sel.value = prefill.material_id;
+        }
+
+        function updateRowStock() {
+            var opt = sel.options[sel.selectedIndex];
+            if (codeInp) codeInp.value = opt ? (opt.getAttribute('data-code') || '') : '';
+            var matId = sel.value;
+            var curQty = parseInt(qtyInp.value, 10) || 0;
+
+            if (!matId) {
+                availBadge.textContent = 'Stok: —';
+                availBadge.className = 'modal-rq-avail modal-req-avail none';
+                return;
+            }
+
+            var st = stock[matId] !== undefined ? stock[matId] : 0;
+            var isOver = curQty > st;
+
+            if (isOver) {
+                availBadge.textContent = 'Stok: ' + Number(st).toLocaleString('id-ID') + ' (Kurang)';
+                availBadge.className = 'modal-rq-avail modal-req-avail over';
+            } else {
+                availBadge.textContent = 'Stok: ' + Number(st).toLocaleString('id-ID');
+                availBadge.className = 'modal-rq-avail modal-req-avail';
+            }
+        }
+
+        sel.addEventListener('change', updateRowStock);
+        qtyInp.addEventListener('input', updateRowStock);
+        qtyInp.addEventListener('change', updateRowStock);
+
+        if (btnMinus) {
+            btnMinus.addEventListener('click', function () {
+                var cur = parseInt(qtyInp.value, 10) || 1;
+                if (cur > 1) {
+                    qtyInp.value = cur - 1;
+                    updateRowStock();
+                }
+            });
+        }
+        if (btnPlus) {
+            btnPlus.addEventListener('click', function () {
+                var cur = parseInt(qtyInp.value, 10) || 0;
+                qtyInp.value = cur + 1;
+                updateRowStock();
+            });
+        }
+
+        if (btnDel) {
+            btnDel.addEventListener('click', function () {
+                var totalRows = rowsContainer.querySelectorAll('.modal-rq-row').length;
+                if (totalRows <= 1) {
+                    alert('Minimal terdapat 1 baris barang permintaan.');
+                    return;
+                }
+                row.remove();
+                renumberRows();
+            });
+        }
+
+        rowsContainer.appendChild(row);
+        renumberRows();
+        updateRowStock();
+    }
+
+    function openModal(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        var m = document.getElementById('modal-create-request');
+        var mb = document.getElementById('modal-create-request-box');
+        if (!m) return;
+        m.style.display = 'flex';
+        m.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+
+        // Reset baris jika kosong
+        var rc = document.getElementById('modal-req-rows');
+        if (rc && rc.children.length === 0) {
+            addRow();
+        }
+
+        requestAnimationFrame(function () {
+            if (mb) {
+                mb.classList.remove('scale-95', 'opacity-0');
+                mb.classList.add('scale-100', 'opacity-100');
+            }
+        });
+    }
+
+    function closeModal(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        var m = document.getElementById('modal-create-request');
+        var mb = document.getElementById('modal-create-request-box');
+        if (!m) return;
+        if (mb) {
+            mb.classList.remove('scale-100', 'opacity-100');
+            mb.classList.add('scale-95', 'opacity-0');
+        }
+        setTimeout(function () {
+            m.classList.add('hidden');
+            m.style.display = 'none';
+            document.body.classList.remove('overflow-hidden');
+        }, 180);
+    }
+
+    window.openCreateRequestModal = openModal;
+    window.closeCreateRequestModal = closeModal;
+
+    if (btnClose) btnClose.addEventListener('click', closeModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeModal);
+    if (backdrop) backdrop.addEventListener('click', closeModal);
+
+    document.addEventListener('keydown', function (e) {
+        var m = document.getElementById('modal-create-request');
+        if (e.key === 'Escape' && m && !m.classList.contains('hidden')) {
+            closeModal(e);
+        }
+    });
+
+    if (btnAddRow) {
+        btnAddRow.addEventListener('click', function () {
+            addRow();
+        });
+    }
+
+    // Sambungkan tombol pemicu modal di halaman
+    var triggers = document.querySelectorAll('#btn-open-request-modal, .btn-open-request-modal');
+    triggers.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            openModal();
+        });
+    });
+
+    // Validasi form saat submit
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            var dept = (document.getElementById('modal_req_dept') || {}).value || '';
+            if (!dept.trim()) {
+                e.preventDefault();
+                alert('Silakan isi Bagian pemohon.');
+                return;
+            }
+
+            var sels = rowsContainer ? rowsContainer.querySelectorAll('select[name$="[material_id]"], .modal-req-sel') : [];
+            var hasValidItem = false;
+            var hasDuplicate = false;
+            var chosen = new Set();
+
+            sels.forEach(function (sel) {
+                var val = sel.value;
+                if (val) {
+                    if (chosen.has(val)) hasDuplicate = true;
+                    chosen.add(val);
+                    hasValidItem = true;
+                }
+            });
+
+            if (!hasValidItem) {
+                e.preventDefault();
+                alert('Silakan pilih minimal 1 item barang permintaan.');
+                return;
+            }
+
+            if (hasDuplicate) {
+                e.preventDefault();
+                alert('Item barang tidak boleh duplikat dalam satu permintaan.');
+                return;
+            }
+        });
+    }
+
+    // Inisialisasi baris pertama jika kontainer kosong
+    if (rowsContainer && rowsContainer.children.length === 0) {
+        addRow();
+    }
+
+    window.openCreateRequestModal = openModal;
+    window.closeCreateRequestModal = closeModal;
+})();
+</script>

@@ -1,0 +1,1346 @@
+<!-- ==================== POP-UP MODAL 3-CARD WIZARD KEDATANGAN BARANG ==================== -->
+<style>
+@keyframes wizardFadeIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.wizard-panel-active {
+  animation: wizardFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+</style>
+
+<div id="modal-arrival-wizard" style="display: none;" class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-sm transition-all duration-300 hidden" role="dialog" aria-modal="true" aria-labelledby="arrival-wizard-title">
+    <div id="modal-arrival-wizard-backdrop" onclick="closeArrivalWizardModal(event)" class="fixed inset-0 cursor-pointer"></div>
+    
+    <!-- White Card Popup Modal (Clean, modern aesthetic styled after design reference) -->
+    <div id="modal-arrival-wizard-box" class="relative w-full max-w-xl md:max-w-2xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-100 z-10 my-auto text-left transition-all duration-300 transform scale-95 opacity-0 overflow-hidden">
+        
+        <!-- Header Modal (Fixed at top of card) -->
+        <div class="sikemas-modal-head px-5 py-4 sm:px-7 sm:py-4 shrink-0">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="h-2 w-2 rounded-full bg-[#A4C639] shrink-0"></span>
+                    <span class="text-[11px] sm:text-xs font-extrabold tracking-wider uppercase truncate opacity-95" id="arrival-step-label">Langkah 1 dari 3</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="rounded-full bg-[#F8A91F] px-2.5 py-0.5 text-[11px] font-mono font-extrabold text-[#3B2A22] shadow-2xs" id="arrival-step-pct">33%</span>
+                    <button type="button" id="btn-close-arrival-wizard" onclick="closeArrivalWizardModal(event)" class="sikemas-modal-close" title="Tutup Modal" aria-label="Tutup">
+                        <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Modal Body (Scrollable jika layar pendek, flex-1 min-h-0) -->
+        <form method="POST" action="{% url 'receipts.create' %}" id="arrival-wizard-form" enctype="multipart/form-data" novalidate class="flex flex-col flex-1 min-h-0 space-y-0">
+            {% csrf_token %}
+            <input type="hidden" name="back_url" value="{{ back_url|default:'/inbound/dokumen' }}">
+            <input type="hidden" name="schedule_id" id="arrival_schedule_id" value="">
+
+            <!-- Container Panel 3 Card Wizard (Single active panel, zero side-leak & fully responsive) -->
+            <div id="arrival-panels-container" class="flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-7 space-y-4">
+                
+                <!-- ================= CARD 1: IDENTITAS PO & BAHAN KEMAS ================= -->
+                <div class="arrival-panel w-full space-y-4 wizard-panel-active" data-arrival-panel="1">
+                    <h4 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Nomor PO &amp; Bahan Kemas</h4>
+
+                    <!-- No. PO Input -->
+                    <div>
+                        <label for="arrival_po_number" class="text-xs font-bold text-slate-700 block mb-1.5">
+                            Nomor PO
+                        </label>
+                        <div class="relative">
+                            <input name="po_number" id="arrival_po_number" list="arrival_po_suggestions" autocomplete="off"
+                                   class="w-full rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white px-4 py-2.5 text-xs sm:text-sm uppercase font-mono font-bold text-slate-900 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition"
+                                   oninput="this.value = this.value.toUpperCase()" placeholder="Ketik atau pilih Nomor PO...">
+                            <datalist id="arrival_po_suggestions">
+                                {% for sc in schedules_by_po %}
+                                    {% if sc.status != "selesai" and sc.remaining_qty > 0 %}
+                                        <option value="{{ sc.po_number }}">{{ sc.material_name }} ({{ sc.supplier_name }}) · Sisa: {{ sc.remaining_qty|idnum }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <!-- Info Item & Supplier (2 Kolom) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <!-- Item -->
+                        <div>
+                            <label class="text-xs font-bold text-slate-800 block mb-1.5">Nama Item</label>
+                            <div id="arrival_material_display" class="rounded-2xl border border-utama/20 bg-utama/[0.06] p-2.5 sm:p-3 flex items-center justify-between shadow-2xs">
+                                <div class="min-w-0 pr-2">
+                                    <div id="arrival_material_name" class="font-extrabold text-slate-900 text-xs sm:text-sm truncate">—</div>
+                                    <div class="text-[10.5px] text-utama/80 font-mono font-semibold" id="arrival_material_code">—</div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-utama/15 text-utama px-2.5 py-0.5 text-[11px] font-bold" id="arrival_material_uom">—</span>
+                            </div>
+                            <input type="hidden" name="material_id" id="arrival_material_id" value="">
+                        </div>
+
+                        <!-- Supplier -->
+                        <div>
+                            <label class="text-xs font-bold text-slate-800 block mb-1.5">Nama Supplier</label>
+                            <div id="arrival_supplier_display" class="rounded-2xl border border-utama/20 bg-utama/[0.06] px-3.5 py-3 text-xs sm:text-sm font-bold text-slate-900 truncate shadow-2xs">
+                                <span id="arrival_supplier_name">—</span>
+                            </div>
+                            <input type="hidden" name="supplier_id" id="arrival_supplier_id" value="">
+                        </div>
+                    </div>
+
+                    <!-- Card Progres PO -->
+                    <div id="arrival_po_card" class="rounded-2xl border border-utama/25 bg-utama/[0.08] p-3.5 space-y-3 shadow-2xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-extrabold text-gray-900 text-xs">Progres Pemenuhan PO</span>
+                            <span id="arrival_po_status" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold shadow-2xs bg-[#3451A3] text-[#F0F7FB] whitespace-nowrap shrink-0">
+                                <span id="arrival_po_status_dot" class="h-1.5 w-1.5 rounded-full bg-[#DAF561]"></span>
+                                <span id="arrival_po_status_text">Menunggu</span>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="rounded-xl bg-[#3451A3] px-2 py-1.5 shadow-2xs">
+                                <span class="text-[9px] uppercase font-bold tracking-wider text-[#F0F7FB]/80 block">Total PO</span>
+                                <b id="arrival_po_tot" class="text-xs font-black font-mono text-white">0</b>
+                            </div>
+                            <div class="rounded-xl bg-[#2D7766] px-2 py-1.5 shadow-2xs">
+                                <span class="text-[9px] uppercase font-bold tracking-wider text-white/80 block">Diterima</span>
+                                <b id="arrival_po_rcv" class="text-xs font-black font-mono text-white">0</b>
+                            </div>
+                            <div class="rounded-xl bg-[#EC6426] px-2 py-1.5 shadow-2xs">
+                                <span class="text-[9px] uppercase font-bold tracking-wider text-white/85 block">Sisa PO</span>
+                                <b class="text-xs font-black font-mono text-white"><span id="arrival_po_rem">0</span> <span id="arrival_po_uom" class="text-[9.5px] font-sans font-bold">Pcs</span></b>
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="h-2 w-full rounded-full bg-utama/20 overflow-hidden">
+                                <div id="arrival_po_bar" class="h-full bg-utama rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Early Arrival Alert -->
+                    <div id="arrival_early_warning" class="hidden rounded-2xl border border-amber-300 bg-amber-50/95 p-3 text-xs text-amber-900 shadow-2xs space-y-1">
+                        <div class="flex items-center gap-1.5 font-bold text-amber-950 text-xs">
+                            <svg class="h-4 w-4 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                            <span>Kedatangan Sebelum Tanggal PO</span>
+                        </div>
+                        <p class="text-[11px] text-amber-900/90 leading-relaxed">
+                            Jadwal PO ini terdaftar untuk tanggal <b id="arrival_expected_date" class="font-bold underline decoration-amber-500 underline-offset-2">—</b>. Pastikan area transit dan palet staging siap sebelum bongkar muatan.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- ================= CARD 2: SURAT JALAN & RINCIAN BATCH ================= -->
+                <div class="arrival-panel w-full space-y-4 hidden" data-arrival-panel="2">
+                    <h4 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Surat Jalan &amp; Batch</h4>
+
+                    <!-- Form Surat Jalan (Tint lembut 60-30-10 — Grid 2x2 presisi termasuk iOS Safari) -->
+                    <div class="rounded-2xl border border-utama/25 bg-utama/[0.08] p-3.5 space-y-2.5 sm:space-y-3 shadow-2xs">
+                        <div class="grid grid-cols-2 gap-2.5 sm:gap-3 items-start">
+                            <div class="min-w-0">
+                                <label class="text-[11px] sm:text-xs font-bold text-slate-800 block mb-1 truncate">
+                                    Tanggal Kedatangan <span class="text-rose-500">*</span>
+                                </label>
+                                <div id="arrival-cdp-wrap" class="relative">
+                                    <input type="hidden" name="receipt_date" id="arrival_receipt_date" value="{{ today_str|default:today }}" required>
+                                    <button type="button" id="arrival-cdp-trigger"
+                                            class="h-10 w-full flex items-center justify-between gap-2 rounded-xl border border-utama/20 bg-white hover:border-utama/45 px-3 text-left transition cursor-pointer">
+                                        <span class="flex items-center gap-2 min-w-0">
+                                            <span class="text-utama shrink-0">{% icon "calendar" "h-4 w-4" %}</span>
+                                            <span id="arrival-cdp-display" class="font-mono text-xs sm:text-sm font-bold text-slate-800 tracking-tight truncate"></span>
+                                        </span>
+                                        <svg id="arrival-cdp-chevron" class="h-3.5 w-3.5 shrink-0 text-utama/70 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+
+                                    <div id="arrival-cdp-popover" class="hidden mt-2 rounded-2xl border border-utama/15 bg-white p-3.5 shadow-xl space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-1.5">
+                                                <select id="arrival-cdp-month" class="no-custom-select rounded-xl border border-utama/12 bg-[#F6F3EF] px-2.5 py-1.5 text-xs font-bold text-gray-800 outline-none focus:border-utama cursor-pointer"></select>
+                                                <select id="arrival-cdp-year" class="no-custom-select rounded-xl border border-utama/12 bg-[#F6F3EF] px-2.5 py-1.5 text-xs font-bold text-gray-800 outline-none focus:border-utama cursor-pointer"></select>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <button type="button" id="arrival-cdp-prev" class="grid h-7 w-7 place-items-center rounded-full bg-[#F6F3EF] hover:bg-utama hover:text-white text-gray-700 transition cursor-pointer" aria-label="Bulan sebelumnya">
+                                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                                                </button>
+                                                <button type="button" id="arrival-cdp-next" class="grid h-7 w-7 place-items-center rounded-full bg-[#F6F3EF] hover:bg-utama hover:text-white text-gray-700 transition cursor-pointer" aria-label="Bulan berikutnya">
+                                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-7 text-center text-[11px] font-bold text-gray-400">
+                                            <span>Sn</span><span>Sl</span><span>Rb</span><span>Km</span><span>Jm</span><span>Sb</span><span>Mg</span>
+                                        </div>
+                                        <div id="arrival-cdp-grid" class="grid grid-cols-7 gap-y-1 text-center"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="min-w-0">
+                                <label for="arrival_delivery_note_no" class="text-[11px] sm:text-xs font-bold text-slate-800 block mb-1 truncate">
+                                    No. Surat Jalan <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" name="delivery_note_no" id="arrival_delivery_note_no" placeholder="cth: SJ-00123" required
+                                       class="block w-full min-w-0 h-10 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 text-xs sm:text-sm font-bold uppercase text-slate-900 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition"
+                                       oninput="this.value = this.value.toUpperCase()">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:gap-3 pt-2.5 border-t border-utama/15 items-start">
+                            <div class="min-w-0">
+                                <label for="arrival_vehicle_plate" class="text-[11px] sm:text-xs font-bold text-slate-800 block mb-1 truncate">
+                                    No. Polisi Kendaraan
+                                </label>
+                                <input type="text" name="vehicle_plate" id="arrival_vehicle_plate" placeholder="cth: W 9827 LN"
+                                       class="block w-full min-w-0 h-10 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 text-xs sm:text-sm uppercase font-mono font-bold text-slate-800 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition"
+                                       autocomplete="off">
+                            </div>
+                            <div class="min-w-0">
+                                <label for="arrival_delivery_note_total" class="text-[11px] sm:text-xs font-bold text-slate-800 block mb-1 truncate">
+                                    Qty Surat Jalan (SJ) <span class="text-rose-500">*</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" name="delivery_note_total" id="arrival_delivery_note_total" min="1" step="1" required placeholder="0"
+                                           class="block w-full min-w-0 h-10 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 pr-10 sm:pr-12 text-xs sm:text-sm font-mono font-black text-slate-900 focus:border-utama focus:outline-none focus:ring-4 focus:ring-utama/10 transition">
+                                    <span class="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 text-[11px] sm:text-xs font-bold text-slate-500 arrival-unit-label">Pcs</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pembagian Batch Muatan (Tint Biru Lembut + Aksen Solid Terarah) -->
+                    <div class="rounded-2xl border border-[#3451A3]/25 bg-[#3451A3]/[0.09] p-3.5 space-y-3 shadow-2xs">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#3451A3]/20">
+                            <span class="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#1E3370] truncate">Nomor Batch</span>
+                            <button type="button" id="arrival-add-batch-row" class="shrink-0 whitespace-nowrap rounded-full bg-[#3451A3] hover:bg-[#284086] text-[#F0F7FB] px-3 py-1.5 text-[11px] font-bold shadow-2xs transition inline-flex items-center gap-1 cursor-pointer active:scale-95">
+                                <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                <span>Tambah Batch</span>
+                            </button>
+                        </div>
+
+                        <!-- Alert Bahan Kemas Non-Batch -->
+                        <div id="arrival-no-batch-alert" class="hidden rounded-xl bg-white/80 border border-[#3451A3]/20 p-2.5 text-xs text-slate-600 text-center">
+                            Material ini diatur <b>tanpa nomor batch</b>. Sistem membuat 1 entri batch otomatis.
+                        </div>
+
+                        <!-- Container Baris Batch -->
+                        <div id="arrival-batch-container" class="space-y-2">
+                            <div class="arrival-batch-row grid grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-[#3451A3]/10 border border-[#3451A3]/20 shadow-2xs">
+                                <div class="col-span-6 min-w-0">
+                                    <label class="arrival-batch-label text-[10px] font-bold uppercase text-[#1E3370] block mb-1">Nomor Batch *</label>
+                                    <input type="text" name="batches[0][batch_no]" placeholder="cth: BATCH-001" required
+                                           class="arrival-batch-no w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-slate-900 focus:border-utama focus:outline-none">
+                                </div>
+                                <div class="col-span-5 min-w-0">
+                                    <label class="text-[10px] font-bold uppercase text-[#1E3370] block mb-1">Qty Batch *</label>
+                                    <div class="relative">
+                                        <input type="number" name="batches[0][total_qty]" min="1" step="1" placeholder="0" required
+                                               class="arrival-batch-qty w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 pr-9 text-xs font-mono font-black text-slate-900 focus:border-utama focus:outline-none">
+                                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 arrival-unit-label">Pcs</span>
+                                    </div>
+                                </div>
+                                <div class="col-span-1 flex items-center justify-center pb-1">
+                                    <button type="button" class="arrival-remove-batch-btn opacity-30 cursor-not-allowed text-slate-400 p-1" title="Minimal 1 batch" disabled>
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Checkbox Gabung Sisa Batch ke 1 Palet -->
+                        <div id="arrival-combine-wrapper" class="pt-1 border-t border-[#3451A3]/15">
+                            <input type="hidden" name="combine_residual_batches" value="0">
+                            <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700">
+                                <input type="checkbox" name="combine_residual_batches" id="arrival_combine_residuals" value="1" class="h-4 w-4 rounded text-utama accent-utama">
+                                <span class="font-medium">Gabung sisa batch ke 1 palet (Mixed Pallet)</span>
+                            </label>
+                        </div>
+
+                        <!-- Card Rangkuman Kebutuhan Muatan / Palet -->
+                        <div class="rounded-xl bg-[#FFC000] px-3.5 py-2.5 text-xs text-[#461010] space-y-1 shadow-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-[11.5px] text-[#461010]">Perkiraan Kebutuhan</span>
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#461010] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#FFC000] shadow-2xs">
+                                    Butuh: <span id="arrival-summary-need">1 Palet</span>
+                                </span>
+                            </div>
+                            <div class="text-[11px] font-semibold text-[#461010]/85">
+                                <span class="font-extrabold font-mono text-[#461010]"><span id="arrival-summary-batch">1</span> Batch</span>
+                                <span class="mx-1 opacity-55">·</span>
+                                <span id="arrival-summary-cap-wrap">Kapasitas <strong id="arrival-summary-cap" class="font-mono text-[#461010]">150</strong> / <span id="arrival-summary-pack">Palet</span></span>
+                            </div>
+                        </div>
+
+                        <!-- Peringatan jika Total Qty Batch tidak sama dengan Qty Surat Jalan (Solid Burnt Orange) -->
+                        <div id="arrival-batch-over-warning" class="hidden rounded-xl bg-[#EC6426] px-3 py-2 text-xs text-white flex items-center justify-between gap-2 shadow-sm">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <svg class="h-4 w-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <span id="arrival-batch-over-msg" class="font-bold leading-snug truncate">Qty Batch belum sesuai SJ</span>
+                            </div>
+                            <span id="arrival-batch-over-diff" class="shrink-0 whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#EC6426]"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= CARD 3: CHECKLIST SOP & LIVE REVIEW ================= -->
+                <div class="arrival-panel w-full space-y-4 hidden" data-arrival-panel="3">
+                    <!-- Box Checklist SOP -->
+                    <div class="rounded-2xl border border-utama/25 bg-utama/[0.08] p-3.5 space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-utama/15">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#2D7766] text-white shadow-2xs">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                </span>
+                                <h4 class="text-xs sm:text-sm font-extrabold tracking-tight text-slate-900 truncate">Checklist Kedatangan (SOP)</h4>
+                            </div>
+                            <button type="button" id="arrival-check-all-btn" class="shrink-0 whitespace-nowrap rounded-full bg-[#A4C639] hover:bg-[#93B42D] px-3 py-1 text-[11px] font-bold text-[#33401A] transition inline-flex items-center gap-1 cursor-pointer shadow-2xs active:scale-95">
+                                <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                <span>Ceklis Semua</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <!-- Pemeriksaan Fisik -->
+                            <div class="space-y-1.5 text-xs">
+                                <div class="text-[10.5px] font-bold uppercase tracking-wider text-utama flex items-center gap-1 mb-1">
+                                    <span>Pemeriksaan Fisik</span>
+                                </div>
+                                <label class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-utama/5 transition flex items-center gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="chk_visual_condition" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                    <span class="font-medium text-slate-800 text-xs leading-tight">Kondisi fisik barang baik &amp; utuh</span>
+                                </label>
+                                <label class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-utama/5 transition flex items-center gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="chk_no_contamination" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                    <span class="font-medium text-slate-800 text-xs leading-tight">Tidak ada kontaminasi / kotor</span>
+                                </label>
+                                <label class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-utama/5 transition flex items-center gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="chk_qty_matches_sj" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                    <span class="font-medium text-slate-800 text-xs leading-tight">Jumlah fisik sesuai surat jalan</span>
+                                </label>
+                                <label class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-utama/5 transition flex items-center gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="chk_type_matches_sj" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                    <span class="font-medium text-slate-800 text-xs leading-tight">Jenis barang sesuai spesifikasi</span>
+                                </label>
+                            </div>
+
+                            <!-- Pemeriksaan Dokumen & Lampiran Dokumen Checklist -->
+                            <div class="space-y-2 text-xs">
+                                <div class="text-[10.5px] font-bold uppercase tracking-wider text-utama flex items-center justify-between mb-1">
+                                    <span>Pemeriksaan Dokumen &amp; Lampiran</span>
+                                    <span class="text-[10px] font-medium text-slate-400 normal-case">Format: Foto / PDF (Maks 10MB)</span>
+                                </div>
+
+                                <!-- Checklist SJ + Lampiran Foto/File SJ -->
+                                <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-2 hover:border-slate-300 transition">
+                                    <label class="flex items-center gap-2.5 cursor-pointer">
+                                        <input type="checkbox" name="chk_doc_delivery_note" id="chk_doc_delivery_note" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                        <span class="font-medium text-slate-800 text-xs leading-tight">Tanggal &amp; No. Surat Jalan sesuai</span>
+                                    </label>
+                                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                                        <label for="arrival_doc_delivery_note_file" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer transition active:scale-95 shadow-2xs">
+                                            <svg class="h-3.5 w-3.5 text-utama" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                            <span>Lampiran Surat Jalan</span>
+                                        </label>
+                                        <input type="file" name="doc_delivery_note_file" id="arrival_doc_delivery_note_file" accept="image/*,.pdf" class="hidden" onchange="previewArrivalDocName(this, 'arrival_sj_filename', 'chk_doc_delivery_note')">
+                                        <div class="flex items-center gap-1 min-w-0 flex-1 justify-end">
+                                            <span id="arrival_sj_filename" class="text-[11px] text-slate-400 italic truncate max-w-[170px]">Belum ada file</span>
+                                            <button type="button" id="arrival_sj_clear" onclick="clearArrivalDocFile('arrival_doc_delivery_note_file', 'arrival_sj_filename', this)" class="hidden text-rose-500 hover:text-rose-700 p-0.5 rounded cursor-pointer" title="Hapus berkas">
+                                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Checklist CoA + Lampiran Foto/File CoA -->
+                                <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-2 hover:border-slate-300 transition">
+                                    <label class="flex items-center gap-2.5 cursor-pointer">
+                                        <input type="checkbox" name="chk_doc_coa" id="chk_doc_coa" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                        <span class="font-medium text-slate-800 text-xs leading-tight">CoA / Dokumen QC Terlampir</span>
+                                    </label>
+                                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                                        <label for="arrival_doc_coa_file" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer transition active:scale-95 shadow-2xs">
+                                            <svg class="h-3.5 w-3.5 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                            <span>Lampiran File CoA</span>
+                                        </label>
+                                        <input type="file" name="doc_coa_file" id="arrival_doc_coa_file" accept="image/*,.pdf" class="hidden" onchange="previewArrivalDocName(this, 'arrival_coa_filename', 'chk_doc_coa')">
+                                        <div class="flex items-center gap-1 min-w-0 flex-1 justify-end">
+                                            <span id="arrival_coa_filename" class="text-[11px] text-slate-400 italic truncate max-w-[170px]">Belum ada file</span>
+                                            <button type="button" id="arrival_coa_clear" onclick="clearArrivalDocFile('arrival_doc_coa_file', 'arrival_coa_filename', this)" class="hidden text-rose-500 hover:text-rose-700 p-0.5 rounded cursor-pointer" title="Hapus berkas">
+                                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Logo Halal -->
+                                <label class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-utama/5 transition flex items-center gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="chk_box_logo" value="1" class="arrival-sop-check h-4 w-4 rounded text-utama accent-utama">
+                                    <span class="font-medium text-slate-800 text-xs leading-tight">Logo Halal &amp; Label Tertera</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Rangkuman Akhir (Live Review) -->
+                    <div class="rounded-2xl border border-[#2D7766]/35 bg-[#2D7766]/12 p-3.5 space-y-2.5 shadow-2xs">
+                        <div class="flex items-center gap-2 pb-1.5 border-b border-[#2D7766]/20">
+                            <span class="h-2.5 w-2.5 rounded-full bg-[#2D7766]"></span>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-[#1B4D42]">Ringkasan Penerimaan Barang</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div>
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">No. PO:</span>
+                                <span class="font-mono font-extrabold text-gray-900 text-xs" id="arrival-rev-po">—</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">Nama Item:</span>
+                                <span class="font-bold text-gray-900 truncate block text-xs" id="arrival-rev-mat">—</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">Supplier:</span>
+                                <span class="font-bold text-gray-900 truncate block text-xs" id="arrival-rev-sup">—</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">Surat Jalan:</span>
+                                <span class="font-mono font-extrabold text-gray-900 text-xs" id="arrival-rev-sj">—</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">Qty Total SJ:</span>
+                                <span class="font-mono font-extrabold text-[#2D7766] text-sm" id="arrival-rev-qty">—</span>
+                            </div>
+                            <div class="col-span-1 sm:col-span-3">
+                                <span class="text-[10px] font-bold text-[#1B4D42]/80 block">Daftar Batch:</span>
+                                <span class="font-mono font-bold text-gray-900 truncate block text-xs" id="arrival-rev-batch">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Navigasi Modal (Hierarki Warna Seimbang) -->
+            <div class="px-5 sm:px-7 py-3.5 sm:py-4 border-t border-utama/15 bg-utama/[0.05] shrink-0 flex items-center justify-between gap-3">
+                <div>
+                    <button type="button" id="arrival-btn-prev" class="hidden rounded-full border border-utama/35 bg-white/95 hover:bg-white px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold text-utama transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        <span>Kembali</span>
+                    </button>
+                    <button type="button" id="arrival-btn-cancel" onclick="closeArrivalWizardModal(event)" class="rounded-full border border-utama/35 bg-white/95 hover:bg-white px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-bold text-utama transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95">
+                        <span>Batal</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="arrival-btn-next" class="rounded-full bg-utama hover:brightness-110 px-6 sm:px-7 py-2.5 text-xs sm:text-sm font-bold text-white transition flex items-center gap-2 cursor-pointer shadow-md active:scale-95">
+                        <span id="arrival-btn-next-text">Lanjut ke Surat Jalan</span>
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </button>
+                    <button type="button" id="arrival-btn-submit" class="hidden rounded-full bg-[#2D7766] hover:bg-[#235F51] px-6 sm:px-7 py-2.5 text-xs sm:text-sm font-bold text-white transition flex items-center gap-2 cursor-pointer shadow-md active:scale-95">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        <span>Simpan Penerimaan</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{ schedules_by_po|json_script:"arrival-schedules-json" }}
+
+<!-- Script Controller Reusable Modal Kedatangan Barang -->
+<script>
+(function () {
+    'use strict';
+    var modalArrival = document.getElementById('modal-arrival-wizard');
+    var modalArrivalBox = document.getElementById('modal-arrival-wizard-box');
+    var modalArrivalBackdrop = document.getElementById('modal-arrival-wizard-backdrop');
+    var btnCloseArrival = document.getElementById('btn-close-arrival-wizard');
+    var btnCancelArrival = document.getElementById('arrival-btn-cancel');
+    var btnPrevArrival = document.getElementById('arrival-btn-prev');
+    var btnNextArrival = document.getElementById('arrival-btn-next');
+    var btnSubmitArrival = document.getElementById('arrival-btn-submit');
+    var btnNextArrivalText = document.getElementById('arrival-btn-next-text');
+
+    var arrivalPanels = document.querySelectorAll('.arrival-panel');
+    var arrivalStepLabel = document.getElementById('arrival-step-label');
+    var arrivalStepPct = document.getElementById('arrival-step-pct');
+    var arrivalProgressBar = document.getElementById('arrival-progress-bar');
+
+    var arrivalScheduleId = document.getElementById('arrival_schedule_id');
+    var arrivalPoNumber = document.getElementById('arrival_po_number');
+    var arrivalMaterialId = document.getElementById('arrival_material_id');
+    var arrivalMaterialName = document.getElementById('arrival_material_name');
+    var arrivalMaterialCode = document.getElementById('arrival_material_code');
+    var arrivalMaterialUom = document.getElementById('arrival_material_uom');
+    var arrivalSupplierId = document.getElementById('arrival_supplier_id');
+    var arrivalSupplierName = document.getElementById('arrival_supplier_name');
+
+    var arrivalPoStatus = document.getElementById('arrival_po_status');
+    var arrivalPoStatusText = document.getElementById('arrival_po_status_text');
+    var arrivalPoTot = document.getElementById('arrival_po_tot');
+    var arrivalPoRcv = document.getElementById('arrival_po_rcv');
+    var arrivalPoRem = document.getElementById('arrival_po_rem');
+    var arrivalPoUom = document.getElementById('arrival_po_uom');
+    var arrivalPoBar = document.getElementById('arrival_po_bar');
+    var arrivalEarlyWarning = document.getElementById('arrival_early_warning');
+    var arrivalExpectedDate = document.getElementById('arrival_expected_date');
+
+    var arrivalReceiptDate = document.getElementById('arrival_receipt_date');
+    var arrivalDeliveryNoteNo = document.getElementById('arrival_delivery_note_no');
+    var arrivalVehiclePlate = document.getElementById('arrival_vehicle_plate');
+    var arrivalDeliveryNoteTotal = document.getElementById('arrival_delivery_note_total');
+
+    var arrivalBatchContainer = document.getElementById('arrival-batch-container');
+    var arrivalAddBatchRow = document.getElementById('arrival-add-batch-row');
+    var arrivalNoBatchAlert = document.getElementById('arrival-no-batch-alert');
+    var arrivalCombineResiduals = document.getElementById('arrival_combine_residuals');
+    var arrivalCombineWrapper = document.getElementById('arrival-combine-wrapper');
+    var arrivalSummaryBatch = document.getElementById('arrival-summary-batch');
+    var arrivalSummaryCap = document.getElementById('arrival-summary-cap');
+    var arrivalSummaryNeed = document.getElementById('arrival-summary-need');
+    var arrivalCheckAllBtn = document.getElementById('arrival-check-all-btn');
+
+    var arrivalRevPo = document.getElementById('arrival-rev-po');
+    var arrivalRevMat = document.getElementById('arrival-rev-mat');
+    var arrivalRevSup = document.getElementById('arrival-rev-sup');
+    var arrivalRevSj = document.getElementById('arrival-rev-sj');
+    var arrivalRevQty = document.getElementById('arrival-rev-qty');
+    var arrivalRevBatch = document.getElementById('arrival-rev-batch');
+
+    var currentArrivalStep = 1;
+    var activeArrivalCap = 150;
+    var activeArrivalPackType = 'Palet';
+    var activeArrivalUom = 'Pcs';
+    var activeArrivalUsesBatch = true;
+    var activeArrivalUsesPallet = true;
+
+    // Load data JSON jadwal
+    var arrivalSchedulesData = [];
+    try {
+        var el = document.getElementById('arrival-schedules-json');
+        if (el) arrivalSchedulesData = JSON.parse(el.textContent) || [];
+    } catch (e) {
+        arrivalSchedulesData = [];
+    }
+
+    function formatNumberId(val) {
+        var n = Number(val) || 0;
+        return n.toLocaleString('id-ID');
+    }
+
+    function setArrivalStep(step) {
+        currentArrivalStep = step;
+
+        if (arrivalPanels && arrivalPanels.length > 0) {
+            arrivalPanels.forEach(function (panel) {
+                var panelNum = parseInt(panel.getAttribute('data-arrival-panel'), 10);
+                if (panelNum === currentArrivalStep) {
+                    panel.classList.remove('hidden', 'wizard-panel-active');
+                    void panel.offsetWidth;
+                    panel.classList.add('wizard-panel-active');
+                } else {
+                    panel.classList.add('hidden');
+                    panel.classList.remove('wizard-panel-active');
+                }
+            });
+        }
+
+        var pct = Math.round((currentArrivalStep / 3) * 100);
+        if (arrivalStepPct) arrivalStepPct.textContent = pct + '%';
+        if (arrivalProgressBar) arrivalProgressBar.style.width = pct + '%';
+
+        if (currentArrivalStep === 1) {
+            if (arrivalStepLabel) arrivalStepLabel.textContent = 'Langkah 1 dari 3';
+            if (btnPrevArrival) btnPrevArrival.classList.add('hidden');
+            if (btnCancelArrival) btnCancelArrival.classList.remove('hidden');
+            if (btnNextArrival) btnNextArrival.classList.remove('hidden');
+            if (btnNextArrivalText) btnNextArrivalText.textContent = 'Lanjut';
+            if (btnSubmitArrival) btnSubmitArrival.classList.add('hidden');
+        } else if (currentArrivalStep === 2) {
+            if (arrivalStepLabel) arrivalStepLabel.textContent = 'Langkah 2 dari 3';
+            if (btnPrevArrival) btnPrevArrival.classList.remove('hidden');
+            if (btnCancelArrival) btnCancelArrival.classList.add('hidden');
+            if (btnNextArrival) btnNextArrival.classList.remove('hidden');
+            if (btnNextArrivalText) btnNextArrivalText.textContent = 'Checklist SOP';
+            if (btnSubmitArrival) btnSubmitArrival.classList.add('hidden');
+        } else if (currentArrivalStep === 3) {
+            if (arrivalStepLabel) arrivalStepLabel.textContent = 'Langkah 3 dari 3';
+            if (btnPrevArrival) btnPrevArrival.classList.remove('hidden');
+            if (btnCancelArrival) btnCancelArrival.classList.add('hidden');
+            if (btnNextArrival) btnNextArrival.classList.add('hidden');
+            if (btnSubmitArrival) btnSubmitArrival.classList.remove('hidden');
+            updateArrivalReviewSummary();
+        }
+
+        // Scroll panel container ke atas saat berganti langkah
+        var panelsContainer = document.getElementById('arrival-panels-container');
+        if (panelsContainer) panelsContainer.scrollTop = 0;
+    }
+
+    function updateArrivalReviewSummary() {
+        if (arrivalRevPo) arrivalRevPo.textContent = (arrivalPoNumber ? arrivalPoNumber.value : '') || '—';
+        if (arrivalRevMat) arrivalRevMat.textContent = (arrivalMaterialName ? arrivalMaterialName.textContent : '') || '—';
+        if (arrivalRevSup) arrivalRevSup.textContent = (arrivalSupplierName ? arrivalSupplierName.textContent : '') || '—';
+        var rawSj = (arrivalDeliveryNoteNo ? arrivalDeliveryNoteNo.value : '').trim().toUpperCase();
+        var sjVal = rawSj || '—';
+        var rawPlate = (arrivalVehiclePlate ? arrivalVehiclePlate.value : '').trim().toUpperCase();
+        var plateVal = (rawPlate && rawPlate !== '—') ? rawPlate : '';
+        if (arrivalRevSj) arrivalRevSj.textContent = plateVal ? (sjVal + ' · ' + plateVal) : sjVal;
+        
+        var totQty = (arrivalDeliveryNoteTotal ? arrivalDeliveryNoteTotal.value : '') || 0;
+        if (arrivalRevQty) arrivalRevQty.textContent = formatNumberId(totQty) + ' ' + activeArrivalUom;
+
+        if (arrivalRevBatch) {
+            if (!activeArrivalUsesBatch) {
+                arrivalRevBatch.textContent = 'Non-Batch (' + formatNumberId(totQty) + ' ' + activeArrivalUom + ')';
+            } else {
+                var batchItems = [];
+                var rows = arrivalBatchContainer ? arrivalBatchContainer.querySelectorAll('.arrival-batch-row') : [];
+                rows.forEach(function (row) {
+                    var bNo = (row.querySelector('.arrival-batch-no') || {}).value || '';
+                    var bQ = (row.querySelector('.arrival-batch-qty') || {}).value || 0;
+                    if (bNo && bQ) {
+                        batchItems.push(bNo + ' (' + formatNumberId(bQ) + ')');
+                    }
+                });
+                arrivalRevBatch.textContent = batchItems.length > 0 ? batchItems.join(', ') : 'Belum diisi';
+            }
+        }
+    }
+
+    function calculatePallets() {
+        if (!activeArrivalUsesPallet || activeArrivalCap <= 0) {
+            if (arrivalSummaryNeed) arrivalSummaryNeed.textContent = '0';
+            return;
+        }
+
+        var rows = arrivalBatchContainer ? arrivalBatchContainer.querySelectorAll('.arrival-batch-row') : [];
+        var totalBatches = 0;
+        var totalPallets = 0;
+        var leftoverCapUnits = 0;
+        var combine = arrivalCombineResiduals ? arrivalCombineResiduals.checked : false;
+
+        rows.forEach(function (row) {
+            var qtyInp = row.querySelector('.arrival-batch-qty');
+            var q = parseInt(qtyInp ? qtyInp.value : 0, 10) || 0;
+            if (q > 0) {
+                totalBatches++;
+                if (!combine) {
+                    totalPallets += Math.ceil(q / activeArrivalCap);
+                } else {
+                    var full = Math.floor(q / activeArrivalCap);
+                    var rem = q % activeArrivalCap;
+                    totalPallets += full;
+                    leftoverCapUnits += rem;
+                }
+            }
+        });
+
+        if (combine && leftoverCapUnits > 0) {
+            totalPallets += Math.ceil(leftoverCapUnits / activeArrivalCap);
+        }
+
+        if (totalPallets === 0 && arrivalDeliveryNoteTotal && arrivalDeliveryNoteTotal.value) {
+            var fallbackQ = parseInt(arrivalDeliveryNoteTotal.value, 10) || 0;
+            totalPallets = Math.ceil(fallbackQ / activeArrivalCap);
+        }
+
+        var matNameText = (arrivalMaterialName && arrivalMaterialName.textContent) || '';
+        var isCableTie = /cable|kabel/i.test(matNameText);
+        var effectiveTotalQty = parseInt(arrivalDeliveryNoteTotal ? arrivalDeliveryNoteTotal.value : 0, 10) || 0;
+        if (!effectiveTotalQty) {
+            rows.forEach(function (r) {
+                var qi = r.querySelector('.arrival-batch-qty');
+                effectiveTotalQty += parseInt(qi ? qi.value : 0, 10) || 0;
+            });
+        }
+
+        if (arrivalSummaryBatch) arrivalSummaryBatch.textContent = totalBatches || '1';
+        if (arrivalSummaryNeed) {
+            var packLbl = activeArrivalPackType || 'Palet';
+            var isPlasticBal = /bal/i.test(packLbl) || /plastik/i.test(matNameText);
+            if (isPlasticBal && activeArrivalUsesPallet && totalPallets > 0) {
+                var palNeed = Math.ceil(totalPallets / 40);
+                arrivalSummaryNeed.textContent = formatNumberId(totalPallets) + ' Bal (' + formatNumberId(palNeed) + ' Palet)';
+            } else if (isCableTie && totalPallets > 0) {
+                var packNeed = Math.ceil(effectiveTotalQty / 100);
+                arrivalSummaryNeed.textContent = formatNumberId(totalPallets) + ' Box (' + formatNumberId(packNeed) + ' Pack)';
+            } else {
+                arrivalSummaryNeed.textContent = formatNumberId(totalPallets) + ' ' + packLbl;
+            }
+        }
+        var capWrap = document.getElementById('arrival-summary-cap-wrap');
+        if (capWrap) {
+            var packLbl2 = activeArrivalPackType || 'Palet';
+            var isPlasticBal2 = /bal/i.test(packLbl2) || /plastik/i.test(matNameText);
+            if (isPlasticBal2 && activeArrivalUsesPallet) {
+                capWrap.innerHTML = '<strong id="arrival-summary-cap" class="font-mono text-[#461010]">' + formatNumberId(activeArrivalCap) + '</strong> / Bal · <strong class="font-mono text-[#461010]">40</strong> Bal / Palet';
+            } else if (isCableTie) {
+                var packsPerBox = Math.max(1, Math.round(activeArrivalCap / 100));
+                capWrap.innerHTML = '<strong class="font-mono text-[#461010]">100</strong> Pcs / Pack · <strong class="font-mono text-[#461010]">' + formatNumberId(packsPerBox) + '</strong> Pack / Box (<strong id="arrival-summary-cap" class="font-mono text-[#461010]">' + formatNumberId(activeArrivalCap) + '</strong> Pcs)';
+            } else {
+                capWrap.innerHTML = 'Kapasitas <strong id="arrival-summary-cap" class="font-mono text-[#461010]">' + formatNumberId(activeArrivalCap) + '</strong> / ' + packLbl2;
+            }
+        }
+
+        // Validasi Real-time: Qty Batch tidak boleh melebihi Qty Surat Jalan
+        var sjTotal = parseInt(arrivalDeliveryNoteTotal ? arrivalDeliveryNoteTotal.value : 0, 10) || 0;
+        var batchSum = 0;
+        rows.forEach(function (row) {
+            var qtyInp = row.querySelector('.arrival-batch-qty');
+            batchSum += parseInt(qtyInp ? qtyInp.value : 0, 10) || 0;
+        });
+
+        var overWarn = document.getElementById('arrival-batch-over-warning');
+        var overMsg = document.getElementById('arrival-batch-over-msg');
+        var overDiff = document.getElementById('arrival-batch-over-diff');
+        if (overWarn && overMsg) {
+            if (activeArrivalUsesBatch && sjTotal > 0 && batchSum !== sjTotal) {
+                var diff = Math.abs(batchSum - sjTotal);
+                overMsg.textContent = 'Batch ' + formatNumberId(batchSum) + ' / ' + formatNumberId(sjTotal);
+                if (overDiff) {
+                    overDiff.textContent = (batchSum > sjTotal ? 'Lebih ' : 'Kurang ') + formatNumberId(diff);
+                }
+                overWarn.classList.remove('hidden');
+                if (btnNextArrival) {
+                    btnNextArrival.classList.add('opacity-50');
+                }
+            } else {
+                overWarn.classList.add('hidden');
+                if (btnNextArrival) {
+                    btnNextArrival.classList.remove('opacity-50');
+                }
+            }
+        }
+    }
+
+    function syncBatchQuantitiesFromTotal(totalQty) {
+        if (!arrivalBatchContainer) return;
+        var rows = arrivalBatchContainer.querySelectorAll('.arrival-batch-row');
+        if (rows.length === 1 && totalQty > 0) {
+            var singleQty = rows[0].querySelector('.arrival-batch-qty');
+            if (singleQty && (!singleQty.value || parseInt(singleQty.value, 10) === 0)) {
+                singleQty.value = totalQty;
+            }
+        }
+        calculatePallets();
+    }
+
+    function parseBoolFlag(val, fallback) {
+        if (val === undefined || val === null || val === '') return fallback;
+        if (typeof val === 'boolean') return val;
+        var s = String(val).trim().toLowerCase();
+        if (s === '0' || s === 'false' || s === 'no') return false;
+        return true;
+    }
+
+    function applyArrivalData(d) {
+        if (!d) return;
+
+        var schedId = d.schedule_id || d.scheduleId || d.id || '';
+        var poNum = d.po_number || d.poNumber || '';
+        var matId = d.material_id || d.materialId || '';
+        var matName = d.material_name || d.materialName || '—';
+        var matCode = d.material_code || d.materialCode || '';
+        var uom = d.uom || d.material_uom || d.materialUom || 'Pcs';
+        var supId = d.supplier_id || d.supplierId || '';
+        var supName = d.supplier_name || d.supplierName || '—';
+
+        if (arrivalScheduleId) arrivalScheduleId.value = schedId;
+        if (arrivalPoNumber) arrivalPoNumber.value = poNum;
+        if (arrivalMaterialId) arrivalMaterialId.value = matId;
+        if (arrivalMaterialName) arrivalMaterialName.textContent = matName;
+        if (arrivalMaterialCode) arrivalMaterialCode.textContent = matCode ? 'Kode: ' + matCode : '—';
+
+        activeArrivalUom = uom;
+        if (arrivalMaterialUom) arrivalMaterialUom.textContent = activeArrivalUom;
+        if (arrivalPoUom) arrivalPoUom.textContent = activeArrivalUom;
+        document.querySelectorAll('.arrival-unit-label').forEach(function (el) {
+            el.textContent = activeArrivalUom;
+        });
+
+        if (arrivalSupplierId) arrivalSupplierId.value = supId;
+        if (arrivalSupplierName) arrivalSupplierName.textContent = supName;
+
+        var rawPlanned = d.planned_qty !== undefined ? d.planned_qty : d.plannedQty;
+        var rawReceived = d.received_qty !== undefined ? d.received_qty : (d.total_received !== undefined ? d.total_received : d.totalReceived);
+        var rawRemaining = d.remaining_qty !== undefined ? d.remaining_qty : d.remainingQty;
+
+        var planned = Number(rawPlanned) || 0;
+        var received = Number(rawReceived) || 0;
+        var remaining = (rawRemaining !== undefined && rawRemaining !== '') ? (Number(rawRemaining) || 0) : (planned - received);
+        if (remaining < 0) remaining = 0;
+
+        if (arrivalPoTot) arrivalPoTot.textContent = formatNumberId(planned);
+        if (arrivalPoRcv) arrivalPoRcv.textContent = formatNumberId(received);
+        if (arrivalPoRem) arrivalPoRem.textContent = formatNumberId(remaining);
+
+        var pct = planned > 0 ? Math.min(100, Math.round((received / planned) * 100)) : 0;
+        if (arrivalPoBar) arrivalPoBar.style.width = pct + '%';
+
+        if (arrivalPoStatus && arrivalPoStatusText) {
+            var poDot = document.getElementById('arrival_po_status_dot');
+            if (received <= 0) {
+                arrivalPoStatus.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold shadow-2xs bg-[#3451A3] text-[#F0F7FB] whitespace-nowrap shrink-0';
+                if (poDot) poDot.className = 'h-1.5 w-1.5 rounded-full bg-[#DAF561]';
+                arrivalPoStatusText.textContent = 'Menunggu';
+            } else if (remaining > 0) {
+                arrivalPoStatus.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold shadow-2xs bg-[#F8A91F] text-[#3B2A22] whitespace-nowrap shrink-0';
+                if (poDot) poDot.className = 'h-1.5 w-1.5 rounded-full bg-[#3B2A22]';
+                arrivalPoStatusText.textContent = 'Sebagian';
+            } else {
+                arrivalPoStatus.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold shadow-2xs bg-[#A4C639] text-[#33401A] whitespace-nowrap shrink-0';
+                if (poDot) poDot.className = 'h-1.5 w-1.5 rounded-full bg-[#33401A]';
+                arrivalPoStatusText.textContent = 'Lengkap';
+            }
+        }
+
+        activeArrivalCap = parseInt(d.pallet_capacity || d.package_capacity || d.box_capacity || d.boxCapacity || d.default_box_capacity, 10) || 150;
+        activeArrivalPackType = d.package_type || d.packaging_name || d.packagingName || d.packaging_type || 'Palet';
+        activeArrivalUsesBatch = parseBoolFlag(d.uses_batch !== undefined ? d.uses_batch : d.usesBatch, true);
+        activeArrivalUsesPallet = parseBoolFlag(d.uses_pallet !== undefined ? d.uses_pallet : d.usesPallet, true);
+
+        if (arrivalSummaryCap) arrivalSummaryCap.textContent = formatNumberId(activeArrivalCap);
+
+        if (arrivalEarlyWarning && arrivalExpectedDate) {
+            var expDateStr = d.expected_date_raw || d.expected_date || d.expectedDate || '';
+            var expDateFmt = d.expected_date_formatted || d.expected_date_fmt || d.expectedDateFmt || expDateStr;
+            var todayStr = new Date().toISOString().slice(0, 10);
+            if (expDateStr && expDateStr > todayStr) {
+                arrivalExpectedDate.textContent = expDateFmt;
+                arrivalEarlyWarning.classList.remove('hidden');
+            } else {
+                arrivalEarlyWarning.classList.add('hidden');
+            }
+        }
+
+        if (!activeArrivalUsesBatch) {
+            if (arrivalNoBatchAlert) arrivalNoBatchAlert.classList.remove('hidden');
+            if (arrivalAddBatchRow) arrivalAddBatchRow.classList.add('hidden');
+            if (arrivalCombineWrapper) arrivalCombineWrapper.classList.add('hidden');
+            if (arrivalBatchContainer) {
+                var firstNo = arrivalBatchContainer.querySelector('.arrival-batch-no');
+                if (firstNo && !firstNo.value) firstNo.value = 'NON-BATCH';
+            }
+        } else {
+            if (arrivalNoBatchAlert) arrivalNoBatchAlert.classList.add('hidden');
+            if (arrivalAddBatchRow) arrivalAddBatchRow.classList.remove('hidden');
+            if (arrivalCombineWrapper) arrivalCombineWrapper.classList.remove('hidden');
+        }
+
+        calculatePallets();
+    }
+
+    function openArrivalWizardModal(dataset) {
+        var m = modalArrival || document.getElementById('modal-arrival-wizard');
+        var mb = modalArrivalBox || document.getElementById('modal-arrival-wizard-box');
+        if (!m) return;
+        m.style.display = 'flex';
+        m.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+
+        function getTodayIsoDate() {
+            var d = new Date();
+            var y = d.getFullYear();
+            var m = String(d.getMonth() + 1).padStart(2, '0');
+            var day = String(d.getDate()).padStart(2, '0');
+            return y + '-' + monthPad(m) + '-' + day;
+        }
+
+        function monthPad(m) {
+            return m.length < 2 ? '0' + m : m;
+        }
+
+        if (arrivalReceiptDate) {
+            arrivalReceiptDate.value = getTodayIsoDate();
+        }
+        if (typeof window._syncArrivalCdp === 'function') window._syncArrivalCdp(true);
+
+        if (dataset) {
+            applyArrivalData(dataset);
+        } else {
+            // Bersihkan form untuk input baru
+            if (arrivalReceiptDate) arrivalReceiptDate.value = getTodayIsoDate();
+            if (typeof window._syncArrivalCdp === 'function') window._syncArrivalCdp(true);
+            if (arrivalScheduleId) arrivalScheduleId.value = '';
+            if (arrivalPoNumber) arrivalPoNumber.value = '';
+            if (arrivalMaterialId) arrivalMaterialId.value = '';
+            if (arrivalMaterialName) arrivalMaterialName.textContent = '—';
+            if (arrivalMaterialCode) arrivalMaterialCode.textContent = '—';
+            if (arrivalMaterialUom) arrivalMaterialUom.textContent = 'Pcs';
+            if (arrivalSupplierId) arrivalSupplierId.value = '';
+            if (arrivalSupplierName) arrivalSupplierName.textContent = '—';
+            if (arrivalPoTot) arrivalPoTot.textContent = '0';
+            if (arrivalPoRcv) arrivalPoRcv.textContent = '0';
+            if (arrivalPoRem) arrivalPoRem.textContent = '0';
+            if (arrivalPoBar) arrivalPoBar.style.width = '0%';
+            if (arrivalEarlyWarning) arrivalEarlyWarning.classList.add('hidden');
+            if (arrivalDeliveryNoteNo) arrivalDeliveryNoteNo.value = '';
+            if (arrivalVehiclePlate) arrivalVehiclePlate.value = '';
+            if (arrivalDeliveryNoteTotal) arrivalDeliveryNoteTotal.value = '';
+        }
+
+        setArrivalStep(1);
+
+        requestAnimationFrame(function () {
+            if (mb) {
+                mb.classList.remove('scale-95', 'opacity-0');
+                mb.classList.add('scale-100', 'opacity-100');
+            }
+            if (arrivalPoNumber && !dataset) {
+                setTimeout(function () { arrivalPoNumber.focus(); }, 150);
+            }
+        });
+    }
+
+    function closeArrivalWizardModal(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        var m = modalArrival || document.getElementById('modal-arrival-wizard');
+        var mb = modalArrivalBox || document.getElementById('modal-arrival-wizard-box');
+        if (!m) return;
+        if (mb) {
+            mb.classList.remove('scale-100', 'opacity-100');
+            mb.classList.add('scale-95', 'opacity-0');
+        }
+        setTimeout(function () {
+            m.classList.add('hidden');
+            m.style.display = 'none';
+            document.body.classList.remove('overflow-hidden');
+        }, 220);
+    }
+
+    window.openArrivalWizardModal = openArrivalWizardModal;
+    window.closeArrivalWizardModal = closeArrivalWizardModal;
+
+    document.addEventListener('keydown', function (e) {
+        var m = modalArrival || document.getElementById('modal-arrival-wizard');
+        if (e.key === 'Escape' && m && !m.classList.contains('hidden')) {
+            closeArrivalWizardModal(e);
+        }
+    });
+
+    // Auto-detect & sync data saat Nomor PO diketik / dipilih dari datalist
+    if (arrivalPoNumber) {
+        arrivalPoNumber.addEventListener('input', function () {
+            var raw = (this.value || '').trim().toUpperCase();
+            if (!raw || !arrivalSchedulesData || !arrivalSchedulesData.length) return;
+            var match = arrivalSchedulesData.find(function (s) {
+                return (s.po_number || '').trim().toUpperCase() === raw;
+            });
+            if (match) {
+                applyArrivalData(match);
+            }
+        });
+    }
+
+    // Sambungkan tombol pemicu modal (.btn-open-arrival-wizard dan #btn-open-arrival-modal)
+    var wizardTriggers = document.querySelectorAll('.btn-open-arrival-wizard');
+    wizardTriggers.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openArrivalWizardModal(btn.dataset);
+        });
+    });
+
+    var directOpenBtn = document.getElementById('btn-open-arrival-modal');
+    if (directOpenBtn) {
+        directOpenBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            openArrivalWizardModal(null);
+        });
+    }
+
+    if (btnCloseArrival) btnCloseArrival.addEventListener('click', closeArrivalWizardModal);
+    if (btnCancelArrival) btnCancelArrival.addEventListener('click', closeArrivalWizardModal);
+    if (modalArrivalBackdrop) modalArrivalBackdrop.addEventListener('click', closeArrivalWizardModal);
+
+    if (btnPrevArrival) {
+        btnPrevArrival.addEventListener('click', function () {
+            if (currentArrivalStep > 1) {
+                setArrivalStep(currentArrivalStep - 1);
+            }
+        });
+    }
+
+    // Mencegah Enter submit form prematur
+    var arrivalForm = document.getElementById('arrival-wizard-form');
+    if (arrivalForm) {
+        arrivalForm.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.classList.contains('arrival-stepper-input')) {
+                if (currentArrivalStep < 3) {
+                    e.preventDefault();
+                    if (btnNextArrival) btnNextArrival.click();
+                }
+            }
+        });
+    }
+
+    if (btnNextArrival) {
+        btnNextArrival.addEventListener('click', function () {
+            if (currentArrivalStep === 1) {
+                var poVal = (arrivalPoNumber ? arrivalPoNumber.value : '').trim();
+                if (!poVal) {
+                    alert('Silakan masukkan atau pilih Nomor PO terlebih dahulu.');
+                    if (arrivalPoNumber) arrivalPoNumber.focus();
+                    return;
+                }
+                setArrivalStep(2);
+                setTimeout(function () {
+                    if (arrivalDeliveryNoteNo) arrivalDeliveryNoteNo.focus();
+                }, 300);
+            } else if (currentArrivalStep === 2) {
+                var sjVal = (arrivalDeliveryNoteNo ? arrivalDeliveryNoteNo.value : '').trim();
+                var qtyVal = parseInt(arrivalDeliveryNoteTotal ? arrivalDeliveryNoteTotal.value : 0, 10);
+                if (!sjVal) {
+                    alert('Silakan masukkan Nomor Surat Jalan dari supplier.');
+                    if (arrivalDeliveryNoteNo) arrivalDeliveryNoteNo.focus();
+                    return;
+                }
+                if (!qtyVal || qtyVal <= 0) {
+                    alert('Qty Surat Jalan harus lebih besar dari 0.');
+                    if (arrivalDeliveryNoteTotal) arrivalDeliveryNoteTotal.focus();
+                    return;
+                }
+                if (activeArrivalUsesBatch && arrivalBatchContainer) {
+                    var batchInputs = arrivalBatchContainer.querySelectorAll('.arrival-batch-no');
+                    var qtyInputs = arrivalBatchContainer.querySelectorAll('.arrival-batch-qty');
+                    var hasEmpty = false;
+                    var totalBatchQty = 0;
+                    batchInputs.forEach(function (inp, idx) {
+                        var bName = (inp.value || '').trim();
+                        var bQty = parseInt(qtyInputs[idx] ? qtyInputs[idx].value : 0, 10);
+                        if (!bName || !bQty || bQty <= 0) hasEmpty = true;
+                        totalBatchQty += bQty;
+                    });
+                    if (hasEmpty) {
+                        alert('Pastikan Nomor Batch dan Qty Batch telah diisi dengan lengkap dan benar.');
+                        return;
+                    }
+                    if (totalBatchQty !== qtyVal) {
+                        var diffQty = Math.abs(totalBatchQty - qtyVal);
+                        var ket = totalBatchQty > qtyVal ? 'MELEBIHI' : 'KURANG DARI';
+                        alert('PERHATIAN: Total Qty Batch (' + formatNumberId(totalBatchQty) + ') ' + ket + ' Qty Surat Jalan (' + formatNumberId(qtyVal) + '), selisih ' + formatNumberId(diffQty) + '.\n\nTotal kuantiti batch harus sama persis dengan Qty Surat Jalan sebelum melanjutkan.');
+                        return;
+                    }
+                }
+                setArrivalStep(3);
+            }
+        });
+    }
+
+    if (btnSubmitArrival) {
+        btnSubmitArrival.addEventListener('click', function () {
+            if (arrivalForm) {
+                arrivalForm.submit();
+            }
+        });
+    }
+
+    if (arrivalCheckAllBtn) {
+        arrivalCheckAllBtn.addEventListener('click', function () {
+            document.querySelectorAll('.arrival-sop-check').forEach(function (chk) {
+                chk.checked = true;
+            });
+        });
+    }
+
+    // Dynamic Tambah Batch Lain
+    if (arrivalAddBatchRow && arrivalBatchContainer) {
+        arrivalAddBatchRow.addEventListener('click', function () {
+            var nextIdx = arrivalBatchContainer.querySelectorAll('.arrival-batch-row').length;
+            var rowCount = nextIdx + 1;
+            var div = document.createElement('div');
+            div.className = 'arrival-batch-row grid grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-[#3451A3]/10 border border-[#3451A3]/20 shadow-2xs';
+            div.innerHTML = `
+                <div class="col-span-6 min-w-0">
+                    <label class="arrival-batch-label text-[10px] font-bold uppercase text-[#1E3370] block mb-1">Nomor Batch #${rowCount} *</label>
+                    <input type="text" name="batches[${nextIdx}][batch_no]" placeholder="cth: BATCH-00${rowCount}" required
+                           class="arrival-batch-no w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-slate-900 focus:border-utama focus:outline-none">
+                </div>
+                <div class="col-span-5 min-w-0">
+                    <label class="text-[10px] font-bold uppercase text-[#1E3370] block mb-1">Qty Batch *</label>
+                    <div class="relative">
+                        <input type="number" name="batches[${nextIdx}][total_qty]" min="1" step="1" placeholder="0" required
+                               class="arrival-batch-qty w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 pr-9 text-xs font-mono font-black text-slate-900 focus:border-utama focus:outline-none">
+                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500 arrival-unit-label">${activeArrivalUom}</span>
+                    </div>
+                </div>
+                <div class="col-span-1 flex items-center justify-center pb-1">
+                    <button type="button" class="arrival-remove-batch-btn text-rose-500 hover:text-rose-700 p-1 transition cursor-pointer" title="Hapus Batch">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </div>
+            `;
+            arrivalBatchContainer.appendChild(div);
+
+            var delBtn = div.querySelector('.arrival-remove-batch-btn');
+            if (delBtn) {
+                delBtn.addEventListener('click', function () {
+                    div.remove();
+                    updateRemoveButtons();
+                    calculatePallets();
+                });
+            }
+
+            updateRemoveButtons();
+            calculatePallets();
+        });
+    }
+
+    function updateRemoveButtons() {
+        if (!arrivalBatchContainer) return;
+        var rows = arrivalBatchContainer.querySelectorAll('.arrival-batch-row');
+        rows.forEach(function (r, idx) {
+            var lbl = r.querySelector('.arrival-batch-label');
+            if (lbl) lbl.textContent = rows.length > 1 ? ('Nomor Batch #' + (idx + 1) + ' *') : 'Nomor Batch *';
+            var noInp = r.querySelector('.arrival-batch-no');
+            if (noInp) noInp.name = 'batches[' + idx + '][batch_no]';
+            var qtyInp = r.querySelector('.arrival-batch-qty');
+            if (qtyInp) qtyInp.name = 'batches[' + idx + '][total_qty]';
+
+            var btn = r.querySelector('.arrival-remove-batch-btn');
+            if (btn) {
+                if (rows.length === 1) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-30', 'cursor-not-allowed', 'text-slate-400');
+                    btn.classList.remove('text-rose-500', 'hover:text-rose-700', 'cursor-pointer');
+                } else {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-30', 'cursor-not-allowed', 'text-slate-400');
+                    btn.classList.add('text-rose-500', 'hover:text-rose-700', 'cursor-pointer');
+                }
+            }
+        });
+    }
+
+    if (arrivalBatchContainer) {
+        arrivalBatchContainer.addEventListener('input', function (e) {
+            if (e.target && e.target.classList.contains('arrival-batch-qty')) {
+                calculatePallets();
+            }
+        });
+    }
+
+    if (arrivalDeliveryNoteTotal) {
+        arrivalDeliveryNoteTotal.addEventListener('input', function () {
+            var val = parseInt(this.value || 0, 10);
+            syncBatchQuantitiesFromTotal(val);
+        });
+    }
+
+    if (arrivalCombineResiduals) {
+        arrivalCombineResiduals.addEventListener('change', calculatePallets);
+    }
+
+    // Auto format Nomor Polisi Kendaraan dengan spasi (cth: W9827LN -> W 9827 LN, B1234CD -> B 1234 CD)
+    function formatArrivalVehiclePlate(val) {
+        if (!val) return '';
+        var clean = val.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+        if (!clean) return '';
+        var m = clean.match(/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})(.*)$/);
+        if (m) {
+            var res = m[1] + ' ' + m[2];
+            if (m[3]) res += ' ' + m[3];
+            if (m[4]) res += ' ' + m[4];
+            return res;
+        }
+        var m2 = clean.match(/^([A-Z]{1,2})(\d{1,4})$/);
+        if (m2) {
+            return m2[1] + ' ' + m2[2];
+        }
+        return clean;
+    }
+
+    if (arrivalDeliveryNoteNo) {
+        arrivalDeliveryNoteNo.addEventListener('input', function () {
+            var cursor = this.selectionEnd;
+            this.value = this.value.toUpperCase();
+            this.setSelectionRange(cursor, cursor);
+        });
+        arrivalDeliveryNoteNo.addEventListener('blur', function () {
+            this.value = this.value.trim().toUpperCase();
+        });
+    }
+
+    if (arrivalVehiclePlate) {
+        arrivalVehiclePlate.addEventListener('input', function () {
+            var cursor = this.selectionEnd;
+            var oldLen = this.value.length;
+            var formatted = formatArrivalVehiclePlate(this.value);
+            if (this.value !== formatted) {
+                this.value = formatted;
+                var diff = formatted.length - oldLen;
+                var newPos = Math.max(0, cursor + diff);
+                this.setSelectionRange(newPos, newPos);
+            }
+        });
+
+        arrivalVehiclePlate.addEventListener('blur', function () {
+            this.value = formatArrivalVehiclePlate(this.value);
+        });
+    }
+
+    // =========================================================================
+    // CUSTOM CALENDAR DATE PICKER — TANGGAL KEDATANGAN (Default Hari Ini)
+    // =========================================================================
+    (function initArrivalCdp() {
+        var wrap = document.getElementById('arrival-cdp-wrap');
+        var trigger = document.getElementById('arrival-cdp-trigger');
+        var display = document.getElementById('arrival-cdp-display');
+        var chevron = document.getElementById('arrival-cdp-chevron');
+        var popover = document.getElementById('arrival-cdp-popover');
+        var monthSel = document.getElementById('arrival-cdp-month');
+        var yearSel = document.getElementById('arrival-cdp-year');
+        var prevBtn = document.getElementById('arrival-cdp-prev');
+        var nextBtn = document.getElementById('arrival-cdp-next');
+        var grid = document.getElementById('arrival-cdp-grid');
+        if (!wrap || !trigger || !popover || !grid || !arrivalReceiptDate) return;
+
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+        var viewY, viewM;
+
+        function fmtIso(dt) {
+            return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+        }
+        function fmtDmy(iso) {
+            if (!iso) return 'Pilih tanggal…';
+            var p = iso.split('-');
+            return p.length === 3 ? (p[2] + '/' + p[1] + '/' + p[0]) : iso;
+        }
+        function parseIso(iso) {
+            if (!iso) return null;
+            var p = iso.split('-');
+            if (p.length !== 3) return null;
+            var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+        function setOpen(open) {
+            popover.classList.toggle('hidden', !open);
+            trigger.classList.toggle('border-utama', open);
+            if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : '';
+        }
+        function render(yOpt, mOpt) {
+            var today = new Date();
+            var todayIso = fmtIso(today);
+            if (!arrivalReceiptDate.value) arrivalReceiptDate.value = todayIso;
+            var selDt = parseIso(arrivalReceiptDate.value) || today;
+            if (display) display.textContent = fmtDmy(arrivalReceiptDate.value);
+
+            viewY = (typeof yOpt === 'number') ? yOpt : selDt.getFullYear();
+            viewM = (typeof mOpt === 'number') ? mOpt : selDt.getMonth();
+
+            if (!monthSel.options.length) {
+                months.forEach(function (lbl, idx) {
+                    var o = document.createElement('option');
+                    o.value = String(idx);
+                    o.textContent = lbl;
+                    monthSel.appendChild(o);
+                });
+            }
+            monthSel.value = String(viewM);
+
+            var minY = Math.min(today.getFullYear() - 1, viewY - 1);
+            var maxY = Math.max(today.getFullYear() + 2, viewY + 1);
+            yearSel.innerHTML = '';
+            for (var yy = minY; yy <= maxY; yy++) {
+                var yo = document.createElement('option');
+                yo.value = String(yy);
+                yo.textContent = String(yy);
+                yearSel.appendChild(yo);
+            }
+            yearSel.value = String(viewY);
+
+            var first = new Date(viewY, viewM, 1);
+            var startOff = (first.getDay() + 6) % 7;
+            var daysInM = new Date(viewY, viewM + 1, 0).getDate();
+            var daysPrev = new Date(viewY, viewM, 0).getDate();
+            var cells = Math.ceil((startOff + daysInM) / 7) * 7;
+
+            var html = '';
+            for (var i = 0; i < cells; i++) {
+                var cDt, out = false;
+                if (i < startOff) { cDt = new Date(viewY, viewM - 1, daysPrev - startOff + i + 1); out = true; }
+                else if (i >= startOff + daysInM) { cDt = new Date(viewY, viewM + 1, i - (startOff + daysInM) + 1); out = true; }
+                else { cDt = new Date(viewY, viewM, i - startOff + 1); }
+                var iso = fmtIso(cDt);
+                var isSel = arrivalReceiptDate.value === iso;
+                var isToday = iso === todayIso;
+                var baseCls = 'mx-auto grid h-8 w-8 place-items-center rounded-full text-xs transition cursor-pointer ';
+                if (isSel) baseCls += 'bg-utama font-extrabold shadow-xs';
+                else if (isToday) baseCls += 'border border-utama/50 font-extrabold text-utama hover:bg-utama/10';
+                else if (out) baseCls += 'text-gray-300 font-medium hover:bg-utama/10';
+                else baseCls += 'text-gray-800 font-semibold hover:bg-utama/10 hover:text-utama';
+                var st = isSel ? ' style="color: var(--morph-ink, #ffffff);"' : '';
+                html += '<button type="button" class="arrival-cdp-day ' + baseCls + '" data-iso="' + iso + '"' + st + '>' + cDt.getDate() + '</button>';
+            }
+            grid.innerHTML = html;
+        }
+
+        trigger.addEventListener('click', function () {
+            var willOpen = popover.classList.contains('hidden');
+            if (willOpen) render();
+            setOpen(willOpen);
+        });
+        grid.addEventListener('click', function (e) {
+            var btn = e.target.closest('.arrival-cdp-day');
+            if (!btn || !btn.dataset.iso) return;
+            arrivalReceiptDate.value = btn.dataset.iso;
+            render();
+            setOpen(false);
+        });
+        monthSel.addEventListener('change', function () { render(viewY, parseInt(this.value, 10)); });
+        yearSel.addEventListener('change', function () { render(parseInt(this.value, 10), viewM); });
+        if (prevBtn) prevBtn.addEventListener('click', function () {
+            var m = viewM - 1, y = viewY;
+            if (m < 0) { m = 11; y -= 1; }
+            render(y, m);
+        });
+        if (nextBtn) nextBtn.addEventListener('click', function () {
+            var m = viewM + 1, y = viewY;
+            if (m > 11) { m = 0; y += 1; }
+            render(y, m);
+        });
+
+        window._syncArrivalCdp = function (closeAfter) {
+            render();
+            if (closeAfter) setOpen(false);
+        };
+        render();
+    })();
+
+    // Expose ke global window
+    window.openArrivalWizardModal = openArrivalWizardModal;
+    window.closeArrivalWizardModal = closeArrivalWizardModal;
+})();
+
+function previewArrivalDocName(input, labelId, checkboxId) {
+    var label = document.getElementById(labelId);
+    if (!label) return;
+    var clearBtn = document.getElementById(input.id.replace('_file', '_clear'));
+    if (input.files && input.files[0]) {
+        var f = input.files[0];
+        label.textContent = f.name;
+        label.classList.remove('text-slate-400', 'italic');
+        label.classList.add('text-slate-800', 'font-semibold');
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        if (checkboxId) {
+            var chk = document.getElementById(checkboxId);
+            if (chk) chk.checked = true;
+        }
+    } else {
+        label.textContent = 'Belum ada file';
+        label.classList.add('text-slate-400', 'italic');
+        label.classList.remove('text-slate-800', 'font-semibold');
+        if (clearBtn) clearBtn.classList.add('hidden');
+    }
+}
+
+function clearArrivalDocFile(inputId, labelId, btn) {
+    var input = document.getElementById(inputId);
+    if (input) {
+        input.value = '';
+        previewArrivalDocName(input, labelId);
+    }
+    if (btn) btn.classList.add('hidden');
+}
+</script>

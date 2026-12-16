@@ -1,0 +1,468 @@
+{# Reusable Visual Date Range Picker — Responsif: dropdown di desktop, bottom-sheet di HP #}
+<div class="relative flex-none v-datepicker-container" data-date-range-picker data-placeholder="{{ placeholder|default:'Pilih rentang tanggal' }}">
+    <input type="hidden" name="{{ from_name|default:'from' }}" class="v-drp-from" value="{{ from_val|default:'' }}">
+    <input type="hidden" name="{{ to_name|default:'to' }}" class="v-drp-to" value="{{ to_val|default:'' }}">
+
+    {% if not hide_label %}
+    <label class="text-[11px] font-semibold text-gray-500 block mb-1.5 tracking-wide">{{ label|default:"Pilih Tanggal" }}</label>
+    {% endif %}
+
+    {# Trigger Button — Split Capsule (Kapsul Dua Zona) #}
+    <div class="v-drp-trigger flex items-stretch rounded-full overflow-hidden border cursor-pointer transition-all select-none {% if from_val or to_val %}has-value{% endif %}" style="min-width:196px;background:color-mix(in srgb, var(--utama,#33401A) 5%, #ffffff);border-color:color-mix(in srgb, var(--utama,#33401A) 32%, transparent);box-shadow:0 1px 3px color-mix(in srgb, var(--utama,#33401A) 10%, transparent)">
+        <div class="v-drp-text-zone flex-1 min-w-0 flex items-center gap-1.5 pl-4 pr-2.5 py-2">
+            <span class="v-drp-label flex-1 font-mono text-[13px] text-gray-800 pointer-events-none whitespace-nowrap overflow-hidden text-ellipsis">
+                {% if from_val and to_val %}
+                    {% if from_val == to_val %}{{ from_val }}
+                    {% else %}{{ from_val }} ~ {{ to_val }}{% endif %}
+                {% elif from_val %}{{ from_val }}
+                {% else %}<span class="font-sans text-xs font-medium" style="color:color-mix(in srgb, var(--utama,#33401A) 58%, #64748b)">{{ placeholder|default:"Pilih rentang tanggal" }}</span>{% endif %}
+            </span>
+            {% if from_val or to_val %}
+            <button type="button" class="v-drp-clear w-5 h-5 shrink-0 flex items-center justify-center rounded-full hover:bg-red-50 hover:text-red-500 text-gray-400 transition-colors cursor-pointer" title="Hapus">
+                <svg class="h-3 w-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            {% endif %}
+        </div>
+        <div class="v-drp-icon-zone shrink-0 flex items-center justify-center px-3.5 transition-all" style="background:var(--utama,#33401A);color:var(--morph-ink,#F4F8E9)">
+            <svg class="h-4 w-4 pointer-events-none shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+        </div>
+    </div>
+
+    {# Calendar Popup — desktop: absolute dropdown; mobile: compact floating card via CSS #}
+    <div class="v-drp-popup hidden v-drp-popup-desktop" style="position:absolute;top:calc(100% + 8px);{% if align_left %}left:0{% else %}right:0{% endif %};width:316px;background:#fff;border-radius:20px;box-shadow:0 12px 36px -6px color-mix(in srgb, var(--utama,#B282BF) 22%, rgba(0,0,0,.16));border:1px solid color-mix(in srgb, var(--utama,#B282BF) 24%, rgba(0,0,0,.07));padding:14px 14px 12px;z-index:9999">
+
+        {# Header: Bulan & Tahun + Navigasi + Tombol Tutup HP #}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:6px">
+                <div class="v-drp-pill" style="position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;background:var(--utama,#33401A);color:var(--morph-ink,#F4F8E9);box-shadow:0 2px 6px color-mix(in srgb, var(--utama,#33401A) 28%, transparent)">
+                    <span class="v-drp-month-label" style="font-weight:700;font-size:12.5px;color:var(--morph-ink,#F4F8E9);pointer-events:none;white-space:nowrap">Bulan</span>
+                    <svg style="width:11px;height:11px;color:var(--morph-ink,#F4F8E9);opacity:.85;pointer-events:none;flex-shrink:0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    <select class="v-drp-month-select" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px"></select>
+                </div>
+                <div class="v-drp-pill" style="position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;background:var(--utama,#33401A);color:var(--morph-ink,#F4F8E9);box-shadow:0 2px 6px color-mix(in srgb, var(--utama,#33401A) 28%, transparent)">
+                    <span class="v-drp-year-label" style="font-weight:700;font-size:12.5px;color:var(--morph-ink,#F4F8E9);pointer-events:none;white-space:nowrap">2024</span>
+                    <svg style="width:11px;height:11px;color:var(--morph-ink,#F4F8E9);opacity:.85;pointer-events:none;flex-shrink:0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    <select class="v-drp-year-select" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px"></select>
+                </div>
+            </div>
+            <div style="display:inline-flex;align-items:center;gap:5px">
+                <div style="display:inline-flex;align-items:center;gap:2px;border:none;border-radius:9999px;background:var(--utama,#33401A);padding:2px;box-shadow:0 2px 6px color-mix(in srgb, var(--utama,#33401A) 28%, transparent)">
+                    <button type="button" class="v-drp-prev" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:transparent;border:none;color:var(--morph-ink,#F4F8E9);cursor:pointer;transition:background .15s" title="Bulan Sebelumnya">
+                        <svg style="width:12px;height:12px;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div style="width:1px;height:12px;background:color-mix(in srgb, var(--morph-ink,#F4F8E9) 28%, transparent)"></div>
+                    <button type="button" class="v-drp-next" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:transparent;border:none;color:var(--morph-ink,#F4F8E9);cursor:pointer;transition:background .15s" title="Bulan Berikutnya">
+                        <svg style="width:12px;height:12px;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+                {# Tombol tutup X kecil khusus di mobile #}
+                <button type="button" class="v-drp-mobile-close" style="display:none;width:28px;height:28px;align-items:center;justify-content:center;border-radius:9999px;background:var(--utama,#33401A);border:none;color:var(--morph-ink,#F4F8E9);cursor:pointer;box-shadow:0 2px 6px color-mix(in srgb, var(--utama,#33401A) 28%, transparent);transition:opacity .15s" title="Tutup">
+                    <svg style="width:12px;height:12px;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        {# Weekday labels #}
+        <div class="v-drp-week-header" style="display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px">
+            <span class="v-drp-wday">Min</span><span class="v-drp-wday">Sen</span><span class="v-drp-wday">Sel</span>
+            <span class="v-drp-wday">Rab</span><span class="v-drp-wday">Kam</span><span class="v-drp-wday">Jum</span><span class="v-drp-wday">Sab</span>
+        </div>
+
+        {# Calendar days — grid 7 col fluid #}
+        <div class="v-drp-days" style="display:grid;grid-template-columns:repeat(7,1fr)"></div>
+
+        {# Footer #}
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <button type="button" class="v-drp-btn-today-end" style="font-size:12px;font-weight:600;color:var(--utama,#B282BF);cursor:pointer;background:none;border:none;padding:0;white-space:nowrap">Sampai Hari Ini</button>
+            <div style="display:flex;align-items:center;gap:6px">
+                <button type="button" class="v-drp-btn-clear" style="font-size:12px;font-weight:600;color:#e11d48;cursor:pointer;background:none;border:none;padding:4px 6px">Reset</button>
+                <button type="button" class="v-drp-btn-apply" style="display:inline-flex;align-items:center;gap:4px;background:var(--utama,#33401A);color:var(--morph-ink,#F4F8E9);font-size:12px;font-weight:600;padding:6px 14px;border-radius:9999px;border:none;cursor:pointer;box-shadow:0 2px 6px color-mix(in srgb, var(--utama,#33401A) 28%, transparent)">
+                    <svg style="width:11px;height:11px;pointer-events:none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    Terapkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    /* ---- Inject CSS once ---- */
+    if (!document.getElementById('v-drp-style')) {
+        const s = document.createElement('style');
+        s.id = 'v-drp-style';
+        s.textContent = `
+            /* Trigger hover & active states */
+            .v-drp-trigger:hover, .v-drp-trigger.is-open { border-color:var(--utama,#33401A) !important; box-shadow:0 0 0 3px color-mix(in srgb, var(--utama,#33401A) 15%, transparent) !important; }
+            .v-drp-trigger:hover .v-drp-icon-zone, .v-drp-trigger.is-open .v-drp-icon-zone { filter:brightness(1.08); }
+            .v-drp-trigger.has-value { background:color-mix(in srgb, var(--utama,#33401A) 9%, #ffffff) !important; border-color:color-mix(in srgb, var(--utama,#33401A) 45%, transparent) !important; }
+            /* Day cells */
+            .v-drp-day-cell { position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; height:38px; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+            .v-drp-day-cell:hover .v-drp-day-btn:not(.v-drp-sel) { background:color-mix(in srgb, var(--utama,#B282BF) 14%, transparent); color:var(--utama,#B282BF); border-radius:50%; }
+            .v-drp-day-btn { position:relative; z-index:1; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; pointer-events:none; transition:background .15s; color:#374151; border:none; background:transparent; }
+            .v-drp-sel { background:var(--utama,#33401A) !important; color:var(--morph-ink,#F4F8E9) !important; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,.18); }
+            .v-drp-between { color:#374151; font-weight:500; }
+            .v-drp-today-mark { font-weight:700; text-decoration:underline; text-underline-offset:2px; color:var(--utama,#33401A); }
+            .v-drp-strip { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--utama,#33401A) 12%, transparent); pointer-events:none; }
+            /* Weekday header */
+            .v-drp-wday { text-align:center; font-size:11px; color:#9ca3af; font-weight:600; padding:4px 0; }
+            /* Prev/Next/Close & Month/Year pill hover */
+            .v-drp-prev:hover, .v-drp-next:hover { background:rgba(255,255,255,.18) !important; color:var(--morph-ink,#F4F8E9) !important; }
+            .v-drp-mobile-close:hover, .v-drp-pill:hover { opacity:.9; }
+
+            /* ===== MOBILE: compact floating card ===== */
+            @media (max-width: 639px) {
+                /* Backdrop */
+                .v-drp-backdrop {
+                    position:fixed; inset:0; background:rgba(0,0,0,.4);
+                    z-index:99998; animation:v-drp-fadein .15s ease-out;
+                    touch-action:none;
+                }
+                /* Popup becomes a compact floating card at bottom */
+                .v-drp-popup-desktop:not(.hidden) {
+                    position:fixed !important;
+                    left:50% !important; right:auto !important;
+                    bottom:max(16px, env(safe-area-inset-bottom, 16px)) !important; top:auto !important;
+                    transform:translateX(-50%) !important;
+                    width:calc(100% - 24px) !important;
+                    max-width:320px !important;
+                    border-radius:20px !important;
+                    padding:14px 14px 12px !important;
+                    box-shadow:0 12px 36px rgba(0,0,0,.25) !important;
+                    border:1px solid rgba(0,0,0,.08) !important;
+                    z-index:99999 !important;
+                    max-height:85vh;
+                    overflow-y:auto;
+                    animation:v-drp-popmobile .2s cubic-bezier(.16,1,.3,1);
+                    touch-action:manipulation;
+                }
+                /* Show close button on mobile header */
+                .v-drp-popup-desktop .v-drp-mobile-close { display:inline-flex !important; }
+                /* Trigger: full width on mobile */
+                .v-drp-trigger { min-width:0 !important; width:100%; }
+                /* Compact tap targets */
+                .v-drp-day-cell { height:36px; }
+                .v-drp-day-btn { width:32px; height:32px; font-size:12.5px; }
+            }
+
+            @keyframes v-drp-fadein { from { opacity:0; } to { opacity:1; } }
+            @keyframes v-drp-popmobile { from { opacity:0; transform:translate(-50%, 14px); } to { opacity:1; transform:translate(-50%, 0); } }
+        `;
+        document.head.appendChild(s);
+    }
+
+    function isMobile() {
+        return window.matchMedia ? window.matchMedia('(max-width: 639px)').matches : window.innerWidth < 640;
+    }
+
+    /* ---- Shared backdrop element ---- */
+    let backdrop = null;
+    function getBackdrop() {
+        if (!backdrop) {
+            backdrop = document.createElement('div');
+            backdrop.className = 'v-drp-backdrop';
+            backdrop.style.display = 'none';
+            document.body.appendChild(backdrop);
+        }
+        return backdrop;
+    }
+
+    function showBackdrop(onClose) {
+        const bd = getBackdrop();
+        bd.style.display = 'block';
+        bd._onClose = onClose;
+        bd.onclick = function() { if (bd._onClose) bd._onClose(); };
+    }
+    function hideBackdrop() {
+        const bd = getBackdrop();
+        bd.style.display = 'none';
+        bd._onClose = null;
+    }
+
+    function setupDateRangePickers() {
+        document.querySelectorAll('.v-datepicker-container:not([data-drp-ready="1"])').forEach(function (container) {
+            container.setAttribute('data-drp-ready', '1');
+
+            const fromInput   = container.querySelector('.v-drp-from');
+            const toInput     = container.querySelector('.v-drp-to');
+            const trigger     = container.querySelector('.v-drp-trigger');
+            const label       = container.querySelector('.v-drp-label');
+            const clearBtn    = container.querySelector('.v-drp-clear');
+            const popup       = container.querySelector('.v-drp-popup');
+            const mobileClose = popup ? popup.querySelector('.v-drp-mobile-close') : null;
+            const monthSel    = container.querySelector('.v-drp-month-select');
+            const yearSel     = container.querySelector('.v-drp-year-select');
+            const monthLabel  = container.querySelector('.v-drp-month-label');
+            const yearLabel   = container.querySelector('.v-drp-year-label');
+            const calDays     = container.querySelector('.v-drp-days');
+            const btnTodayEnd = container.querySelector('.v-drp-btn-today-end');
+            const btnReset    = container.querySelector('.v-drp-btn-reset');
+            const btnApply    = container.querySelector('.v-drp-btn-apply');
+            const form        = container.closest('form');
+
+            if (!trigger || !popup || !calDays) return;
+
+            const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+            const parseISO = str => {
+                if (!str) return null;
+                const p = str.split('-');
+                return p.length === 3 ? new Date(+p[0], +p[1]-1, +p[2]) : null;
+            };
+            const toISO = d => {
+                if (!d) return '';
+                return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+            };
+            const toDot = d => {
+                if (!d) return '';
+                return d.getFullYear() + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0');
+            };
+            const sameDay = (a,b) => a && b && a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+
+            let selStart = parseISO(fromInput ? fromInput.value : '');
+            let selEnd   = parseISO(toInput   ? toInput.value   : '');
+            let viewDate = selStart ? new Date(selStart) : new Date();
+
+            /* Build selects */
+            if (monthSel) {
+                monthNames.forEach((n, i) => { const o = document.createElement('option'); o.value=i; o.textContent=n; monthSel.appendChild(o); });
+                monthSel.addEventListener('change', e => { e.stopPropagation(); viewDate.setMonth(+monthSel.value); renderCalendar(); });
+            }
+            if (yearSel) {
+                const cy = new Date().getFullYear();
+                for (let y=2020; y<=Math.max(2032,cy+5); y++) { const o = document.createElement('option'); o.value=y; o.textContent=y; yearSel.appendChild(o); }
+                yearSel.addEventListener('change', e => { e.stopPropagation(); viewDate.setFullYear(+yearSel.value); renderCalendar(); });
+            }
+
+            /* Open / Close popup */
+            function openPopup() {
+                // Tutup popup lain jika ada yang terbuka
+                document.querySelectorAll('.v-drp-trigger.is-open').forEach(t => { if (t !== trigger) t.classList.remove('is-open'); });
+                document.querySelectorAll('.v-drp-popup').forEach(p => {
+                    if (p !== popup) {
+                        p.classList.add('hidden');
+                        if (p._origParent && p.parentNode === document.body) {
+                            p._origParent.appendChild(p);
+                        }
+                    }
+                });
+                hideBackdrop();
+
+                if (isMobile()) {
+                    // Teleportasikan popup ke document.body agar tidak terperangkap transform/stacking context kartu
+                    if (popup.parentNode !== document.body) {
+                        popup._origParent = container;
+                        document.body.appendChild(popup);
+                    }
+                    popup.style.zIndex = '99999';
+                    showBackdrop(closePopup);
+                    document.body.style.overflow = 'hidden';
+                } else {
+                    if (popup._origParent && popup.parentNode !== container) {
+                        container.appendChild(popup);
+                    }
+                    popup.style.zIndex = '9999';
+                }
+
+                trigger.classList.add('is-open');
+                popup.classList.remove('hidden');
+                renderCalendar();
+            }
+
+            function closePopup() {
+                trigger.classList.remove('is-open');
+                popup.classList.add('hidden');
+                hideBackdrop();
+                document.body.style.overflow = '';
+                // Kembalikan ke container asal jika sebelumnya dipindahkan ke body
+                if (popup._origParent && popup.parentNode === document.body) {
+                    popup._origParent.appendChild(popup);
+                }
+            }
+
+            /* Render calendar */
+            function renderCalendar() {
+                const year  = viewDate.getFullYear();
+                const month = viewDate.getMonth();
+                if (monthSel)   monthSel.value = String(month);
+                if (yearSel)    yearSel.value  = String(year);
+                if (monthLabel) monthLabel.textContent = monthNames[month];
+                if (yearLabel)  yearLabel.textContent  = String(year);
+                calDays.innerHTML = '';
+
+                const firstDay  = new Date(year, month, 1).getDay();
+                const totalDays = new Date(year, month+1, 0).getDate();
+                const today     = new Date();
+                const hasRange  = selStart && selEnd && !sameDay(selStart, selEnd);
+
+                for (let i=0; i<firstDay; i++) {
+                    const e = document.createElement('div');
+                    e.className = 'v-drp-day-cell v-drp-empty';
+                    calDays.appendChild(e);
+                }
+
+                for (let d=1; d<=totalDays; d++) {
+                    const cur      = new Date(year, month, d);
+                    const isStart  = selStart && sameDay(cur, selStart);
+                    const isEnd    = selEnd   && sameDay(cur, selEnd);
+                    const isBetween= hasRange && cur > selStart && cur < selEnd;
+                    const isToday  = sameDay(cur, today);
+
+                    const cell = document.createElement('div');
+                    cell.className = 'v-drp-day-cell';
+
+                    if (hasRange) {
+                        const strip = document.createElement('div');
+                        strip.className = 'v-drp-strip';
+                        if (isBetween)    { strip.style.left='0'; strip.style.right='0'; cell.appendChild(strip); }
+                        else if (isStart) { strip.style.left='50%'; strip.style.right='0'; cell.appendChild(strip); }
+                        else if (isEnd)   { strip.style.left='0'; strip.style.right='50%'; cell.appendChild(strip); }
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = d;
+                    btn.className = 'v-drp-day-btn';
+                    if (isStart || isEnd) btn.classList.add('v-drp-sel');
+                    else if (isBetween)   btn.classList.add('v-drp-between');
+                    else if (isToday)     btn.classList.add('v-drp-today-mark');
+
+                    cell.appendChild(btn);
+
+                    cell.addEventListener('click', e => {
+                        e.stopPropagation();
+                        const clicked = new Date(year, month, d);
+                        if (!selStart || (selStart && selEnd)) {
+                            selStart = clicked; selEnd = null;
+                        } else {
+                            if (clicked < selStart)             { selEnd = selStart; selStart = clicked; }
+                            else if (sameDay(clicked, selStart)){ selEnd = clicked; }
+                            else                                { selEnd = clicked; }
+                        }
+                        updateLabel();
+                        renderCalendar();
+                    });
+
+                    calDays.appendChild(cell);
+                }
+            }
+
+            /* Update trigger label */
+            const placeholderText = container.dataset.placeholder || 'Pilih rentang tanggal';
+            function updateLabel() {
+                if (!label) return;
+                if (selStart && selEnd) {
+                    label.textContent = sameDay(selStart, selEnd) ? toDot(selStart) : toDot(selStart) + ' ~ ' + toDot(selEnd);
+                    label.style.color = '#111827'; label.style.fontWeight = '600';
+                    trigger.classList.add('has-value');
+                    if (fromInput) fromInput.value = toISO(selStart);
+                    if (toInput)   toInput.value   = toISO(selEnd);
+                } else if (selStart) {
+                    label.textContent = toDot(selStart) + ' ~ ...';
+                    label.style.color = '#111827'; label.style.fontWeight = '600';
+                    trigger.classList.add('has-value');
+                    if (fromInput) fromInput.value = toISO(selStart);
+                    if (toInput)   toInput.value   = '';
+                } else {
+                    label.innerHTML = '<span style="color:color-mix(in srgb, var(--utama,#33401A) 58%, #64748b);font-family:sans-serif;font-size:12px;font-weight:500">' + placeholderText + '</span>';
+                    trigger.classList.remove('has-value');
+                    if (fromInput) fromInput.value = '';
+                    if (toInput)   toInput.value   = '';
+                }
+            }
+
+            /* Events */
+            popup.addEventListener('click', e => e.stopPropagation());
+
+            if (mobileClose) {
+                mobileClose.addEventListener('click', e => {
+                    e.stopPropagation();
+                    closePopup();
+                });
+            }
+
+            trigger.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (clearBtn && clearBtn.contains(e.target)) return;
+                if (popup.classList.contains('hidden')) openPopup();
+                else closePopup();
+            });
+
+            /* Close on outside click (memeriksa container dan popup agar tidak bentrok saat dipindah ke body) */
+            document.addEventListener('click', e => {
+                if (!container.contains(e.target) && !popup.contains(e.target) && !popup.classList.contains('hidden')) {
+                    closePopup();
+                }
+            });
+
+            /* Responsif saat resize layar atau rotasi HP */
+            window.addEventListener('resize', () => {
+                if (!popup.classList.contains('hidden')) {
+                    if (isMobile()) {
+                        if (popup.parentNode !== document.body) {
+                            popup._origParent = container;
+                            document.body.appendChild(popup);
+                        }
+                        showBackdrop(closePopup);
+                        document.body.style.overflow = 'hidden';
+                    } else {
+                        if (popup._origParent && popup.parentNode !== container) {
+                            container.appendChild(popup);
+                        }
+                        hideBackdrop();
+                        document.body.style.overflow = '';
+                    }
+                }
+            });
+
+            container.querySelector('.v-drp-prev')?.addEventListener('click', e => { e.stopPropagation(); viewDate.setMonth(viewDate.getMonth()-1); renderCalendar(); });
+            container.querySelector('.v-drp-next')?.addEventListener('click', e => { e.stopPropagation(); viewDate.setMonth(viewDate.getMonth()+1); renderCalendar(); });
+
+            if (btnTodayEnd) btnTodayEnd.addEventListener('click', e => {
+                e.stopPropagation();
+                const t = new Date();
+                if (!selStart || selStart > t) selStart = t;
+                selEnd = t;
+                updateLabel(); renderCalendar();
+            });
+
+            if (btnReset) btnReset.addEventListener('click', e => { e.stopPropagation(); closePopup(); });
+
+            const btnPopupClear = popup.querySelector('.v-drp-btn-clear');
+            if (btnPopupClear) btnPopupClear.addEventListener('click', e => {
+                e.stopPropagation();
+                selStart = null; selEnd = null;
+                if (fromInput) fromInput.value = '';
+                if (toInput)   toInput.value   = '';
+                updateLabel(); renderCalendar(); closePopup();
+                if (form) form.submit();
+                else if (fromInput) fromInput.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+
+            if (btnApply) btnApply.addEventListener('click', e => {
+                e.stopPropagation();
+                if (selStart && !selEnd) { selEnd = selStart; updateLabel(); }
+                closePopup();
+                if (form) form.submit();
+                else if (fromInput) fromInput.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+
+            if (clearBtn) clearBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                selStart = null; selEnd = null;
+                if (fromInput) fromInput.value = '';
+                if (toInput)   toInput.value   = '';
+                updateLabel();
+                if (form) form.submit();
+                else if (fromInput) fromInput.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+
+            updateLabel();
+        });
+    }
+
+    setupDateRangePickers();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupDateRangePickers);
+})();
+</script>

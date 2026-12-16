@@ -1,0 +1,696 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Pengambilan Sampling{% endblock %}
+{% block heading %}Pengambilan Sampling{% endblock %}
+
+{% block content %}
+<!-- Top Header & Navigation -->
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+        <span class="text-sm font-bold text-gray-900 dark:text-white">Menunggu Sampling</span>
+        <span class="rounded-full bg-utama/10 px-2.5 py-0.5 text-xs font-extrabold text-utama dark:bg-utama/20">{{ waiting|length }}</span>
+    </div>
+</div>
+
+<!-- Tabel Penerimaan Barang — Siap Sampling -->
+<div class="max-w-5xl">
+    <div class="capsule-card rounded-[28px] border border-[#EC6426]/20 bg-[#FDE3CF]/55 shadow-sm dark:border-gray-800 dark:bg-[#151c2c] p-5 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="capsule-table w-full text-xs border-collapse">
+                <thead class="text-xs">
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3.5 pl-4 font-semibold rounded-l-2xl text-left">Surat Jalan &amp; Barang</th>
+                        <th class="py-3.5 px-3 font-semibold text-left">No. Batch</th>
+                        <th class="py-3.5 px-3 font-semibold text-right">Total Diterima</th>
+                        <th class="py-3.5 px-3 font-semibold text-left">Tanggal</th>
+                        <th class="py-3.5 pr-4 font-semibold rounded-r-2xl text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EC6426]/15 dark:divide-gray-800">
+                {% for r in waiting %}
+                    <tr class="hover:bg-[#FDE3CF]/80 dark:hover:bg-gray-800/50 transition-colors">
+                        <td class="px-5 py-3.5">
+                            <div class="font-mono text-xs font-bold text-utama">{{ r.delivery_note_no|default:r.receipt_no }}</div>
+                            <div class="font-bold text-gray-900 dark:text-gray-100 mt-0.5">{{ r.material.name }}</div>
+                            <div class="text-[11px] text-gray-500">{{ r.supplier.name }}</div>
+                        </td>
+                        <td class="px-4 py-3.5 font-mono text-gray-700 dark:text-gray-300 font-semibold">{{ r.batch_display }}</td>
+                        <td class="px-4 py-3.5 text-right whitespace-nowrap font-extrabold text-gray-900 dark:text-gray-100">
+                            {{ r.total_qty|idnum }} {{ r.material.uom }}
+                        </td>
+                        <td class="px-4 py-3.5 text-gray-500 whitespace-nowrap">{{ r.receipt_date|date:"d/m/Y" }}</td>
+                        <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            {% if user.role in 'qc,kepala,spv' %}
+                            <button type="button" class="btn-open-sampling-modal inline-flex items-center gap-1.5 rounded-full bg-utama px-4 py-1.5 text-xs font-semibold {% if role_dark_text %}text-gray-950 font-bold{% else %}text-white{% endif %} shadow-xs hover:bg-utama/90 active:scale-95 transition cursor-pointer"
+                                    data-receipt-id="{{ r.pk }}" data-receipt-no="{{ r.delivery_note_no|default:r.receipt_no }}" title="Buka Pengambilan Sampel">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                                <span>Ambil Sampel</span>
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-5 py-8 text-center text-xs text-gray-400">
+                            Tidak ada kedatangan barang yang menunggu sampling.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- ========================================================================= -->
+<!-- POP UP PENGAMBILAN SAMPLING (BERSIH, RAPI, LANGSUNG)                      -->
+<!-- ========================================================================= -->
+<div id="modal-sampling" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-sampling-title">
+    <div class="relative mx-auto my-auto flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-[#151c2c] dark:border dark:border-gray-700 animate-fade-in overflow-hidden">
+        
+        <!-- Header Pop Up -->
+        <div class="flex items-start justify-between border-b border-gray-100 bg-gray-50/70 px-5 py-3.5 dark:border-gray-800 dark:bg-gray-800/60">
+            <div class="min-w-0 pr-3">
+                <div class="flex items-center gap-2">
+                    <span id="m-receipt-no" class="hidden font-mono text-xs font-bold text-utama">
+                        {% if receipt %}{{ receipt.delivery_note_no|default:receipt.receipt_no|default:'-' }}{% else %}-{% endif %}
+                    </span>
+                    <span id="m-supplier-name" class="text-xs text-gray-500 font-medium truncate">{{ receipt.supplier.name|default:'-' }}</span>
+                </div>
+                <h2 id="m-material-name" class="mt-1 text-sm font-extrabold text-gray-900 dark:text-white truncate">
+                    {{ receipt.material.name|default:'-' }}
+                </h2>
+                <div class="text-[11px] text-gray-400 mt-0.5">
+                    Kode: <span id="m-material-code">{{ receipt.material.code|default:'-' }}</span> · Total: <b id="m-total-qty" class="text-gray-700 dark:text-gray-200">{{ receipt.total_qty|idnum }} {{ uom }}</b>
+                </div>
+            </div>
+
+            <button type="button" id="btn-close-sampling-modal" class="grid h-8 w-8 place-items-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 transition cursor-pointer" title="Tutup" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Body Pop Up -->
+        <div class="ui-scroll flex-1 overflow-y-auto p-5 space-y-4">
+            
+            <!-- 1. Informasi Batch -->
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5">Informasi Batch:</span>
+                <div id="m-batch-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {% for b in batches %}
+                        <div class="rounded-xl border border-gray-200/80 bg-gray-50/50 p-2.5 dark:border-gray-700 dark:bg-gray-800/60">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-utama font-mono">{{ b.batch_no }}</span>
+                                <span class="text-[11px] text-gray-500 font-semibold">{{ b.boxes }} Muatan</span>
+                            </div>
+                            <div class="mt-1 text-xs text-gray-500 flex justify-between">
+                                <span>Sisa Stok:</span>
+                                <b id="batch-qty-{{ b.batch_no }}" class="font-extrabold text-gray-900 dark:text-gray-100" data-qty="{{ b.qty }}">{{ b.qty|idnum }} {{ uom }}</b>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 2. Input & Scan Barcode Muatan (Sejajar) -->
+            <div class="space-y-1.5">
+                <span class="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                    <svg class="h-4 w-4 text-utama" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+                    <span>Barcode Muatan</span>
+                </span>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="manual-barcode-input" placeholder="Pindai scanner atau ketik barcode muatan..."
+                           class="flex-1 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-[#1a2333] px-3.5 py-2 text-xs font-mono text-gray-900 dark:text-gray-100 placeholder:font-sans placeholder:text-gray-400 focus:outline-none focus:border-utama focus:ring-2 focus:ring-utama/20 shadow-2xs">
+                    <button type="button" class="btn-trigger-scan h-9 pl-1 pr-3.5 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer" title="Scan QR" aria-label="Scan QR">
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"/>
+                                <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01"/>
+                            </svg>
+                        </span>
+                        <span class="tracking-tight">Scan QR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Notifikasi Proteksi Batch (Muncul jika muatan tidak sesuai batch) -->
+            <div id="box-warning-msg" class="hidden rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300 animate-fade-in shadow-xs">
+                <div class="flex items-start gap-2.5">
+                    <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-red-600 text-white text-[11px] font-bold">!</span>
+                    <div class="space-y-0.5">
+                        <b class="font-bold text-red-900 dark:text-red-200">Muatan Tidak Sesuai Batch!</b>
+                        <p id="box-warning-text" class="text-[11.5px] text-red-700 dark:text-red-300">
+                            Muatan yang di-scan memiliki batch yang tidak sesuai dengan dokumen penerimaan ini.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. OTOMATIS MUNCUL SAAT BARCODE DI-SCAN: Detail Muatan & Input Kuantiti -->
+            <div id="box-take-section" class="hidden rounded-xl border-2 border-utama/40 bg-utama/5 p-4 dark:border-utama/50 dark:bg-utama/10 animate-fade-in shadow-xs">
+                <div class="flex items-center justify-between border-b border-utama/20 pb-2 mb-3 dark:border-utama/30">
+                    <span class="text-xs font-bold text-utama flex items-center gap-1.5">
+                        <span class="h-2 w-2 rounded-full bg-utama"></span>
+                        <span>Muatan Terdeteksi</span>
+                    </span>
+                    <button type="button" id="btn-cancel-take" class="text-[11px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer">
+                        ✕ Batal
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-3.5">
+                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-gray-400 block font-bold">BARCODE</span>
+                        <b id="fs-barcode" class="font-mono text-xs text-gray-900 dark:text-gray-100">-</b>
+                    </div>
+                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-gray-400 block font-bold">BATCH</span>
+                        <b id="fs-batch" class="text-xs font-bold text-utama">-</b>
+                    </div>
+                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-utama block font-bold">SISA STOK</span>
+                        <b id="fs-qty" class="text-xs font-extrabold text-utama">-</b>
+                    </div>
+                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-gray-400 block font-bold">PALET</span>
+                        <b id="fs-pallet" class="text-xs text-gray-700 dark:text-gray-200">-</b>
+                    </div>
+                </div>
+
+                <!-- Input Kuantiti Pengambilan Sampel & Tombol Ambil -->
+                <div class="flex items-center justify-between gap-3 pt-1">
+                    <div class="flex items-center gap-2">
+                        <label for="fs-take-qty" class="text-xs font-bold text-gray-800 dark:text-gray-200">Kuantiti Sampel:</label>
+                        <div class="ui-stepper">
+                            <button type="button" class="stepper-minus" aria-label="Kurang">−</button>
+                            <input id="fs-take-qty" type="number" min="1" value="1"
+                                   class="stepper-input w-20 text-xs font-bold text-utama">
+                            <button type="button" class="stepper-plus" aria-label="Tambah">+</button>
+                        </div>
+                        <span class="text-xs font-bold text-gray-600 dark:text-gray-400 m-uom">{{ uom }}</span>
+                    </div>
+
+                    <button type="button" id="fs-btn-take" class="inline-flex items-center gap-1.5 rounded-xl bg-utama px-4 py-2 text-xs font-bold {% if role_dark_text %}text-gray-950{% else %}text-white{% endif %} shadow-md hover:bg-utama/90 active:scale-95 transition cursor-pointer">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        <span>Ambil Sampel</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. Notifikasi Sampel Selesai Diambil -->
+            <div id="card-sampling-done" class="{% if not total_sampled %}hidden{% endif %} rounded-xl border border-utama/30 bg-utama/10 p-3 dark:border-utama/40 dark:bg-utama/15">
+                <div class="flex items-center gap-2">
+                    <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-utama {% if role_dark_text %}text-gray-950 font-bold{% else %}text-white{% endif %} text-[10px]">✓</span>
+                    <div class="text-xs text-gray-900 dark:text-gray-100">
+                        Sampel diambil: <b id="label-sampled-qty" class="font-extrabold text-utama">{{ total_sampled|idnum }} {{ uom }}</b>. Sisa stok muatan &amp; batch otomatis dipotong.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<!-- Input Tersembunyi untuk Menerima Scan Barcode Gun Fisik -->
+<input id="hidden-scanner-gun" type="text" autocomplete="off" class="sr-only" aria-hidden="true">
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    let currentReceiptId = {{ receipt.pk|default:0 }};
+    let currentReceiptNo = "{% if receipt %}{{ receipt.delivery_note_no|default:receipt.receipt_no|default:'' }}{% endif %}";
+    let currentBatches = [{% for b in batches %}"{{ b.batch_no }}",{% endfor %}];
+    let uom = "{{ uom|default:'Pcs' }}";
+    let totalSampledCount = {{ total_sampled|default:0 }};
+    let hasSampledDuringSession = false;
+    let loadedBox = null;
+
+    const modal = document.getElementById('modal-sampling');
+    if (modal && modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+    const btnCloseTop = document.getElementById('btn-close-sampling-modal');
+    const btnCloseBottom = document.getElementById('btn-close-sampling-modal-bottom');
+
+    const mReceiptNo = document.getElementById('m-receipt-no');
+    const mMaterialName = document.getElementById('m-material-name');
+    const mMaterialCode = document.getElementById('m-material-code');
+    const mSupplierName = document.getElementById('m-supplier-name');
+    const mTotalQty = document.getElementById('m-total-qty');
+    const mBatchList = document.getElementById('m-batch-list');
+
+    const manualInput = document.getElementById('manual-barcode-input');
+
+    const boxWarningMsg = document.getElementById('box-warning-msg');
+    const boxWarningText = document.getElementById('box-warning-text');
+
+    const boxTakeSection = document.getElementById('box-take-section');
+    const btnCancelTake = document.getElementById('btn-cancel-take');
+    const fsBarcode = document.getElementById('fs-barcode');
+    const fsBatch = document.getElementById('fs-batch');
+    const fsQty = document.getElementById('fs-qty');
+    const fsPallet = document.getElementById('fs-pallet');
+    const fsTakeQty = document.getElementById('fs-take-qty');
+    const fsBtnTake = document.getElementById('fs-btn-take');
+
+    const cardDone = document.getElementById('card-sampling-done');
+    const labelSampled = document.getElementById('label-sampled-qty');
+
+    function showWarning(msg) {
+        if (boxWarningText) boxWarningText.textContent = msg;
+        if (boxWarningMsg) boxWarningMsg.classList.remove('hidden');
+        if (boxTakeSection) boxTakeSection.classList.add('hidden');
+        loadedBox = null;
+    }
+
+    function hideWarning() {
+        if (boxWarningMsg) boxWarningMsg.classList.add('hidden');
+    }
+
+    function openModal() {
+        if (!modal) return;
+        modal.classList.replace('hidden', 'flex');
+        document.body.classList.add('overflow-hidden');
+        resetBoxSelection();
+        if (manualInput) {
+            setTimeout(() => manualInput.focus(), 200);
+        }
+    }
+
+    function closeModal() {
+        if (!modal) return;
+        modal.classList.replace('flex', 'hidden');
+        document.body.classList.remove('overflow-hidden');
+        resetBoxSelection();
+        // Bila sampel telah diambil saat modal dibuka, reload halaman agar antrean terupdate
+        if (hasSampledDuringSession) {
+            window.location.href = "{% url 'qc.sample.form' %}";
+        }
+    }
+
+    function resetBoxSelection() {
+        loadedBox = null;
+        hideWarning();
+        if (boxTakeSection) boxTakeSection.classList.add('hidden');
+        if (manualInput) manualInput.value = '';
+    }
+
+    if (btnCloseTop) btnCloseTop.onclick = closeModal;
+    if (btnCloseBottom) btnCloseBottom.onclick = closeModal;
+    if (btnCancelTake) btnCancelTake.onclick = resetBoxSelection;
+    if (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeModal();
+        });
+    }
+
+    // Tombol Escape menutup pop up
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+            closeModal();
+        }
+    });
+
+    // Klik "Ambil Sampel" di tabel -> Buka Pop Up
+    document.querySelectorAll('.btn-open-sampling-modal').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const rId = parseInt(this.dataset.receiptId, 10);
+            if (!rId) return;
+
+            if (rId === currentReceiptId && currentReceiptId !== 0) {
+                openModal();
+                return;
+            }
+
+            try {
+                const res = await fetch('/qc/sampel/baru/' + rId + '?format=json', {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    currentReceiptId = data.receipt.id;
+                    currentReceiptNo = data.receipt.delivery_note_no || data.receipt.receipt_no;
+                    currentBatches = (data.batches || []).map(b => b.batch_no);
+                    uom = data.receipt.uom || 'Pcs';
+                    totalSampledCount = data.total_sampled || 0;
+
+                    mReceiptNo.textContent = data.receipt.delivery_note_no || data.receipt.receipt_no;
+                    mMaterialName.textContent = data.receipt.material_name;
+                    mMaterialCode.textContent = data.receipt.material_code;
+                    mSupplierName.textContent = data.receipt.supplier_name;
+                    mTotalQty.textContent = (data.receipt.total_qty || 0).toLocaleString('id-ID') + ' ' + uom;
+                    document.querySelectorAll('.m-uom').forEach(el => el.textContent = uom);
+
+                    // Update informasi batch
+                    mBatchList.innerHTML = '';
+                    (data.batches || []).forEach(b => {
+                        const div = document.createElement('div');
+                        div.className = 'rounded-xl border border-gray-200/80 bg-gray-50/50 p-2.5 dark:border-gray-700 dark:bg-gray-800/60';
+                        div.innerHTML = `
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-utama font-mono">${b.batch_no}</span>
+                                <span class="text-[11px] text-gray-500 font-semibold">${b.boxes} Muatan</span>
+                            </div>
+                            <div class="mt-1 text-xs text-gray-500 flex justify-between">
+                                <span>Sisa Stok:</span>
+                                <b id="batch-qty-${b.batch_no}" class="font-extrabold text-gray-900 dark:text-gray-100" data-qty="${b.qty}">${(b.qty || 0).toLocaleString('id-ID')} ${uom}</b>
+                            </div>
+                        `;
+                        mBatchList.appendChild(div);
+                    });
+
+                    // Update banner sampel jika ada
+                    if (totalSampledCount > 0 && cardDone) {
+                        cardDone.classList.remove('hidden');
+                        if (labelSampled) labelSampled.textContent = totalSampledCount.toLocaleString('id-ID') + ' ' + uom;
+                    } else if (cardDone) {
+                        cardDone.classList.add('hidden');
+                    }
+
+                    openModal();
+                } else {
+                    alert(data.message || 'Gagal memuat dokumen penerimaan.');
+                }
+            } catch (e) {
+                alert('Gagal menghubungi server.');
+            }
+        });
+    });
+
+    // Pemicu Scan Kamera
+    document.querySelectorAll('.btn-trigger-scan').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (typeof window.openScanner === 'function') {
+                window.openScanner(function (scannedCode) {
+                    if (scannedCode) {
+                        lookupBox(scannedCode.trim());
+                    }
+                });
+            } else {
+                alert('Modul kamera scanner sedang dimuat. Silakan gunakan scanner fisik atau ketik barcode.');
+            }
+        });
+    });
+
+    // Input Barcode Manual
+    if (manualInput) {
+        manualInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const val = manualInput.value.trim();
+                if (val) lookupBox(val);
+            }
+        });
+    }
+
+    // Cari Muatan Box berdasarkan Barcode
+    async function lookupBox(code) {
+        code = (code || '').trim();
+        if (!code) return;
+
+        hideWarning();
+
+        try {
+            const res = await fetch('/lookup/box?code=' + encodeURIComponent(code), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
+            const data = await res.json();
+            if (!data.ok) {
+                const msg = data.message || ('Muatan ' + code + ' tidak terdaftar.');
+                showWarning(msg);
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'danger', title: 'Muatan Tidak Terdaftar', text: msg });
+                }
+                return;
+            }
+
+            // 1. PROTEKSI DOKUMEN PENERIMAAN: Muatan harus berasal dari dokumen penerimaan yang sedang dibuka
+            const currentDocNo = (currentReceiptNo || '').trim();
+            const boxDocNo = (data.delivery_note_no || data.receipt_no || '').trim();
+            const boxRawDocNo = (data.raw_receipt_no || '').trim();
+            const boxDocId = data.receipt_id ? parseInt(data.receipt_id, 10) : null;
+            const curDocId = currentReceiptId ? parseInt(currentReceiptId, 10) : null;
+
+            let isWrongDocument = false;
+            if (boxDocId && curDocId) {
+                // Kecocokan ID database (akurasi pasti)
+                isWrongDocument = (boxDocId !== curDocId);
+            } else if (currentDocNo) {
+                // Fallback pencocokan nomor dokumen (Surat Jalan atau nomor penerimaan)
+                const curUpper = currentDocNo.toUpperCase();
+                const matchSJ = boxDocNo && boxDocNo.toUpperCase() === curUpper;
+                const matchRaw = boxRawDocNo && boxRawDocNo.toUpperCase() === curUpper;
+                isWrongDocument = !(matchSJ || matchRaw);
+            }
+
+            if (isWrongDocument) {
+                const displayBoxDoc = boxDocNo || (boxDocId ? 'ID ' + boxDocId : 'Lain');
+                const displayCurDoc = currentDocNo || (curDocId ? 'ID ' + curDocId : '-');
+                const msg = `Proteksi Dokumen: Muatan ${data.barcode} (Batch: ${data.batch_no || '-'}) berasal dari Surat Jalan "${displayBoxDoc}", BUKAN dokumen penerimaan ini (Surat Jalan "${displayCurDoc}")!`;
+                showWarning(msg);
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'danger', title: 'Muatan Tidak Sesuai Dokumen!', text: msg });
+                }
+                if (manualInput) {
+                    manualInput.select();
+                }
+                return;
+            }
+
+            // 2. PROTEKSI BATCH: Batch muatan harus cocok dengan salah satu batch pada dokumen penerimaan ini
+            function extractSubBatches(batchStr) {
+                if (!batchStr) return [];
+                const parts = String(batchStr).split(/[+,;/]/);
+                const result = [];
+                for (let p of parts) {
+                    const clean = p.replace(/\s*\([\d,.]+\s*\w*\)/g, '').trim().toUpperCase();
+                    if (clean) result.push(clean);
+                }
+                return result;
+            }
+
+            const normBatches = (currentBatches || []).map(b => String(b || '').trim().toUpperCase());
+            const boxBatch = String(data.batch_no || '').trim().toUpperCase();
+            const subBatches = extractSubBatches(boxBatch);
+
+            // Valid jika:
+            // a. Muatan memang berasal dari dokumen penerimaan ini (boxDocId === curDocId)
+            // b. Batch muatan persis sama dengan salah satu batch dokumen
+            // c. Salah satu sub-batch dari muatan campuran ada dalam daftar batch dokumen
+            const isFromCurrentDoc = Boolean(boxDocId && curDocId && boxDocId === curDocId);
+            const isBatchMatch = (
+                normBatches.length === 0 ||
+                normBatches.includes(boxBatch) ||
+                (subBatches.length > 0 && subBatches.some(sb => normBatches.includes(sb))) ||
+                isFromCurrentDoc
+            );
+
+            if (!isBatchMatch) {
+                const displayCurDoc = currentDocNo || (curDocId ? 'ID ' + curDocId : '-');
+                const validList = currentBatches.join(', ');
+                const msg = `Proteksi Batch: Muatan ${data.barcode} memiliki Batch "${data.batch_no || '-'}", tidak cocok dengan batch dokumen ${displayCurDoc} (${validList})!`;
+                showWarning(msg);
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'danger', title: 'Muatan Tidak Sesuai Batch!', text: msg });
+                }
+                if (manualInput) {
+                    manualInput.select();
+                }
+                return;
+            }
+
+            // 3. PROTEKSI STATUS / STOK 0:
+            if (data.status === 'habis' || (data.raw_qty || 0) <= 0) {
+                const msg = `Muatan ${data.barcode} sudah habis (stok 0).`;
+                showWarning(msg);
+                if (window.WMS && WMS.toast) {
+                    WMS.toast({ mode: 'corner', level: 'danger', title: msg });
+                }
+                return;
+            }
+
+            // Lolos semua proteksi
+            hideWarning();
+            showTakeQuantitySection(data);
+        } catch (e) {
+            showWarning('Gagal menghubungi server untuk memvalidasi muatan.');
+        }
+    }
+
+    // Otomatis Munculkan Bagian Kuantiti Pengambilan Sampel
+    function showTakeQuantitySection(data) {
+        loadedBox = data;
+        fsBarcode.textContent = data.barcode;
+        fsBatch.textContent = data.batch_no || '-';
+        fsQty.textContent = (data.raw_qty || 0).toLocaleString('id-ID') + ' ' + (data.uom || uom);
+        fsPallet.textContent = data.pallet_barcode ? 'Palet ' + data.pallet_barcode : 'Tanpa Palet';
+        fsTakeQty.value = 1;
+        fsTakeQty.max = data.raw_qty || 999999;
+
+        if (boxTakeSection) {
+            boxTakeSection.classList.remove('hidden');
+        }
+        if (fsTakeQty) {
+            setTimeout(() => {
+                fsTakeQty.focus();
+                fsTakeQty.select();
+            }, 100);
+        }
+    }
+
+    if (fsTakeQty) {
+        fsTakeQty.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (fsBtnTake) fsBtnTake.click();
+            }
+        });
+    }
+
+    // Tombol Konfirmasi Ambil Sampel -> Stok Otomatis Berkurang
+    if (fsBtnTake) {
+        fsBtnTake.addEventListener('click', async function () {
+            if (!loadedBox) return;
+            const takeVal = parseInt(fsTakeQty.value, 10) || 0;
+            if (takeVal <= 0) {
+                alert('Jumlah kuantiti sampel yang diambil harus lebih dari 0.');
+                fsTakeQty.focus();
+                return;
+            }
+
+            fsBtnTake.disabled = true;
+            fsBtnTake.classList.add('opacity-75');
+            const originalBtnHtml = fsBtnTake.innerHTML;
+            fsBtnTake.innerHTML = `
+                <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <span>Mengambil...</span>
+            `;
+
+            try {
+                const csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
+                const res = await fetch('{% url "qc.sample.take" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRFToken': csrfToken,
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ barcode: loadedBox.barcode, qty: takeVal, receipt_id: currentReceiptId, expected_batch: loadedBox.batch_no })
+                });
+                const result = await res.json();
+                if (result.ok) {
+                    hasSampledDuringSession = true;
+                    if (window.WMS && WMS.toast) {
+                        WMS.toast({ mode: 'corner', level: 'ok', title: result.message });
+                    }
+
+                    // Update sisa stok setiap kartu batch (bila muatan berisi 2 batch, kurangi dua-duanya)
+                    if (result.batches_deducted && result.batches_deducted.length > 0) {
+                        result.batches_deducted.forEach(b => {
+                            updateBatchCardStock(b.batch_no, b.deducted);
+                        });
+                    } else {
+                        updateBatchCardStock(result.batch_no, takeVal);
+                    }
+
+                    // Update banner total sampel
+                    totalSampledCount += (result.taken_qty || takeVal);
+                    if (cardDone) cardDone.classList.remove('hidden');
+                    if (labelSampled) labelSampled.textContent = totalSampledCount.toLocaleString('id-ID') + ' ' + uom;
+
+                    // Tutup popup pengambilan sampel otomatis seketika
+                    if (modal) {
+                        modal.classList.replace('flex', 'hidden');
+                        document.body.classList.remove('overflow-hidden');
+                    }
+                    resetBoxSelection();
+
+                    // Refresh kembali ke antrean sampling agar popup tidak muncul kembali dan tabel terupdate
+                    setTimeout(() => {
+                        window.location.href = "{% url 'qc.sample.form' %}";
+                    }, 400);
+                } else {
+                    if (window.WMS && WMS.toast) {
+                        WMS.toast({ mode: 'corner', level: 'danger', title: result.message });
+                    } else {
+                        alert(result.message || 'Gagal mengambil sampel.');
+                    }
+                    fsTakeQty.focus();
+                }
+            } catch (e) {
+                alert('Terjadi kesalahan saat memproses pengambilan sampel.');
+            } finally {
+                fsBtnTake.disabled = false;
+                fsBtnTake.classList.remove('opacity-75');
+                fsBtnTake.innerHTML = originalBtnHtml;
+            }
+        });
+    }
+
+    function updateBatchCardStock(batchNo, deductedQty) {
+        let batchEl = document.getElementById('batch-qty-' + batchNo);
+        if (!batchEl) {
+            const parts = String(batchNo || '').split(/[+,;/]/);
+            for (let p of parts) {
+                const clean = p.replace(/\s*\([\d,.]+\s*\w*\)/g, '').trim();
+                const el = document.getElementById('batch-qty-' + clean);
+                if (el) {
+                    const currentQty = parseInt(el.dataset.qty, 10) || 0;
+                    const updatedQty = Math.max(0, currentQty - deductedQty);
+                    el.dataset.qty = updatedQty;
+                    el.textContent = updatedQty.toLocaleString('id-ID') + ' ' + uom;
+                }
+            }
+            return;
+        }
+        const currentQty = parseInt(batchEl.dataset.qty, 10) || 0;
+        const updatedQty = Math.max(0, currentQty - deductedQty);
+        batchEl.dataset.qty = updatedQty;
+        batchEl.textContent = updatedQty.toLocaleString('id-ID') + ' ' + uom;
+    }
+
+    // Listener global Barcode Scanner Gun fisik
+    let barcodeBuffer = '';
+    let lastKeyTime = Date.now();
+    window.addEventListener('keydown', function (e) {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+        const currentTime = Date.now();
+        if (currentTime - lastKeyTime > 150) {
+            barcodeBuffer = '';
+        }
+        lastKeyTime = currentTime;
+
+        if (e.key === 'Enter') {
+            if (barcodeBuffer.length >= 3) {
+                if (modal && modal.classList.contains('hidden')) {
+                    openModal();
+                }
+                lookupBox(barcodeBuffer);
+                barcodeBuffer = '';
+            }
+        } else if (e.key.length === 1) {
+            barcodeBuffer += e.key;
+        }
+    });
+
+    // Otomatis buka pop up jika halaman dibuka dengan parameter atau URL spesifik
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('popup') === '1' || window.location.pathname.includes('/qc/sampel/baru/')) {
+        if (currentReceiptId) {
+            openModal();
+        }
+    }
+
+})();
+</script>
+{% endblock %}
