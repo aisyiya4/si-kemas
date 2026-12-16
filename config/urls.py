@@ -15,7 +15,7 @@ urlpatterns = [
     path("dashboard-demo/", include("dashboard.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
-if settings.DEBUG:
+if settings.DEBUG and "django_browser_reload" in settings.INSTALLED_APPS:
     urlpatterns += [path("__reload__/", include("django_browser_reload.urls"))]
 
 handler403 = "core.views.error_403"

@@ -1,3 +1,4 @@
+import importlib.util
 import os
 from pathlib import Path
 
@@ -58,7 +59,7 @@ MIDDLEWARE = [
     "core.middleware.AbortMiddleware",
 ]
 
-if DEBUG:
+if DEBUG and importlib.util.find_spec("django_browser_reload") is not None:
     INSTALLED_APPS.append("django_browser_reload")
     MIDDLEWARE.append("django_browser_reload.middleware.BrowserReloadMiddleware")
 
