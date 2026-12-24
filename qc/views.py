@@ -110,7 +110,7 @@ def queue(request, default_tab=""):
     active_tab = request.GET.get("tab") or default_tab or ""
 
     is_history_page = True
-    heading = "Dokumen Serah Terima & Sampling"
+    heading = "Serah Terima Sampel Menunggu" if active_tab == "menunggu" else "Dokumen Serah Terima & Sampling"
 
     # 2. Serah Terima Sampel
     qs = SampleHandover.objects.select_related("receipt__material", "receipt__supplier")
@@ -252,11 +252,14 @@ def queue(request, default_tab=""):
                 "has_returned": h.receipt_id in approved_return_receipt_ids,
             })
     unified_items.sort(key=lambda x: x["created_at"], reverse=True)
-    total_records = len(unified_items)
     if active_tab == "menunggu":
-        shown_items = [item for item in unified_items if item["has_pending_return"]]
+        shown_items = [
+            item for item in unified_items
+            if item["has_pending_return"] or (item["handover"] and item["handover"].status == "dikirim")
+        ]
     else:
         shown_items = unified_items
+    total_records = len(shown_items)
     unified_page = Paginator(shown_items, 20).get_page(request.GET.get("page"))
 
     # Format ekspor data
@@ -300,7 +303,7 @@ def queue(request, default_tab=""):
         "q": q,
         "date_from": date_from,
         "date_to": date_to,
-        "is_filtered": bool(q or date_from or date_to),
+        "is_filtered": bool(q or date_from or date_to or active_tab == "menunggu"),
         "pending_samples": pending_samples,
         "pending_returns": pending_returns,
         "ready_samples": ready_samples,

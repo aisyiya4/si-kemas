@@ -158,7 +158,7 @@
     <div class="grid grid-cols-3 gap-2.5 sm:gap-4 md:gap-6">
 
         {# KARTU 1 — GOLDEN YELLOW (#F8A91F utama, TEKS DARK CHESTNUT #632713): ANTREAN INSPEKSI QC #}
-        <a href="{% url 'qc.queue' %}" class="qc-cutout-card qc-stagger qc-d1 text-[#632713]" style="background-color: #F8A91F;">
+        <a href="{% url 'qc.sample.form' %}" class="qc-cutout-card qc-stagger qc-d1 text-[#632713]" style="background-color: #F8A91F;">
             <div>
                 {% icon "clipboard-check" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#632713]" %}
                 <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#632713]">
@@ -179,7 +179,7 @@
         </a>
 
         {# KARTU 2 — BURNT ORANGE (#EC6426 aksen, TEKS APRICOT CREAM #FDE3CF): SERAH TERIMA SAMPEL #}
-        <a href="{% url 'qc.samples' %}" class="qc-cutout-card qc-stagger qc-d2 text-[#FDE3CF]" style="background-color: #EC6426;">
+        <a href="{% url 'qc.samples' %}?tab=menunggu" class="qc-cutout-card qc-stagger qc-d2 text-[#FDE3CF]" style="background-color: #EC6426;">
             <div>
                 {% icon "box" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#FDE3CF]" %}
                 <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#FDE3CF]">
