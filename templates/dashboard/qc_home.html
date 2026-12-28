@@ -6,221 +6,411 @@
 
 {% block head %}
 <style>
-:root {
-    --qc-canvas: #efeff1;
-}
-.dark {
-    --qc-canvas: #0f172a;
+/* ===== 3-CARD HORIZONTAL EXPANDING ACCORDION (QC HOME) ===== */
+.qc-acc-row {
+    display: flex;
+    flex-direction: row;
+    gap: 0.9rem;
+    align-items: stretch;
 }
 
-/* Kartu Cutout dengan lekukan sudut kanan bawah (inverted corner) */
-.qc-cutout-card {
+.qc-acc-card {
     position: relative;
-    border-radius: 1.5rem;
-    padding: 1.35rem 1.35rem 4.25rem 1.35rem;
-    min-height: 210px;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 235px;
+    border-radius: 1.75rem;
+    padding: 1.45rem;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 1.15rem;
+    overflow: hidden;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        flex-grow 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.4s ease;
+    will-change: flex-grow;
+}
+
+.qc-acc-card.is-active {
+    flex-grow: 2.35;
+    box-shadow: 0 22px 42px -20px rgba(99, 39, 19, 0.32);
+}
+
+/* Soft decorative bokeh circles like reference */
+.qc-acc-card::before,
+.qc-acc-card::after {
+    content: "";
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qc-acc-card::before {
+    width: 120px;
+    height: 120px;
+    right: -24px;
+    bottom: -24px;
+    background: rgba(255, 255, 255, 0.14);
+}
+.qc-acc-card::after {
+    width: 72px;
+    height: 72px;
+    left: 28%;
+    bottom: 18px;
+    background: rgba(255, 255, 255, 0.1);
+}
+.qc-acc-card.is-active::before {
+    opacity: 0.4;
+    transform: scale(1.15);
+}
+
+/* Kolom kiri: Judul, deskripsi (muncul saat aktif), & footer CTA */
+.qc-acc-left {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 0%;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    text-decoration: none;
-    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease;
+}
+
+.qc-acc-desc {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transform: translateY(6px);
+    transition:
+        max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.35s ease,
+        transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-top 0.35s ease;
+    margin-top: 0;
+}
+.qc-acc-card.is-active .qc-acc-desc {
+    max-height: 90px;
+    opacity: 1;
+    transform: translateY(0);
+    margin-top: 0.65rem;
+}
+
+/* Angka ringkas saat kartu mengecil (collapsed) */
+.qc-acc-mini-stat {
+    opacity: 1;
+    max-height: 60px;
+    margin-top: 0.75rem;
+    transition: opacity 0.25s ease, max-height 0.35s ease, margin-top 0.35s ease;
+}
+.qc-acc-card.is-active .qc-acc-mini-stat {
+    opacity: 0;
+    max-height: 0;
+    margin-top: 0;
     overflow: hidden;
 }
-.qc-cutout-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 18px 32px -16px rgba(15, 23, 42, 0.24);
-}
 
-/* Ruang lekukan (notch) pojok kanan bawah */
-.qc-notch {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 4.35rem;
-    height: 4.35rem;
-    background: var(--qc-canvas);
-    border-top-left-radius: 1.75rem;
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    padding: 0.3rem;
+/* Panel kanan: Visual KPI card yang muncul halus saat aktif */
+.qc-acc-visual {
+    position: relative;
     z-index: 2;
+    flex: 0 0 0px;
+    width: 0;
+    opacity: 0;
+    transform: translateX(18px) scale(0.96);
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    transition:
+        flex-basis 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.38s ease 0.08s,
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qc-acc-card.is-active .qc-acc-visual {
+    flex: 0 0 46%;
+    width: 46%;
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    pointer-events: auto;
 }
 
-/* Kurva cekung halus di atas & kiri notch */
-.qc-notch::before {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: -1.35rem;
-    width: 1.35rem;
-    height: 1.35rem;
-    background: transparent;
-    border-bottom-right-radius: 1.35rem;
-    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--qc-canvas);
-    pointer-events: none;
-}
-.qc-notch::after {
-    content: "";
-    position: absolute;
-    left: -1.35rem;
-    bottom: 0;
-    width: 1.35rem;
-    height: 1.35rem;
-    background: transparent;
-    border-bottom-right-radius: 1.35rem;
-    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--qc-canvas);
-    pointer-events: none;
-}
-
-/* Tombol lingkaran panah ↗ di dalam lekukan */
-.qc-arrow-btn {
-    width: 3.4rem;
-    height: 3.4rem;
+/* Tombol panah bulat bawah */
+.qc-acc-arrow {
+    width: 2.35rem;
+    height: 2.35rem;
     border-radius: 9999px;
-    border: 1.5px solid #9ca3af;
-    background: var(--qc-canvas);
-    color: #111827;
     display: grid;
     place-items: center;
-    transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    flex-shrink: 0;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
 }
-.qc-cutout-card:hover .qc-arrow-btn {
-    background: #111827;
-    border-color: #111827;
-    color: #ffffff;
+.qc-acc-card.is-active .qc-acc-arrow svg {
+    transform: rotate(45deg);
 }
-.qc-cutout-card:hover .qc-arrow-btn svg {
-    transform: translate(2px, -2px);
-}
-.qc-arrow-btn svg {
-    width: 1.35rem;
-    height: 1.35rem;
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+.qc-acc-arrow svg {
+    width: 1rem;
+    height: 1rem;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Skala ringkas 1x3 di layar HP agar ketiga kartu muat sejajar tanpa scroll panjang */
+/* Responsif HP: tampil ringkas 1x3 sejajar (tidak menumpuk memanjang ke bawah) */
 @media (max-width: 767px) {
-    .qc-cutout-card {
-        border-radius: 1.15rem;
-        padding: 0.75rem 0.65rem 2.9rem 0.75rem;
-        min-height: 152px;
+    .qc-acc-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.55rem;
     }
-    .qc-notch {
-        width: 2.75rem;
-        height: 2.75rem;
-        border-top-left-radius: 1.15rem;
-        padding: 0.2rem;
+    .qc-acc-card,
+    .qc-acc-card.is-active {
+        flex: none !important;
+        min-height: 148px;
+        padding: 0.85rem 0.75rem;
+        border-radius: 1.2rem;
+        flex-direction: column;
+        gap: 0;
+        box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.2);
     }
-    .qc-notch::before {
-        top: -0.9rem;
-        width: 0.9rem;
-        height: 0.9rem;
-        border-bottom-right-radius: 0.9rem;
-        box-shadow: 0.3rem 0.3rem 0 0.3rem var(--qc-canvas);
+    .qc-acc-card::after {
+        display: none;
     }
-    .qc-notch::after {
-        left: -0.9rem;
-        width: 0.9rem;
-        height: 0.9rem;
-        border-bottom-right-radius: 0.9rem;
-        box-shadow: 0.3rem 0.3rem 0 0.3rem var(--qc-canvas);
+    .qc-acc-card .qc-acc-desc,
+    .qc-acc-card.is-active .qc-acc-desc,
+    .qc-acc-visual,
+    .qc-acc-card.is-active .qc-acc-visual {
+        display: none !important;
     }
-    .qc-arrow-btn {
-        width: 2.15rem;
-        height: 2.15rem;
+    .qc-acc-card .qc-acc-mini-stat,
+    .qc-acc-card.is-active .qc-acc-mini-stat {
+        opacity: 1 !important;
+        max-height: 60px !important;
+        margin-top: 0.45rem !important;
+        overflow: visible !important;
+        flex-direction: column;
+        gap: 0.1rem;
     }
-    .qc-arrow-btn svg {
-        width: 0.9rem;
-        height: 0.9rem;
+    .qc-acc-card .qc-acc-mini-stat span:first-child {
+        font-size: 1.35rem;
+        line-height: 1.1;
+    }
+    .qc-acc-card .qc-acc-mini-stat span:last-child {
+        font-size: 0.62rem;
+    }
+    .qc-acc-card .qc-acc-left h2 {
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+    .qc-acc-card .qc-acc-left > div:first-child > div:first-child {
+        height: 1.85rem;
+        width: 1.85rem;
+        margin-bottom: 0.5rem;
+        border-radius: 0.6rem;
+    }
+    .qc-acc-card .qc-acc-left > div:first-child > div:first-child svg {
+        height: 1rem;
+        width: 1rem;
+    }
+    .qc-acc-card .qc-acc-left > div:last-child {
+        margin-top: 0.6rem;
+        justify-content: flex-end;
+    }
+    .qc-acc-card .qc-acc-left > div:last-child > span:first-child {
+        display: none;
+    }
+    .qc-acc-arrow {
+        width: 1.85rem;
+        height: 1.85rem;
+    }
+    .qc-acc-card.is-active .qc-acc-arrow svg {
+        transform: none;
     }
 }
 
-/* Animasi entrance & spring press ditangani oleh Motion (dash-motion.js) */
-.qc-stagger { will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+    .qc-acc-card, .qc-acc-desc, .qc-acc-visual, .qc-acc-mini-stat, .qc-acc-arrow svg {
+        transition: none !important;
+    }
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-4xl px-2 py-4 sm:py-7">
+<div class="mx-auto max-w-5xl px-1 sm:px-2 py-4 sm:py-6">
 
-    {# ===== HEADER RINGKAS DI TENGAH ===== #}
-    <div class="qc-stagger text-center max-w-lg mx-auto mb-6 sm:mb-7">
-        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            Quality Control
-        </h1>
+    {# ===== HEADER RINGKAS ===== #}
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-[#632713]/70">Modul Operasional</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white leading-tight mt-0.5">
+                Quality Control
+            </h1>
+        </div>
+        <a href="{% url 'qc.scan' %}"
+           class="inline-flex items-center gap-2 rounded-full bg-[#632713] hover:bg-[#4A1C0D] px-4 py-2 text-xs font-bold text-[#FDE3CF] shadow-xs transition active:scale-95">
+            <span>Scan Barcode QC</span>
+            <span class="grid h-5 w-5 place-items-center rounded-full bg-[#F8A91F] text-[#632713]">
+                <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+            </span>
+        </a>
     </div>
 
-    {# ===== TASK LIST KHUSUS QC (TAHAP SAMPLING QC) ===== #}
+    {# ===== TASK LIST KHUSUS QC ===== #}
     {% include "dashboard/_task_list.html" %}
 
-    {# ===== 3 KARTU CUTOUT ↗ UTAMA (1x3 DI HP & DESKTOP) ===== #}
-    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 md:gap-6">
+    {# ===== 3 KARTU EXPANDING ACCORDION (HOVER DI PC / TAP DI HP) ===== #}
+    <div class="qc-acc-row" id="qc-accordion-row">
 
-        {# KARTU 1 — GOLDEN YELLOW (#F8A91F utama, TEKS DARK CHESTNUT #632713): SIAP SAMPLING #}
-        <a href="{% url 'qc.sample.form' %}" class="qc-cutout-card qc-stagger qc-d1 text-[#632713]" style="background-color: #F8A91F;">
-            <div>
-                {% icon "clipboard-check" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#632713]" %}
-                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#632713]">
-                    Siap<br>Sampling
-                </h2>
-                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#632713]">{{ qc_home.waiting_sampling|idnum }}</span>
-                    <span class="text-[9.5px] sm:text-xs font-semibold text-[#632713]/85 leading-tight">belum sampling{% if qc_home.waiting_approval > 0 %} · {{ qc_home.waiting_approval|idnum }} approval{% endif %}</span>
+        {# KARTU 1 — GOLDEN YELLOW (#F8A91F): SIAP SAMPLING #}
+        <a href="{% url 'qc.sample.form' %}" class="qc-acc-card is-active text-[#632713]" style="background-color: #F8A91F;" data-acc-card>
+            <div class="qc-acc-left">
+                <div>
+                    <div class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#632713]/12 text-[#632713] mb-3">
+                        {% icon "clipboard-check" "h-5 w-5" %}
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-extrabold leading-snug tracking-tight text-[#632713]">
+                        Siap <br>Sampling
+                    </h2>
+                    <div class="qc-acc-mini-stat flex items-baseline gap-1.5">
+                        <span class="font-mono text-2xl font-black text-[#632713]">{{ qc_home.waiting_sampling|idnum }}</span>
+                        <span class="text-[11px] font-semibold text-[#632713]/80">dokumen</span>
+                    </div>
+                    <p class="qc-acc-desc text-xs font-medium leading-relaxed text-[#632713]/85">
+                        Barang masuk yang sudah tersedia di gudang dan menunggu pengambilan sampel oleh petugas QC.
+                    </p>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-[#632713]">Ambil Sampel</span>
+                    <span class="qc-acc-arrow bg-[#632713] text-[#F8A91F]">
+                        <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                    </span>
                 </div>
             </div>
-            <div class="qc-notch" aria-hidden="true">
-                <span class="qc-arrow-btn">
-                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-                    </svg>
-                </span>
+
+            {# Panel Kanan (Muncul Saat Aktif) #}
+            <div class="qc-acc-visual bg-[#632713] text-[#FDE3CF] p-4 flex flex-col justify-between shadow-inner">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#F8A91F]">Antrean Aktif</span>
+                    <span class="rounded-full {% if qc_home.waiting_sampling > 0 %}bg-[#EC6426] text-white{% else %}bg-[#A4C639] text-[#33401A]{% endif %} px-2 py-0.5 text-[10px] font-extrabold">
+                        {% if qc_home.waiting_sampling > 0 %}Prioritas{% else %}Clear{% endif %}
+                    </span>
+                </div>
+                <div class="my-auto py-2">
+                    <div class="font-mono text-4xl font-black tracking-tight text-white leading-none">{{ qc_home.waiting_sampling|idnum }}</div>
+                    <div class="mt-1.5 text-[11px] font-medium text-[#FDE3CF]/85">dokumen belum sampling</div>
+                </div>
             </div>
         </a>
 
-        {# KARTU 2 — BURNT ORANGE (#EC6426 aksen, TEKS APRICOT CREAM #FDE3CF): PEMERIKSAAN QC #}
-        <a href="{% url 'qc.inspect.next' %}" class="qc-cutout-card qc-stagger qc-d2 text-[#FDE3CF]" style="background-color: #EC6426;">
-            <div>
-                {% icon "box" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#FDE3CF]" %}
-                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#FDE3CF]">
-                    Pemeriksaan<br>QC
-                </h2>
-                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#FDE3CF]">{{ qc_home.ready_inspect|idnum }}</span>
-                    <span class="text-[9.5px] sm:text-xs font-medium text-[#FDE3CF]/90 leading-tight">menunggu uji</span>
+        {# KARTU 2 — BURNT ORANGE (#EC6426): PEMERIKSAAN QC #}
+        <a href="{% url 'qc.inspect.next' %}" class="qc-acc-card text-[#FFF5EE]" style="background-color: #EC6426;" data-acc-card>
+            <div class="qc-acc-left">
+                <div>
+                    <div class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-[#FFF5EE] mb-3">
+                        {% icon "box" "h-5 w-5" %}
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-extrabold leading-snug tracking-tight text-white">
+                        Pemeriksaan <br>QC
+                    </h2>
+                    <div class="qc-acc-mini-stat flex items-baseline gap-1.5">
+                        <span class="font-mono text-2xl font-black text-white">{{ qc_home.ready_inspect|idnum }}</span>
+                        <span class="text-[11px] font-semibold text-[#FDE3CF]/90">menunggu uji</span>
+                    </div>
+                    <p class="qc-acc-desc text-xs font-medium leading-relaxed text-[#FDE3CF]/95">
+                        Sampel yang telah diambil dan siap diperiksa fisik serta kelengkapan dokumennya untuk keputusan Lolos atau Reject.
+                    </p>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-white">Periksa QC</span>
+                    <span class="qc-acc-arrow bg-white text-[#EC6426]">
+                        <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                    </span>
                 </div>
             </div>
-            <div class="qc-notch" aria-hidden="true">
-                <span class="qc-arrow-btn">
-                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-                    </svg>
-                </span>
+
+            {# Panel Kanan (Muncul Saat Aktif) #}
+            <div class="qc-acc-visual bg-[#FFF5EE] text-[#632713] p-4 flex flex-col justify-between shadow-inner">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#EC6426]">Siap Uji</span>
+                    <span class="rounded-full {% if qc_home.ready_inspect > 0 %}bg-[#F8A91F] text-[#632713]{% else %}bg-[#A4C639] text-[#33401A]{% endif %} px-2 py-0.5 text-[10px] font-extrabold">
+                        {% if qc_home.ready_inspect > 0 %}Menunggu{% else %}Selesai{% endif %}
+                    </span>
+                </div>
+                <div class="my-2">
+                    <div class="font-mono text-4xl font-black tracking-tight text-[#632713] leading-none">{{ qc_home.ready_inspect|idnum }}</div>
+                    <div class="mt-1 text-[11px] font-medium text-[#632713]/75">dokumen siap diperiksa</div>
+                </div>
+                <div class="rounded-xl bg-[#EC6426]/10 px-3 py-2 text-[11px] flex items-center justify-between">
+                    <span class="text-[#632713]/80">Sampel dikirim</span>
+                    <span class="font-mono font-bold text-[#EC6426]">{{ qc_home.sample_pending|idnum }}</span>
+                </div>
             </div>
         </a>
 
-        {# KARTU 3 — DARK CHESTNUT (#632713, TEKS GOLDEN YELLOW #F8A91F): RIWAYAT & HASIL QC #}
-        <a href="{% url 'qc.sample.history' %}" class="qc-cutout-card qc-stagger qc-d3 text-[#F8A91F]" style="background-color: #632713;">
-            <div>
-                {% icon "clock" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#F8A91F]" %}
-                <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#F8A91F]">
-                    Riwayat &amp;<br>Hasil QC
-                </h2>
-                <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#F8A91F]">{{ qc_home.qc_history_total|idnum }}</span>
-                    <span class="text-[9.5px] sm:text-xs font-medium text-[#FDE3CF]/90 leading-tight">dokumen</span>
+        {# KARTU 3 — DARK CHESTNUT (#632713): RIWAYAT & HASIL QC #}
+        <a href="{% url 'qc.sample.history' %}" class="qc-acc-card text-[#F8A91F]" style="background-color: #632713;" data-acc-card>
+            <div class="qc-acc-left">
+                <div>
+                    <div class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F8A91F]/18 text-[#F8A91F] mb-3">
+                        {% icon "clock" "h-5 w-5" %}
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-extrabold leading-snug tracking-tight text-[#F8A91F]">
+                        Riwayat &amp; <br>Hasil QC
+                    </h2>
+                    <div class="qc-acc-mini-stat flex items-baseline gap-1.5">
+                        <span class="font-mono text-2xl font-black text-[#F8A91F]">{{ qc_home.qc_history_total|idnum }}</span>
+                        <span class="text-[11px] font-semibold text-[#FDE3CF]/85">dokumen</span>
+                    </div>
+                    <p class="qc-acc-desc text-xs font-medium leading-relaxed text-[#FDE3CF]/90">
+                        Arsip seluruh Berita Acara serah terima sampling, hasil pemeriksaan QC, serta pengembalian sisa sampel.
+                    </p>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-[#F8A91F]">Lihat Riwayat</span>
+                    <span class="qc-acc-arrow bg-[#F8A91F] text-[#632713]">
+                        <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/></svg>
+                    </span>
                 </div>
             </div>
-            <div class="qc-notch" aria-hidden="true">
-                <span class="qc-arrow-btn">
-                    <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7v9"/>
-                    </svg>
-                </span>
+
+            {# Panel Kanan (Muncul Saat Aktif) #}
+            <div class="qc-acc-visual bg-[#FDE3CF] text-[#632713] p-4 flex flex-col justify-between shadow-inner">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#632713]/75">Arsip QC</span>
+                    <span class="rounded-full bg-[#A4C639] text-[#33401A] px-2 py-0.5 text-[10px] font-extrabold">Terarsip</span>
+                </div>
+                <div class="my-2">
+                    <div class="font-mono text-4xl font-black tracking-tight text-[#632713] leading-none">{{ qc_home.qc_history_total|idnum }}</div>
+                    <div class="mt-1 text-[11px] font-medium text-[#632713]/75">total dokumen tercatat</div>
+                </div>
+                <div class="rounded-xl bg-[#632713]/10 px-3 py-2 text-[11px] flex items-center justify-between">
+                    <span class="text-[#632713]/80">Sampling bulan ini</span>
+                    <span class="font-mono font-bold text-[#632713]">{{ qc_home.sample_month|idnum }}</span>
+                </div>
             </div>
         </a>
 
     </div>
 </div>
-<script src="{% static 'js/dash-motion.js' %}?v=20261125a"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const cards = Array.from(document.querySelectorAll('[data-acc-card]'));
+    if (!cards.length) return;
+
+    function setActive(target) {
+        cards.forEach(c => c.classList.toggle('is-active', c === target));
+    }
+
+    cards.forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            if (window.innerWidth >= 768) setActive(card);
+        });
+        card.addEventListener('focus', () => {
+            if (window.innerWidth >= 768) setActive(card);
+        });
+    });
+});
+</script>
 {% endblock %}

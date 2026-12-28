@@ -165,7 +165,12 @@ def query_replace(request, **kwargs):
 
 @register.inclusion_tag("partials/pagination.html", takes_context=True)
 def paginate(context, page_obj):
-    return {"page_obj": page_obj, "request": context["request"]}
+    return {
+        "page_obj": page_obj,
+        "request": context["request"],
+        "user": context.get("user"),
+        "role_dark_text": context.get("role_dark_text", False),
+    }
 
 
 @register.simple_tag
