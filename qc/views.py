@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from core import export, stock, utils
 from core.decorators import roles
 from core.exceptions import Abort, Invalid
-from core.utils import flash_error, flash_ok
+from core.utils import flash_error, flash_info, flash_ok
 from inbound.models import Receipt
 
 from .models import CHECKS, QcInspection, QcSample, SampleHandover, SupplierReturn
@@ -110,7 +110,7 @@ def queue(request, default_tab=""):
     active_tab = request.GET.get("tab") or default_tab or ""
 
     is_history_page = True
-    heading = "Serah Terima Sampel Menunggu" if active_tab == "menunggu" else "Dokumen Serah Terima & Sampling"
+    heading = "Antrean Inspeksi & Sampel Menunggu" if active_tab == "menunggu" else "Dokumen Serah Terima & Sampling"
 
     # 2. Serah Terima Sampel
     qs = SampleHandover.objects.select_related("receipt__material", "receipt__supplier")
@@ -255,7 +255,9 @@ def queue(request, default_tab=""):
     if active_tab == "menunggu":
         shown_items = [
             item for item in unified_items
-            if item["has_pending_return"] or (item["handover"] and item["handover"].status == "dikirim")
+            if item["has_pending_return"]
+            or (item["handover"] and item["handover"].status == "dikirim")
+            or not item["inspection"]
         ]
     else:
         shown_items = unified_items
@@ -405,6 +407,23 @@ def _form_ctx(receipt, values=None, errors=None):
         "field_errors": errors or {},
         "sample_rows": _parse_samples(receipt, values)[0],
     }
+
+
+@roles("qc", "kepala", feature="qc_inspect.sample")
+def inspect_next(request):
+    """Daftar dokumen yang sampelnya sudah diambil dan siap diperiksa QC."""
+    from .models import SampleHandover
+    from .sample import SAMPLEABLE
+
+    waiting = list(
+        SampleHandover.objects.filter(
+            receipt__status__in=SAMPLEABLE,
+            receipt__qc_inspections__isnull=True,
+        )
+        .select_related("receipt__material", "receipt__supplier")
+        .order_by("created_at", "id")
+    )
+    return render(request, "qc/inspect_list.html", {"waiting": waiting})
 
 
 @roles("qc", "kepala", feature="qc_inspect.sample")

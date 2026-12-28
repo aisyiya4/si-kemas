@@ -65,114 +65,50 @@
 
     {# ======================================================== TAB 1: POSISI STOK ======================================================== #}
     <div id="panel-stok" class="space-y-5 {% if active_tab != 'stok' %}hidden{% endif %}">
-        {# 4 Kartu KPI Ringkasan Stok (Seragam dengan Warna KPI Dashboard Tiap Role) #}
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {# KPI 1: Stok Tersedia #}
-            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
-                {% if user.role == 'gudang' %}bg-[#33401A] ring-1 ring-[#33401A]/20
-                {% elif user.role == 'qc' %}bg-[#F8A91F] ring-1 ring-[#632713]/15
-                {% elif user.role == 'produksi' %}bg-[#132441] ring-1 ring-[#132441]/25
-                {% else %}bg-[#461010] ring-1 ring-[#461010]/20{% endif %}">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-semibold
-                        {% if user.role == 'gudang' %}text-[#A4C639]
-                        {% elif user.role == 'qc' %}text-[#632713]/85
-                        {% elif user.role == 'produksi' %}text-[#87BBD7]
-                        {% else %}text-[#F8EAC7]{% endif %}">Stok Tersedia</span>
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
-                        {% if user.role == 'gudang' %}bg-[#A4C639]/20 text-[#F4F8E9]
-                        {% elif user.role == 'qc' %}bg-[#632713]/15 text-[#632713]
-                        {% elif user.role == 'produksi' %}bg-[#87BBD7]/15 text-[#87BBD7]
-                        {% else %}bg-white/12 text-[#FFC000]{% endif %}">
+        {# 4 Kartu KPI Ringkasan Stok (4x1 — Seragam dengan Palet Data Master) #}
+        <div class="grid grid-cols-4 gap-2 sm:gap-3">
+            {# KPI 1: Stok Tersedia — Lapis Blue (#3451A3) #}
+            <div class="group relative overflow-hidden rounded-2xl bg-[#3451A3] px-2.5 sm:px-4 py-2.5 sm:py-4 text-white shadow-xs ring-1 ring-[#132441]/15 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <div class="flex items-center justify-between gap-1 sm:gap-2">
+                    <span class="text-[10px] sm:text-xs font-bold text-[#DCE7FF] truncate">Stok Tersedia</span>
+                    <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white transition-transform duration-200 group-hover:scale-105">
                         {% icon "check-circle" "h-4 w-4" %}
                     </span>
                 </div>
-                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
-                    {% if user.role == 'gudang' %}text-[#F4F8E9]
-                    {% elif user.role == 'qc' %}text-[#632713]
-                    {% elif user.role == 'produksi' %}text-[#DAF561]
-                    {% else %}text-white{% endif %}">{{ total_available|idnum }}</div>
+                <div class="mt-1 sm:mt-2 font-mono text-sm sm:text-2xl font-extrabold tracking-tight tabular-nums text-white truncate">{{ total_available|idnum }}</div>
             </div>
 
-            {# KPI 2: Total Fisik #}
-            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
-                {% if user.role == 'gudang' %}bg-[#A4C639] ring-1 ring-[#33401A]/15
-                {% elif user.role == 'qc' %}bg-[#EC6426] ring-1 ring-[#EC6426]/20
-                {% elif user.role == 'produksi' %}bg-[#3451A3] ring-1 ring-[#132441]/15
-                {% else %}bg-[#FFC000] ring-1 ring-[#461010]/15{% endif %}">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold
-                        {% if user.role == 'gudang' %}text-[#33401A]/85
-                        {% elif user.role == 'qc' %}text-[#FDE3CF]/90
-                        {% elif user.role == 'produksi' %}text-[#87BBD7]
-                        {% else %}text-[#461010]/85{% endif %}">Total Fisik</span>
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
-                        {% if user.role == 'gudang' %}bg-[#33401A]/15 text-[#33401A]
-                        {% elif user.role == 'qc' %}bg-[#FDE3CF]/20 text-[#FDE3CF]
-                        {% elif user.role == 'produksi' %}bg-white/15 text-[#DAF561]
-                        {% else %}bg-[#461010]/12 text-[#461010]{% endif %}">
+            {# KPI 2: Total Fisik — Citrus Lime (#A4C639) #}
+            <div class="group relative overflow-hidden rounded-2xl bg-[#A4C639] px-2.5 sm:px-4 py-2.5 sm:py-4 text-[#33401A] shadow-xs ring-1 ring-[#33401A]/15 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <div class="flex items-center justify-between gap-1 sm:gap-2">
+                    <span class="text-[10px] sm:text-xs font-bold text-[#33401A]/85 truncate">Total Fisik</span>
+                    <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#33401A]/15 text-[#33401A] transition-transform duration-200 group-hover:scale-105">
                         {% icon "box" "h-4 w-4" %}
                     </span>
                 </div>
-                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
-                    {% if user.role == 'gudang' %}text-[#33401A]
-                    {% elif user.role == 'qc' %}text-[#FDE3CF]
-                    {% elif user.role == 'produksi' %}text-white
-                    {% else %}text-[#461010]{% endif %}">{{ total_physical|idnum }}</div>
+                <div class="mt-1 sm:mt-2 font-mono text-sm sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#33401A] truncate">{{ total_physical|idnum }}</div>
             </div>
 
-            {# KPI 3: Dialokasikan (Seragam dengan Total Fisik) #}
-            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
-                {% if user.role == 'gudang' %}bg-[#A4C639] ring-1 ring-[#33401A]/15
-                {% elif user.role == 'qc' %}bg-[#EC6426] ring-1 ring-[#EC6426]/20
-                {% elif user.role == 'produksi' %}bg-[#3451A3] ring-1 ring-[#132441]/15
-                {% else %}bg-[#FFC000] ring-1 ring-[#461010]/15{% endif %}">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold
-                        {% if user.role == 'gudang' %}text-[#33401A]/85
-                        {% elif user.role == 'qc' %}text-[#FDE3CF]/90
-                        {% elif user.role == 'produksi' %}text-[#87BBD7]
-                        {% else %}text-[#461010]/85{% endif %}">Dialokasikan</span>
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
-                        {% if user.role == 'gudang' %}bg-[#33401A]/15 text-[#33401A]
-                        {% elif user.role == 'qc' %}bg-[#FDE3CF]/20 text-[#FDE3CF]
-                        {% elif user.role == 'produksi' %}bg-white/15 text-[#DAF561]
-                        {% else %}bg-[#461010]/12 text-[#461010]{% endif %}">
+            {# KPI 3: Dialokasikan — Golden Yellow (#F8A91F) #}
+            <div class="group relative overflow-hidden rounded-2xl bg-[#F8A91F] px-2.5 sm:px-4 py-2.5 sm:py-4 text-[#3B2A22] shadow-xs ring-1 ring-[#3B2A22]/15 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <div class="flex items-center justify-between gap-1 sm:gap-2">
+                    <span class="text-[10px] sm:text-xs font-bold text-[#3B2A22]/85 truncate">Dialokasikan</span>
+                    <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#3B2A22]/12 text-[#3B2A22] transition-transform duration-200 group-hover:scale-105">
                         {% icon "truck" "h-4 w-4" %}
                     </span>
                 </div>
-                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
-                    {% if user.role == 'gudang' %}text-[#33401A]
-                    {% elif user.role == 'qc' %}text-[#FDE3CF]
-                    {% elif user.role == 'produksi' %}text-white
-                    {% else %}text-[#461010]{% endif %}">{{ total_allocated|idnum }}</div>
+                <div class="mt-1 sm:mt-2 font-mono text-sm sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#3B2A22] truncate">{{ total_allocated|idnum }}</div>
             </div>
 
-            {# KPI 4: Di Bawah Min #}
-            <div class="group relative overflow-hidden rounded-2xl px-4 py-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md
-                {% if user.role == 'gudang' %}{% if count_low > 0 %}bg-[#33401A] ring-1 ring-[#A4C639]/40{% else %}bg-[#F4F8E9] ring-1 ring-[#33401A]/15{% endif %}
-                {% elif user.role == 'qc' %}{% if count_low > 0 %}bg-[#EC6426] ring-1 ring-[#F8A91F]/40{% else %}bg-[#FDE3CF] ring-1 ring-[#EC6426]/20{% endif %}
-                {% elif user.role == 'produksi' %}{% if count_low > 0 %}bg-[#132441] ring-1 ring-[#DAF561]/40{% else %}bg-[#EEF5FA] ring-1 ring-[#3451A3]/20{% endif %}
-                {% else %}{% if count_low > 0 %}bg-[#461010] ring-1 ring-[#FFC000]/45{% else %}bg-[#FCFBF9] ring-1 ring-[#461010]/12{% endif %}{% endif %}">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-semibold
-                        {% if user.role == 'gudang' %}{% if count_low > 0 %}text-[#A4C639]{% else %}text-[#33401A]/80{% endif %}
-                        {% elif user.role == 'qc' %}{% if count_low > 0 %}text-[#FDE3CF]{% else %}text-[#632713]/80{% endif %}
-                        {% elif user.role == 'produksi' %}{% if count_low > 0 %}text-[#87BBD7]{% else %}text-[#132441]/80{% endif %}
-                        {% else %}{% if count_low > 0 %}text-[#F8EAC7]{% else %}text-[#461010]/80{% endif %}{% endif %}">Di Bawah Min</span>
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105
-                        {% if user.role == 'gudang' %}{% if count_low > 0 %}bg-[#A4C639] text-[#33401A]{% else %}bg-[#A4C639]/25 text-[#33401A]{% endif %}
-                        {% elif user.role == 'qc' %}{% if count_low > 0 %}bg-[#F8A91F] text-[#632713]{% else %}bg-[#EC6426]/15 text-[#EC6426]{% endif %}
-                        {% elif user.role == 'produksi' %}{% if count_low > 0 %}bg-[#DAF561] text-[#132441]{% else %}bg-[#132441]/12 text-[#132441]{% endif %}
-                        {% else %}{% if count_low > 0 %}bg-[#FFC000] text-[#461010]{% else %}bg-[#F8EAC7] text-[#461010]{% endif %}{% endif %}">
+            {# KPI 4: Di Bawah Min — Burnt Orange (#EC6426) #}
+            <div class="group relative overflow-hidden rounded-2xl bg-[#EC6426] px-2.5 sm:px-4 py-2.5 sm:py-4 text-[#FFF5EE] shadow-xs ring-1 ring-[#461010]/15 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <div class="flex items-center justify-between gap-1 sm:gap-2">
+                    <span class="text-[10px] sm:text-xs font-bold text-[#FDE3CF] truncate">Di Bawah Min</span>
+                    <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white transition-transform duration-200 group-hover:scale-105">
                         {% icon "alert-triangle" "h-4 w-4" %}
                     </span>
                 </div>
-                <div class="mt-2 font-mono text-2xl font-extrabold tracking-tight tabular-nums
-                    {% if user.role == 'gudang' %}{% if count_low > 0 %}text-[#F4F8E9]{% else %}text-[#33401A]{% endif %}
-                    {% elif user.role == 'qc' %}{% if count_low > 0 %}text-[#FDE3CF]{% else %}text-[#632713]{% endif %}
-                    {% elif user.role == 'produksi' %}{% if count_low > 0 %}text-[#DAF561]{% else %}text-[#132441]{% endif %}
-                    {% else %}{% if count_low > 0 %}text-[#FFC000]{% else %}text-[#461010]{% endif %}{% endif %}">{{ count_low }}</div>
+                <div class="mt-1 sm:mt-2 font-mono text-sm sm:text-2xl font-extrabold tracking-tight tabular-nums text-white truncate">{{ count_low }}</div>
             </div>
         </div>
 
@@ -295,13 +231,7 @@
             <!-- Mobile Card View: Posisi Stok (< md / 768px) -->
             <div class="md:hidden space-y-3">
                 {% for r in rows %}
-                    <div class="relative overflow-hidden rounded-2xl bg-white border border-utama/12 pl-4 pr-3.5 py-3.5 shadow-sm space-y-3">
-                        <!-- Strip Aksen Status Kiri -->
-                        <span class="absolute left-0 top-0 bottom-0 w-1
-                            {% if r.available <= 0 %}bg-[#EC6426]
-                            {% elif r.available < r.material.min_stock %}bg-[#FFC000]
-                            {% elif r.material.max_stock and r.available > r.material.max_stock %}bg-[#3451A3]
-                            {% else %}bg-[#A4C639]{% endif %}"></span>
+                    <div class="relative overflow-hidden rounded-2xl bg-white border border-utama/18 p-4 shadow-sm space-y-3 transition">
 
                         <!-- Item header -->
                         <div class="flex items-start justify-between gap-2.5">
@@ -332,17 +262,13 @@
                             </div>
                         </div>
 
-                        <!-- Stat bar 4 kolom ringkas (dengan aksen warna per role) -->
-                        <div class="grid grid-cols-4 gap-1.5 rounded-xl px-2 py-2 text-center
-                            {% if user.role == 'gudang' %}bg-[#F4F8E9] ring-1 ring-[#33401A]/12
-                            {% elif user.role == 'qc' %}bg-[#FFF6E5] ring-1 ring-[#F8A91F]/25
-                            {% elif user.role == 'produksi' %}bg-[#EEF5FA] ring-1 ring-[#3451A3]/15
-                            {% else %}bg-[#F8EAC7]/45 ring-1 ring-[#461010]/10{% endif %}">
-                            <div class="flex flex-col justify-center py-1">
-                                <div class="text-[10px] text-gray-500">Fisik</div>
-                                <div class="mt-0.5 font-mono text-xs font-semibold text-gray-800 tabular-nums">{{ r.physical|idnum }}</div>
+                        <!-- Stat bar 4 kolom terpisah (sesuai warna role) -->
+                        <div class="grid grid-cols-4 gap-1.5 text-center">
+                            <div class="flex flex-col justify-center rounded-xl bg-utama/[0.06] border border-utama/10 py-1.5 px-1">
+                                <div class="text-[10px] font-medium text-gray-500">Fisik</div>
+                                <div class="mt-0.5 font-mono text-xs font-bold text-gray-800 tabular-nums">{{ r.physical|idnum }}</div>
                             </div>
-                            <div class="flex flex-col justify-center rounded-lg py-1 shadow-xs
+                            <div class="flex flex-col justify-center rounded-xl py-1.5 px-1 shadow-xs
                                 {% if user.role == 'gudang' %}bg-[#33401A] text-[#F4F8E9]
                                 {% elif user.role == 'qc' %}bg-[#632713] text-[#FDE3CF]
                                 {% elif user.role == 'produksi' %}bg-[#132441] text-white
@@ -354,26 +280,22 @@
                                     {% else %}text-[#FFC000]{% endif %}">Tersedia</div>
                                 <div class="mt-0.5 font-mono text-[13px] font-extrabold tabular-nums">{{ r.available|idnum }}</div>
                             </div>
-                            <div class="flex flex-col justify-center py-1">
-                                <div class="text-[10px] text-gray-500">Alokasi</div>
-                                <div class="mt-0.5 font-mono text-xs font-medium text-gray-700 tabular-nums">{{ r.allocated|idnum }}</div>
+                            <div class="flex flex-col justify-center rounded-xl bg-utama/[0.06] border border-utama/10 py-1.5 px-1">
+                                <div class="text-[10px] font-medium text-gray-500">Alokasi</div>
+                                <div class="mt-0.5 font-mono text-xs font-semibold text-gray-700 tabular-nums">{{ r.allocated|idnum }}</div>
                             </div>
-                            <div class="flex flex-col justify-center py-1">
-                                <div class="text-[10px] text-gray-500">Di QC / Rej</div>
-                                <div class="mt-0.5 font-mono text-xs font-medium tabular-nums">
-                                    {% if r.qc_samples %}<span class="{% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#461010]{% endif %} font-semibold">{{ r.qc_samples|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}<span class="text-gray-400">/</span>{% if r.quarantine %}<span class="{% if user.role == 'gudang' %}text-[#33401A]{% else %}text-[#EC6426]{% endif %} font-semibold">{{ r.quarantine|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}
+                            <div class="flex flex-col justify-center rounded-xl bg-utama/[0.06] border border-utama/10 py-1.5 px-1">
+                                <div class="text-[10px] font-medium text-gray-500">Di QC / Rej</div>
+                                <div class="mt-0.5 font-mono text-xs font-semibold tabular-nums">
+                                    {% if r.qc_samples %}<span class="text-utama font-semibold">{{ r.qc_samples|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}<span class="text-gray-400">/</span>{% if r.quarantine %}<span class="text-[#EC6426] font-semibold">{{ r.quarantine|idnum }}</span>{% else %}<span class="text-gray-400">0</span>{% endif %}
                                 </div>
                             </div>
                         </div>
 
                         <!-- Progress + Action 1 baris -->
                         <div class="flex items-center gap-3">
-                            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F6F3EF]">
-                                <div class="h-full rounded-full transition-all duration-300
-                                    {% if r.available <= 0 %}bg-[#EC6426]
-                                    {% elif r.available < r.material.min_stock %}bg-[#FFC000]
-                                    {% elif r.material.max_stock and r.available > r.material.max_stock %}bg-[#3451A3]
-                                    {% else %}bg-[#A4C639]{% endif %}"
+                            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-utama/15">
+                                <div class="h-full rounded-full transition-all duration-300 bg-utama"
                                      style="width:{% widthratio r.available r.physical 100 %}%"></div>
                             </div>
                             <a href="{% url 'inventory.stock' %}?tab=riwayat&material_id={{ r.material.id }}"

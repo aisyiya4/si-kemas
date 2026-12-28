@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Pemeriksaan QC{% endblock %}
+{% block heading %}Pemeriksaan QC{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+        <span class="text-sm font-bold text-gray-900 dark:text-white">Menunggu Pemeriksaan QC</span>
+        <span class="rounded-full bg-utama px-2.5 py-0.5 text-xs font-extrabold shadow-2xs" style="color: var(--morph-ink);">{{ waiting|length }}</span>
+    </div>
+</div>
+
+<div class="w-full">
+    <div class="capsule-card rounded-[28px] border border-[#EC6426]/20 bg-[#FDE3CF]/55 shadow-sm dark:border-gray-800 dark:bg-[#151c2c] p-5 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="capsule-table w-full text-xs border-collapse">
+                <thead class="text-xs">
+                    <tr class="bg-utama {% if role_dark_text %}text-gray-900{% else %}text-white{% endif %} shadow-xs font-semibold" style="background-color: var(--utama);">
+                        <th class="py-3.5 pl-4 font-semibold rounded-l-2xl text-left">Surat Jalan &amp; Barang</th>
+                        <th class="py-3.5 px-3 font-semibold text-left">No. Batch</th>
+                        <th class="py-3.5 px-3 font-semibold text-left">No. BA Sampel</th>
+                        <th class="py-3.5 px-3 font-semibold text-left">Tanggal</th>
+                        <th class="py-3.5 pr-4 font-semibold rounded-r-2xl text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EC6426]/15 dark:divide-gray-800">
+                {% for sh in waiting %}
+                    <tr class="hover:bg-[#FDE3CF]/80 dark:hover:bg-gray-800/50 transition-colors">
+                        <td class="px-5 py-3.5">
+                            <div class="font-mono text-xs font-bold text-utama">{{ sh.receipt.delivery_note_no|default:sh.receipt.receipt_no }}</div>
+                            <div class="font-bold text-gray-900 dark:text-gray-100 mt-0.5">{{ sh.receipt.material.name }}</div>
+                            <div class="text-[11px] text-gray-500">{{ sh.receipt.supplier.name }}</div>
+                        </td>
+                        <td class="px-3 py-3.5 font-mono text-xs text-gray-700 dark:text-gray-300">{{ sh.receipt.batch_display }}</td>
+                        <td class="px-3 py-3.5 font-mono text-xs font-semibold text-gray-800 dark:text-gray-200">{{ sh.number }}</td>
+                        <td class="px-3 py-3.5 text-gray-600 dark:text-gray-400">{{ sh.created_at|date:"d-m-Y H:i" }}</td>
+                        <td class="pr-4 py-3.5 text-right whitespace-nowrap">
+                            <a href="{% url 'qc.form' sh.receipt_id %}" class="inline-flex items-center gap-1 rounded-full bg-utama px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:brightness-110 transition active:scale-95">
+                                <span>Periksa QC</span>
+                                <span>→</span>
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-gray-500">
+                            <p class="font-bold text-gray-700 dark:text-gray-300">Belum ada dokumen yang menunggu pemeriksaan QC</p>
+                            <p class="text-[11px] text-gray-400 mt-1">Dokumen akan muncul di sini setelah sampelnya diambil pada tahap Pengambilan Sampling.</p>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -806,7 +806,7 @@ def _role_tasks(user, today, per_material):
         sh_active = (
             SampleHandover.objects.select_related("receipt__material", "receipt__supplier")
             .filter(status__in=["dikirim", "selisih"])
-            .order_by("-created_at", "-id")[:12]
+            .order_by("created_at", "id")[:12]
         )
         for sh in sh_active:
             rcp = sh.receipt
@@ -840,7 +840,7 @@ def _role_tasks(user, today, per_material):
             Receipt.objects.select_related("material", "supplier")
             .filter(status="menunggu_approval")
             .exclude(id__in=seen_rcp_ids)
-            .order_by("-receipt_date", "-id")[:12]
+            .order_by("receipt_date", "id")[:12]
         )
         for r in app_rcps:
             seen_rcp_ids.add(r.id)
@@ -860,16 +860,18 @@ def _role_tasks(user, today, per_material):
                 "action_label": "Lihat Antrean",
             })
 
-        # Tahap 1 (Pengambilan Sampel) & Tahap 3 (Inspeksi QC) dari Receipt menunggu_qc
+        # Tahap 1 (Pengambilan Sampel) & Tahap 3 (Pemeriksaan QC) dari seluruh Receipt SAMPLEABLE yang belum diuji QC
+        from qc.sample import SAMPLEABLE
         received_sample_rcp_ids = set(
             SampleHandover.objects.filter(status="diterima").values_list("receipt_id", flat=True)
         )
-        wait_qc_rcps = (
-            Receipt.objects.select_related("material", "supplier")
-            .filter(status="menunggu_qc")
+        wait_qc_rcps = [
+            r for r in Receipt.objects.select_related("material", "supplier")
+            .filter(status__in=SAMPLEABLE, qc_inspections__isnull=True)
             .exclude(id__in=seen_rcp_ids)
-            .order_by("-receipt_date", "-id")[:16]
-        )
+            .order_by("receipt_date", "id")[:24]
+            if r.material and r.material.requires_qc
+        ]
         for r in wait_qc_rcps:
             seen_rcp_ids.add(r.id)
             sj = r.delivery_note_no or r.receipt_no
@@ -877,15 +879,15 @@ def _role_tasks(user, today, per_material):
                 items.append({
                     "step": 3,
                     "stage_key": "inspeksi",
-                    "stage_label": "Inspeksi QC",
+                    "stage_label": "Pemeriksaan QC",
                     "ref": f"SJ {sj}",
                     "title": r.material.name,
-                    "sub": f"{r.supplier.name} · Sampel diterima · siap inspeksi QC",
+                    "sub": f"{r.supplier.name} · Sampel diterima · siap pemeriksaan QC",
                     "party": r.supplier.name,
-                    "status": "Sampel diterima · siap inspeksi QC",
+                    "status": "Sampel diterima · siap pemeriksaan QC",
                     "tone": "amber",
                     "url": reverse("qc.form", args=[r.pk]),
-                    "action_label": "Inspeksi QC",
+                    "action_label": "Periksa QC",
                 })
             else:
                 items.append({
@@ -909,8 +911,8 @@ def _role_tasks(user, today, per_material):
         qc_stage_urls = {
             "permintaan_sampel": reverse("qc.sample.form"),
             "serah_terima": reverse("qc.samples"),
-            "inspeksi": reverse("qc.queue"),
-            "approval": reverse("qc.queue"),
+            "inspeksi": reverse("qc.inspect.next"),
+            "approval": reverse("qc.approvals"),
         }
         visible_stages = []
         for st in QC_STAGES:
@@ -1309,23 +1311,40 @@ def dashboard(request):
     }
 
     if user.role == "qc":
-        from qc.models import QcInspection, SampleHandover
+        from qc.models import QcInspection, SampleHandover, SampleReturn
+        from qc.sample import SAMPLEABLE
 
+        sampled_ids = set(SampleHandover.objects.values_list("receipt_id", flat=True))
+        waiting_sampling = sum(
+            1
+            for r in Receipt.objects.filter(status__in=SAMPLEABLE, qc_inspections__isnull=True)
+            .exclude(id__in=sampled_ids)
+            .select_related("material")
+            if r.material and r.material.requires_qc
+        )
         waiting_qc = Receipt.objects.filter(status="menunggu_qc").count()
         waiting_approval = Receipt.objects.filter(status="menunggu_approval").count()
         sample_pending = SampleHandover.objects.filter(status="dikirim").count()
+        ready_inspect = (
+            SampleHandover.objects.filter(receipt__qc_inspections__isnull=True).count()
+            + SampleReturn.objects.filter(status="menunggu").count()
+        )
         sample_received = SampleHandover.objects.filter(status="diterima").count()
         sample_discrepancy = SampleHandover.objects.filter(status="selisih").count()
         sample_total = SampleHandover.objects.count()
+        qc_history_total = QcInspection.objects.count() or sample_total
         sample_month = SampleHandover.objects.filter(created_at__year=today.year, created_at__month=today.month).count()
         return render(request, "dashboard/qc_home.html", {
             "qc_home": {
+                "waiting_sampling": waiting_sampling,
                 "waiting_qc": waiting_qc,
                 "waiting_approval": waiting_approval,
+                "ready_inspect": ready_inspect,
                 "sample_pending": sample_pending,
                 "sample_received": sample_received,
                 "sample_discrepancy": sample_discrepancy,
                 "sample_total": sample_total,
+                "qc_history_total": qc_history_total,
                 "sample_month": sample_month,
             },
             "role_tasks": _role_tasks(user, today, per_material),

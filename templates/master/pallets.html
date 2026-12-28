@@ -3,8 +3,8 @@
 {% block heading %}Master Data — Palet Permanen{% endblock %}
 
 {% block content %}
-<div class="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-    <div class="flex items-center max-w-full">
+<div class="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-3">
+    <div class="flex items-center min-w-0 flex-1">
         <nav class="ui-card inline-flex flex-nowrap items-center gap-1 sm:gap-1.5 !rounded-full !p-1 sm:!p-1.5 shadow-sm max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Jenis master data">
             {% for k, t in tabs %}
                 <a href="{% if k == 'palet' %}{% url 'master.pallets' %}{% elif k == 'lokasi' %}{% url 'master.locations' %}{% else %}{% url 'master.index' k %}{% endif %}"
@@ -18,24 +18,80 @@
     </div>
 
     <button type="button" id="btn-open-pallet-modal"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-utama px-4 py-2 text-xs font-semibold text-white shadow-md shadow-utama/25 transition hover:brightness-105 active:scale-95 cursor-pointer whitespace-nowrap"
+            class="shrink-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-utama px-3.5 sm:px-4 py-2 text-xs font-semibold text-white shadow-md shadow-utama/25 transition hover:brightness-105 active:scale-95 cursor-pointer whitespace-nowrap"
             title="Buat Palet Baru">
         <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20">
             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </span>
-        <span>Tambah Palet</span>
+        <span class="sm:hidden">Tambah</span>
+        <span class="hidden sm:inline">Tambah Palet</span>
     </button>
+</div>
+
+<!-- Ringkasan KPI Palet (4x1) -->
+<div class="grid grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-5">
+    {# KPI 1: Total Palet — Lapis Blue (#3451A3) #}
+    <div class="group min-w-0 rounded-2xl bg-[#3451A3] px-2.5 sm:px-4 py-2.5 sm:py-3.5 text-white shadow-xs ring-1 ring-[#132441]/15 transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="flex items-center justify-between gap-1 sm:gap-2">
+            <span class="text-[10px] sm:text-xs font-bold leading-tight text-[#DCE7FF] truncate">Total Palet</span>
+            <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white transition-transform duration-200 group-hover:scale-105">
+                {% icon "pallet" "h-4 w-4" %}
+            </span>
+        </div>
+        <div class="mt-1 sm:mt-1.5 text-center font-mono text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums text-white">{{ total|idnum }}</div>
+    </div>
+
+    {# KPI 2: Palet Terisi — Citrus Lime (#A4C639) #}
+    <div class="group min-w-0 rounded-2xl bg-[#A4C639] px-2.5 sm:px-4 py-2.5 sm:py-3.5 text-[#33401A] shadow-xs ring-1 ring-[#33401A]/15 transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="flex items-center justify-between gap-1 sm:gap-2">
+            <span class="text-[10px] sm:text-xs font-bold leading-tight text-[#33401A]/85 truncate">Palet Terisi</span>
+            <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#33401A]/15 text-[#33401A] transition-transform duration-200 group-hover:scale-105">
+                {% icon "box" "h-4 w-4" %}
+            </span>
+        </div>
+        <div class="mt-1 sm:mt-1.5 text-center font-mono text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#33401A]">{{ pallets_occupied|idnum }}</div>
+    </div>
+
+    {# KPI 3: Palet Kosong — Golden Yellow (#F8A91F) #}
+    <div class="group min-w-0 rounded-2xl bg-[#F8A91F] px-2.5 sm:px-4 py-2.5 sm:py-3.5 text-[#3B2A22] shadow-xs ring-1 ring-[#3B2A22]/15 transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="flex items-center justify-between gap-1 sm:gap-2">
+            <span class="text-[10px] sm:text-xs font-bold leading-tight text-[#3B2A22]/85 truncate">Palet Kosong</span>
+            <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#3B2A22]/12 text-[#3B2A22] transition-transform duration-200 group-hover:scale-105">
+                {% icon "check-circle" "h-4 w-4" %}
+            </span>
+        </div>
+        <div class="mt-1 sm:mt-1.5 text-center font-mono text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#3B2A22]">{{ pallets_empty|idnum }}</div>
+    </div>
+
+    {# KPI 4: Palet Nonaktif — Burnt Orange (#EC6426) #}
+    <div class="group min-w-0 rounded-2xl bg-[#EC6426] px-2.5 sm:px-4 py-2.5 sm:py-3.5 text-[#FFF5EE] shadow-xs ring-1 ring-[#461010]/15 transition hover:-translate-y-0.5 hover:shadow-md">
+        <div class="flex items-center justify-between gap-1 sm:gap-2">
+            <span class="text-[10px] sm:text-xs font-bold leading-tight text-[#FDE3CF] truncate">Nonaktif</span>
+            <span class="hidden sm:grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white transition-transform duration-200 group-hover:scale-105">
+                {% icon "ban" "h-4 w-4" %}
+            </span>
+        </div>
+        <div class="mt-1 sm:mt-1.5 text-center font-mono text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums text-white">{{ pallets_inactive|idnum }}</div>
+    </div>
 </div>
 
 <!-- Tabel Daftar Palet & Filter (Full Width) -->
 <div class="capsule-card !rounded-3xl !p-3.5 sm:!p-5 shadow-xs space-y-3.5 sm:space-y-4">
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-utama/15 pb-3.5">
-        <div class="flex items-center gap-2.5 min-w-0">
-            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
-                {% icon "pallet" "h-4 w-4" %}
-            </span>
-            <h2 class="text-sm font-extrabold text-gray-900 truncate">Palet Permanen</h2>
-            <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ total }}</span>
+        <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                    {% icon "pallet" "h-4 w-4" %}
+                </span>
+                <h2 class="text-sm font-extrabold text-gray-900 truncate">Palet Permanen</h2>
+                <span class="rounded-full bg-utama px-2.5 py-0.5 font-mono text-[11px] font-bold shadow-2xs" style="color: var(--morph-ink);">{{ total }}</span>
+            </div>
+            <a href="{% url 'master.pallets.labels' %}" target="_blank"
+               class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] px-3 text-[11px] font-semibold text-[#F3E9D7] shadow-2xs transition active:scale-95 whitespace-nowrap"
+               title="Cetak semua label palet aktif">
+                {% icon "printer" "h-3.5 w-3.5 shrink-0" %}
+                <span>Cetak Label</span>
+            </a>
         </div>
 
         <form method="GET" action="{% url 'master.pallets' %}" class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full lg:w-auto">
@@ -127,13 +183,6 @@
                     </a>
                 {% endif %}
             </div>
-
-            <a href="{% url 'master.pallets.labels' %}" target="_blank"
-               class="w-full sm:w-auto inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#7A553A] hover:bg-[#5E402B] px-3.5 text-xs font-semibold text-[#F3E9D7] shadow-2xs transition active:scale-95 whitespace-nowrap"
-               title="Cetak semua label palet aktif">
-                {% icon "printer" "h-4 w-4 shrink-0" %}
-                <span>Cetak Label</span>
-            </a>
         </form>
     </div>
 

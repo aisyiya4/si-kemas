@@ -190,10 +190,6 @@
                     </span>
 
                     <div class="inline-flex items-center gap-1.5">
-                        <a href="{% url 'master.locations.labels' %}?ids={{ loc.pk }}" target="_blank"
-                           class="h-8 w-8 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer" title="Cetak Label Lokasi">
-                            {% icon "printer" "h-3.5 w-3.5" %}
-                        </a>
                         <button type="button" class="btn-edit-loc h-8 w-8 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer"
                                 data-id="{{ loc.pk }}" data-code="{{ loc.code }}" data-name="{{ loc.name }}" data-zone="{{ loc.zone }}"
                                 data-capacity="{{ loc.capacity_pallets }}" data-notes="{{ loc.notes }}" title="Ubah Lokasi">
@@ -288,33 +284,37 @@
                             <!-- Data HTML tersembunyi untuk popup -->
                             <div id="pallets-detail-data-{{ loc.pk }}" class="hidden">
                                 {% for plt in loc.active_pallets %}
-                                    <div class="flex items-start justify-between p-3 rounded-xl bg-gray-50/90 border border-gray-200/80 hover:bg-white hover:border-utama/30 transition">
-                                        <div class="min-w-0 pr-3">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-mono font-bold border {{ plt.color_style.badge }}">
+                                    <div class="loc-pallet-card group flex items-center justify-between gap-3 p-3.5 rounded-2xl border shadow-2xs hover:shadow-sm transition-all {{ plt.color_style.card }}"
+                                         data-search="{{ plt.barcode|lower }} {{ plt.batches_label|default:''|lower }} {{ plt.contents_label|lower }}">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border shadow-2xs {{ plt.color_style.badge }}">
                                                     <span class="h-1.5 w-1.5 rounded-full {{ plt.color_style.dot }}"></span>
-                                                    {{ plt.barcode }}
+                                                    <span>{{ plt.barcode }}</span>
                                                 </span>
                                                 {% if plt.batches_label %}
-                                                    <span class="text-[10.5px] font-mono text-gray-600 bg-white px-2 py-0.5 rounded border border-gray-200">
-                                                        Batch: {{ plt.batches_label }}
+                                                    <span class="inline-flex items-center gap-1 text-[10.5px] font-mono font-bold text-[#632713] bg-[#F8A91F]/25 px-2.5 py-0.5 rounded-full border border-[#F8A91F]/50">
+                                                        <span class="opacity-75 font-sans font-semibold">Batch</span>
+                                                        <span>{{ plt.batches_label }}</span>
                                                     </span>
                                                 {% endif %}
                                             </div>
-                                            <div class="text-xs font-bold text-gray-900 mt-1.5">
+                                            <div class="text-xs font-bold text-gray-900 mt-2 leading-snug break-words">
                                                 {{ plt.contents_label }}
                                             </div>
                                         </div>
                                         <a href="{% url 'master.pallets.labels' %}?ids={{ plt.pk }}" target="_blank"
-                                           class="shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-gray-700 bg-white border border-gray-200 hover:text-utama hover:border-utama transition"
+                                           class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] transition cursor-pointer shadow-2xs"
                                            title="Cetak Barcode Palet {{ plt.barcode }}">
                                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                             <span>Label</span>
                                         </a>
                                     </div>
                                 {% empty %}
-                                    <div class="py-8 text-center text-gray-400">
-                                        <svg class="h-8 w-8 mx-auto text-gray-300 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                                    <div class="py-10 text-center text-gray-400">
+                                        <div class="mx-auto mb-2.5 grid h-12 w-12 place-items-center rounded-2xl bg-gray-100 text-gray-400">
+                                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                                        </div>
                                         <p class="text-xs font-bold text-gray-700">Lokasi Ini Kosong</p>
                                         <p class="text-[11px] text-gray-400 mt-0.5">Belum ada palet bahan kemas yang diletakkan di lokasi ini.</p>
                                     </div>
@@ -328,10 +328,6 @@
                         </td>
                         <td class="py-3.5 pr-4 text-right">
                             <div class="inline-flex items-center gap-1.5">
-                                <a href="{% url 'master.locations.labels' %}?ids={{ loc.pk }}" target="_blank"
-                                   class="h-8 w-8 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer" title="Cetak Label Lokasi">
-                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                                </a>
                                 <button type="button" class="btn-edit-loc h-8 w-8 rounded-full flex items-center justify-center bg-[#7A553A] text-[#F3E9D7] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer"
                                         data-id="{{ loc.pk }}" data-code="{{ loc.code }}" data-name="{{ loc.name }}" data-zone="{{ loc.zone }}"
                                         data-capacity="{{ loc.capacity_pallets }}" data-notes="{{ loc.notes }}" title="Ubah Lokasi">
@@ -557,42 +553,53 @@
 </div>
 
 <!-- Modal: Popup Detail Palet di Lokasi -->
-<div id="modal-pallets-popup" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl border border-gray-100 max-h-[85vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+<div id="modal-pallets-popup" class="fixed inset-0 z-50 hidden bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="sikemas-modal-card w-full max-w-2xl rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <!-- Modal Header -->
-        <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-3">
-            <div class="flex items-center gap-2.5">
-                <span class="grid h-10 w-10 place-items-center rounded-full bg-utama/10 text-utama font-mono font-black text-sm border border-utama/20">
+        <div class="sikemas-modal-head flex items-center justify-between gap-3 px-5 py-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 shadow-2xs" style="color: var(--morph-ink);">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 </span>
-                <div>
-                    <h3 class="text-sm font-bold text-gray-900 flex items-center gap-2">
-                        <span>Lokasi:</span>
-                        <span id="popup-loc-code" class="font-mono font-black text-utama bg-utama/10 px-2.5 py-0.5 rounded-full border border-utama/20"></span>
-                    </h3>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-extrabold tracking-tight">Lokasi</h3>
+                        <span id="popup-loc-code" class="font-mono text-xs font-black bg-[#F8A91F] text-[#461010] px-3 py-0.5 rounded-full shadow-2xs"></span>
+                        <span id="popup-loc-capacity-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#3451A3] text-[#F0F7FB] shadow-2xs"></span>
+                    </div>
+                    <p class="text-[11px] opacity-80 mt-0.5">Daftar palet aktif yang tersimpan di lokasi ini</p>
                 </div>
             </div>
-            <button type="button" class="close-modal h-8 w-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 text-xl font-bold cursor-pointer leading-none">&times;</button>
+            <button type="button" class="close-modal sikemas-modal-close" aria-label="Tutup">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
         </div>
 
-        <!-- Pallet List Info -->
-        <div class="flex items-center justify-between text-xs font-semibold text-gray-600 mb-2 px-1">
-            <span>Daftar Palet yang Tersimpan:</span>
-            <span id="popup-loc-capacity-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200"></span>
+        <!-- Bar Pencarian Cepat -->
+        <div id="popup-pallets-search-wrap" class="px-5 pt-3.5 pb-2">
+            <div class="relative">
+                <input type="text" id="popup-pallets-search" placeholder="Cari barcode palet, batch, atau nama barang..." autocomplete="off"
+                       class="block w-full rounded-full border border-utama/25 bg-white py-2 pl-9 pr-9 text-xs text-gray-800 placeholder:text-gray-400 shadow-2xs outline-none transition focus:border-utama focus:ring-2 focus:ring-utama/15">
+                <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-utama/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                <button type="button" id="popup-pallets-search-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-sm font-bold cursor-pointer" title="Hapus pencarian">&times;</button>
+            </div>
         </div>
 
         <!-- Pallet List Container -->
-        <div id="popup-pallets-content" class="space-y-2.5 overflow-y-auto pr-1 my-1 flex-1 max-h-[50vh]">
+        <div id="popup-pallets-content" class="px-5 py-2 space-y-2.5 overflow-y-auto flex-1 max-h-[54vh]">
             <!-- Injected via JavaScript -->
+        </div>
+        <div id="popup-pallets-no-match" class="hidden px-5 py-8 text-center text-xs text-gray-500">
+            Tidak ada palet yang cocok dengan pencarian.
         </div>
 
         <!-- Modal Footer -->
-        <div class="pt-3 border-t border-gray-100 flex items-center justify-between mt-3">
-            <a id="popup-loc-print-link" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-utama bg-utama/10 hover:bg-utama/20 transition cursor-pointer">
+        <div class="px-5 py-3.5 bg-white/80 border-t border-utama/10 flex items-center justify-between gap-2">
+            <a id="popup-loc-print-link" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#F3E9D7] bg-[#7A553A] hover:bg-[#5E402B] shadow-2xs transition cursor-pointer">
                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Label Lokasi</span>
             </a>
-            <button type="button" class="close-modal rounded-full border border-gray-300 px-5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer">
+            <button type="button" class="close-modal rounded-full bg-[#A4C639] text-[#33401A] hover:brightness-95 px-5 py-2 text-xs font-bold shadow-2xs cursor-pointer transition">
                 Tutup
             </button>
         </div>
@@ -629,6 +636,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const popupLocCapBadge = document.getElementById('popup-loc-capacity-badge');
     const popupPalletsContent = document.getElementById('popup-pallets-content');
     const popupLocPrintLink = document.getElementById('popup-loc-print-link');
+    const popupSearchWrap = document.getElementById('popup-pallets-search-wrap');
+    const popupSearchInput = document.getElementById('popup-pallets-search');
+    const popupSearchClear = document.getElementById('popup-pallets-search-clear');
+    const popupNoMatch = document.getElementById('popup-pallets-no-match');
+
+    function filterPopupPallets() {
+        const q = (popupSearchInput?.value || '').trim().toLowerCase();
+        popupSearchClear?.classList.toggle('hidden', !q);
+        const cards = popupPalletsContent?.querySelectorAll('.loc-pallet-card') || [];
+        let visible = 0;
+        cards.forEach(c => {
+            const hay = c.dataset.search || '';
+            const ok = !q || hay.includes(q);
+            c.classList.toggle('hidden', !ok);
+            if (ok) visible++;
+        });
+        popupNoMatch?.classList.toggle('hidden', !(cards.length > 0 && visible === 0));
+    }
+
+    popupSearchInput?.addEventListener('input', filterPopupPallets);
+    popupSearchClear?.addEventListener('click', () => {
+        if (popupSearchInput) {
+            popupSearchInput.value = '';
+            filterPopupPallets();
+            popupSearchInput.focus();
+        }
+    });
 
     document.querySelectorAll('.btn-open-pallets-popup').forEach(btn => {
         btn.addEventListener('click', function () {
@@ -641,13 +675,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (popupLocCode) popupLocCode.textContent = locCode;
             if (popupLocName) popupLocName.textContent = locName;
-            if (popupLocCapBadge) popupLocCapBadge.textContent = `${locCount} Palet`;
+            if (popupLocCapBadge) popupLocCapBadge.textContent = locCap ? `${locCount} / ${locCap} Palet` : `${locCount} Palet`;
             if (popupLocPrintLink) popupLocPrintLink.href = printUrl;
 
             const dataContainer = document.getElementById(`pallets-detail-data-${locId}`);
             if (popupPalletsContent && dataContainer) {
                 popupPalletsContent.innerHTML = dataContainer.innerHTML;
             }
+            if (popupSearchInput) popupSearchInput.value = '';
+            popupSearchWrap?.classList.toggle('hidden', Number(locCount || 0) === 0);
+            filterPopupPallets();
 
             modalPalletsPopup?.classList.remove('hidden');
         });

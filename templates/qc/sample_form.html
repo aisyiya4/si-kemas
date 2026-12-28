@@ -8,12 +8,12 @@
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2">
         <span class="text-sm font-bold text-gray-900 dark:text-white">Menunggu Sampling</span>
-        <span class="rounded-full bg-utama/10 px-2.5 py-0.5 text-xs font-extrabold text-utama dark:bg-utama/20">{{ waiting|length }}</span>
+        <span class="rounded-full bg-utama px-2.5 py-0.5 text-xs font-extrabold shadow-2xs" style="color: var(--morph-ink);">{{ waiting|length }}</span>
     </div>
 </div>
 
 <!-- Tabel Penerimaan Barang — Siap Sampling -->
-<div class="max-w-5xl">
+<div class="w-full">
     <div class="capsule-card rounded-[28px] border border-[#EC6426]/20 bg-[#FDE3CF]/55 shadow-sm dark:border-gray-800 dark:bg-[#151c2c] p-5 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="capsule-table w-full text-xs border-collapse">
@@ -68,26 +68,26 @@
 <!-- POP UP PENGAMBILAN SAMPLING (BERSIH, RAPI, LANGSUNG)                      -->
 <!-- ========================================================================= -->
 <div id="modal-sampling" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-sampling-title">
-    <div class="relative mx-auto my-auto flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-[#151c2c] dark:border dark:border-gray-700 animate-fade-in overflow-hidden">
+    <div class="sikemas-modal-card relative mx-auto my-auto flex max-h-[90vh] w-full max-w-xl flex-col rounded-3xl shadow-2xl animate-fade-in overflow-hidden">
         
         <!-- Header Pop Up -->
-        <div class="flex items-start justify-between border-b border-gray-100 bg-gray-50/70 px-5 py-3.5 dark:border-gray-800 dark:bg-gray-800/60">
+        <div class="sikemas-modal-head flex items-start justify-between px-5 py-4">
             <div class="min-w-0 pr-3">
                 <div class="flex items-center gap-2">
-                    <span id="m-receipt-no" class="hidden font-mono text-xs font-bold text-utama">
+                    <span id="m-receipt-no" class="hidden font-mono text-xs font-bold">
                         {% if receipt %}{{ receipt.delivery_note_no|default:receipt.receipt_no|default:'-' }}{% else %}-{% endif %}
                     </span>
-                    <span id="m-supplier-name" class="text-xs text-gray-500 font-medium truncate">{{ receipt.supplier.name|default:'-' }}</span>
+                    <span id="m-supplier-name" class="text-[11px] font-bold uppercase tracking-wider opacity-80 truncate">{{ receipt.supplier.name|default:'-' }}</span>
                 </div>
-                <h2 id="m-material-name" class="mt-1 text-sm font-extrabold text-gray-900 dark:text-white truncate">
+                <h2 id="m-material-name" class="mt-0.5 text-sm sm:text-base font-extrabold truncate">
                     {{ receipt.material.name|default:'-' }}
                 </h2>
-                <div class="text-[11px] text-gray-400 mt-0.5">
-                    Kode: <span id="m-material-code">{{ receipt.material.code|default:'-' }}</span> · Total: <b id="m-total-qty" class="text-gray-700 dark:text-gray-200">{{ receipt.total_qty|idnum }} {{ uom }}</b>
+                <div class="text-[11px] opacity-85 mt-0.5">
+                    Kode: <span id="m-material-code" class="font-mono font-semibold">{{ receipt.material.code|default:'-' }}</span>
                 </div>
             </div>
 
-            <button type="button" id="btn-close-sampling-modal" class="grid h-8 w-8 place-items-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 transition cursor-pointer" title="Tutup" aria-label="Tutup">
+            <button type="button" id="btn-close-sampling-modal" class="sikemas-modal-close shrink-0" title="Tutup" aria-label="Tutup">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -97,17 +97,17 @@
             
             <!-- 1. Informasi Batch -->
             <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5">Informasi Batch:</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 block mb-1.5">Informasi Batch:</span>
                 <div id="m-batch-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {% for b in batches %}
-                        <div class="rounded-xl border border-gray-200/80 bg-gray-50/50 p-2.5 dark:border-gray-700 dark:bg-gray-800/60">
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-utama font-mono">{{ b.batch_no }}</span>
+                        <div class="rounded-2xl border border-utama/20 bg-white/95 p-3 shadow-2xs dark:border-gray-700 dark:bg-gray-800/60">
+                            <div class="flex items-center justify-between text-xs gap-2">
+                                <span class="rounded-full bg-utama px-2.5 py-0.5 text-[11px] font-bold font-mono shadow-2xs" style="color: var(--morph-ink);">{{ b.batch_no }}</span>
                                 <span class="text-[11px] text-gray-500 font-semibold">{{ b.boxes }} Muatan</span>
                             </div>
-                            <div class="mt-1 text-xs text-gray-500 flex justify-between">
+                            <div class="mt-2 text-xs text-gray-500 flex justify-between items-center">
                                 <span>Sisa Stok:</span>
-                                <b id="batch-qty-{{ b.batch_no }}" class="font-extrabold text-gray-900 dark:text-gray-100" data-qty="{{ b.qty }}">{{ b.qty|idnum }} {{ uom }}</b>
+                                <b id="batch-qty-{{ b.batch_no }}" class="font-mono font-extrabold text-gray-900 dark:text-gray-100" data-qty="{{ b.qty }}">{{ b.qty|idnum }} {{ uom }}</b>
                             </div>
                         </div>
                     {% endfor %}
@@ -117,12 +117,14 @@
             <!-- 2. Input & Scan Barcode Muatan (Sejajar) -->
             <div class="space-y-1.5">
                 <span class="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                    <svg class="h-4 w-4 text-utama" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+                    <span class="grid h-6 w-6 place-items-center rounded-lg bg-utama shadow-2xs" style="color: var(--morph-ink);">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+                    </span>
                     <span>Barcode Muatan</span>
                 </span>
                 <div class="flex items-center gap-2">
                     <input type="text" id="manual-barcode-input" placeholder="Pindai scanner atau ketik barcode muatan..."
-                           class="flex-1 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-[#1a2333] px-3.5 py-2 text-xs font-mono text-gray-900 dark:text-gray-100 placeholder:font-sans placeholder:text-gray-400 focus:outline-none focus:border-utama focus:ring-2 focus:ring-utama/20 shadow-2xs">
+                           class="h-10 flex-1 rounded-full border border-utama/30 dark:border-gray-600 bg-white dark:bg-[#1a2333] px-4 py-2 text-xs font-mono text-gray-900 dark:text-gray-100 placeholder:font-sans placeholder:text-gray-400 focus:outline-none focus:border-utama focus:ring-2 focus:ring-utama/20 shadow-2xs">
                     <button type="button" class="btn-trigger-scan h-9 pl-1 pr-3.5 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-gray-50 border border-gray-200/90 text-gray-900 text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer" title="Scan QR" aria-label="Scan QR">
                         <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full shadow-2xs pointer-events-none" style="background-color: var(--utama); color: var(--morph-ink, #ffffff);">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -167,13 +169,13 @@
                         <span class="text-[10px] text-gray-400 block font-bold">BARCODE</span>
                         <b id="fs-barcode" class="font-mono text-xs text-gray-900 dark:text-gray-100">-</b>
                     </div>
-                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
-                        <span class="text-[10px] text-gray-400 block font-bold">BATCH</span>
-                        <b id="fs-batch" class="text-xs font-bold text-utama">-</b>
+                    <div class="rounded-lg bg-white p-2 border border-utama/25 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-gray-500 block font-bold">BATCH</span>
+                        <b id="fs-batch" class="text-xs font-bold font-mono text-gray-900 dark:text-gray-100">-</b>
                     </div>
-                    <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
-                        <span class="text-[10px] text-utama block font-bold">SISA STOK</span>
-                        <b id="fs-qty" class="text-xs font-extrabold text-utama">-</b>
+                    <div class="rounded-lg bg-white p-2 border border-utama/25 dark:bg-gray-800 dark:border-gray-700">
+                        <span class="text-[10px] text-gray-500 block font-bold">SISA STOK</span>
+                        <b id="fs-qty" class="text-xs font-extrabold text-gray-900 dark:text-gray-100">-</b>
                     </div>
                     <div class="rounded-lg bg-white p-2 border border-utama/20 dark:bg-gray-800 dark:border-gray-700">
                         <span class="text-[10px] text-gray-400 block font-bold">PALET</span>
@@ -206,7 +208,7 @@
                 <div class="flex items-center gap-2">
                     <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-utama {% if role_dark_text %}text-gray-950 font-bold{% else %}text-white{% endif %} text-[10px]">✓</span>
                     <div class="text-xs text-gray-900 dark:text-gray-100">
-                        Sampel diambil: <b id="label-sampled-qty" class="font-extrabold text-utama">{{ total_sampled|idnum }} {{ uom }}</b>. Sisa stok muatan &amp; batch otomatis dipotong.
+                        Sampel diambil: <b id="label-sampled-qty" class="font-extrabold text-gray-900 dark:text-white">{{ total_sampled|idnum }} {{ uom }}</b>. Sisa stok muatan &amp; batch otomatis dipotong.
                     </div>
                 </div>
             </div>
@@ -345,22 +347,22 @@
                     mMaterialName.textContent = data.receipt.material_name;
                     mMaterialCode.textContent = data.receipt.material_code;
                     mSupplierName.textContent = data.receipt.supplier_name;
-                    mTotalQty.textContent = (data.receipt.total_qty || 0).toLocaleString('id-ID') + ' ' + uom;
+                    if (mTotalQty) mTotalQty.textContent = (data.receipt.total_qty || 0).toLocaleString('id-ID') + ' ' + uom;
                     document.querySelectorAll('.m-uom').forEach(el => el.textContent = uom);
 
                     // Update informasi batch
                     mBatchList.innerHTML = '';
                     (data.batches || []).forEach(b => {
                         const div = document.createElement('div');
-                        div.className = 'rounded-xl border border-gray-200/80 bg-gray-50/50 p-2.5 dark:border-gray-700 dark:bg-gray-800/60';
+                        div.className = 'rounded-2xl border border-utama/20 bg-white/95 p-3 shadow-2xs dark:border-gray-700 dark:bg-gray-800/60';
                         div.innerHTML = `
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-utama font-mono">${b.batch_no}</span>
+                            <div class="flex items-center justify-between text-xs gap-2">
+                                <span class="rounded-full bg-utama px-2.5 py-0.5 text-[11px] font-bold font-mono shadow-2xs" style="color: var(--morph-ink);">${b.batch_no}</span>
                                 <span class="text-[11px] text-gray-500 font-semibold">${b.boxes} Muatan</span>
                             </div>
-                            <div class="mt-1 text-xs text-gray-500 flex justify-between">
+                            <div class="mt-2 text-xs text-gray-500 flex justify-between items-center">
                                 <span>Sisa Stok:</span>
-                                <b id="batch-qty-${b.batch_no}" class="font-extrabold text-gray-900 dark:text-gray-100" data-qty="${b.qty}">${(b.qty || 0).toLocaleString('id-ID')} ${uom}</b>
+                                <b id="batch-qty-${b.batch_no}" class="font-mono font-extrabold text-gray-900 dark:text-gray-100" data-qty="${b.qty}">${(b.qty || 0).toLocaleString('id-ID')} ${uom}</b>
                             </div>
                         `;
                         mBatchList.appendChild(div);

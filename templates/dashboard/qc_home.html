@@ -16,9 +16,9 @@
 /* Kartu Cutout dengan lekukan sudut kanan bawah (inverted corner) */
 .qc-cutout-card {
     position: relative;
-    border-radius: 1.75rem;
-    padding: 1.75rem 1.75rem 5.5rem 1.75rem;
-    min-height: 295px;
+    border-radius: 1.5rem;
+    padding: 1.35rem 1.35rem 4.25rem 1.35rem;
+    min-height: 210px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -27,8 +27,8 @@
     overflow: hidden;
 }
 .qc-cutout-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 22px 40px -18px rgba(15, 23, 42, 0.25);
+    transform: translateY(-4px);
+    box-shadow: 0 18px 32px -16px rgba(15, 23, 42, 0.24);
 }
 
 /* Ruang lekukan (notch) pojok kanan bawah */
@@ -36,14 +36,14 @@
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 5.25rem;
-    height: 5.25rem;
+    width: 4.35rem;
+    height: 4.35rem;
     background: var(--qc-canvas);
-    border-top-left-radius: 2.15rem;
+    border-top-left-radius: 1.75rem;
     display: flex;
     align-items: flex-end;
     justify-content: flex-end;
-    padding: 0.35rem;
+    padding: 0.3rem;
     z-index: 2;
 }
 
@@ -52,31 +52,31 @@
     content: "";
     position: absolute;
     right: 0;
-    top: -1.6rem;
-    width: 1.6rem;
-    height: 1.6rem;
+    top: -1.35rem;
+    width: 1.35rem;
+    height: 1.35rem;
     background: transparent;
-    border-bottom-right-radius: 1.6rem;
-    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--qc-canvas);
+    border-bottom-right-radius: 1.35rem;
+    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--qc-canvas);
     pointer-events: none;
 }
 .qc-notch::after {
     content: "";
     position: absolute;
-    left: -1.6rem;
+    left: -1.35rem;
     bottom: 0;
-    width: 1.6rem;
-    height: 1.6rem;
+    width: 1.35rem;
+    height: 1.35rem;
     background: transparent;
-    border-bottom-right-radius: 1.6rem;
-    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--qc-canvas);
+    border-bottom-right-radius: 1.35rem;
+    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--qc-canvas);
     pointer-events: none;
 }
 
 /* Tombol lingkaran panah ↗ di dalam lekukan */
 .qc-arrow-btn {
-    width: 4.1rem;
-    height: 4.1rem;
+    width: 3.4rem;
+    height: 3.4rem;
     border-radius: 9999px;
     border: 1.5px solid #9ca3af;
     background: var(--qc-canvas);
@@ -142,7 +142,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-5xl px-2 py-6 sm:py-10">
+<div class="mx-auto max-w-4xl px-2 py-4 sm:py-7">
 
     {# ===== HEADER RINGKAS DI TENGAH ===== #}
     <div class="qc-stagger text-center max-w-lg mx-auto mb-6 sm:mb-7">
@@ -157,16 +157,16 @@
     {# ===== 3 KARTU CUTOUT ↗ UTAMA (1x3 DI HP & DESKTOP) ===== #}
     <div class="grid grid-cols-3 gap-2.5 sm:gap-4 md:gap-6">
 
-        {# KARTU 1 — GOLDEN YELLOW (#F8A91F utama, TEKS DARK CHESTNUT #632713): ANTREAN INSPEKSI QC #}
+        {# KARTU 1 — GOLDEN YELLOW (#F8A91F utama, TEKS DARK CHESTNUT #632713): SIAP SAMPLING #}
         <a href="{% url 'qc.sample.form' %}" class="qc-cutout-card qc-stagger qc-d1 text-[#632713]" style="background-color: #F8A91F;">
             <div>
                 {% icon "clipboard-check" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#632713]" %}
                 <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#632713]">
-                    Antrean<br>Inspeksi QC
+                    Siap<br>Sampling
                 </h2>
                 <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#632713]">{{ qc_home.waiting_qc|idnum }}</span>
-                    <span class="text-[9.5px] sm:text-xs font-semibold text-[#632713]/85 leading-tight">menunggu QC{% if qc_home.waiting_approval > 0 %} · {{ qc_home.waiting_approval|idnum }} approval{% endif %}</span>
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#632713]">{{ qc_home.waiting_sampling|idnum }}</span>
+                    <span class="text-[9.5px] sm:text-xs font-semibold text-[#632713]/85 leading-tight">belum sampling{% if qc_home.waiting_approval > 0 %} · {{ qc_home.waiting_approval|idnum }} approval{% endif %}</span>
                 </div>
             </div>
             <div class="qc-notch" aria-hidden="true">
@@ -178,16 +178,16 @@
             </div>
         </a>
 
-        {# KARTU 2 — BURNT ORANGE (#EC6426 aksen, TEKS APRICOT CREAM #FDE3CF): SERAH TERIMA SAMPEL #}
-        <a href="{% url 'qc.samples' %}?tab=menunggu" class="qc-cutout-card qc-stagger qc-d2 text-[#FDE3CF]" style="background-color: #EC6426;">
+        {# KARTU 2 — BURNT ORANGE (#EC6426 aksen, TEKS APRICOT CREAM #FDE3CF): PEMERIKSAAN QC #}
+        <a href="{% url 'qc.inspect.next' %}" class="qc-cutout-card qc-stagger qc-d2 text-[#FDE3CF]" style="background-color: #EC6426;">
             <div>
                 {% icon "box" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#FDE3CF]" %}
                 <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#FDE3CF]">
-                    Serah Terima<br>Sampel
+                    Pemeriksaan<br>QC
                 </h2>
                 <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#FDE3CF]">{{ qc_home.sample_pending|idnum }}</span>
-                    <span class="text-[9.5px] sm:text-xs font-medium text-[#FDE3CF]/90 leading-tight">menunggu serah</span>
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#FDE3CF]">{{ qc_home.ready_inspect|idnum }}</span>
+                    <span class="text-[9.5px] sm:text-xs font-medium text-[#FDE3CF]/90 leading-tight">menunggu uji</span>
                 </div>
             </div>
             <div class="qc-notch" aria-hidden="true">
@@ -199,15 +199,15 @@
             </div>
         </a>
 
-        {# KARTU 3 — DARK CHESTNUT (#632713, TEKS GOLDEN YELLOW #F8A91F): RIWAYAT SAMPLING #}
+        {# KARTU 3 — DARK CHESTNUT (#632713, TEKS GOLDEN YELLOW #F8A91F): RIWAYAT & HASIL QC #}
         <a href="{% url 'qc.sample.history' %}" class="qc-cutout-card qc-stagger qc-d3 text-[#F8A91F]" style="background-color: #632713;">
             <div>
                 {% icon "clock" "h-5 w-5 md:h-8 md:w-8 mb-2.5 md:mb-6 text-[#F8A91F]" %}
                 <h2 class="text-[12px] sm:text-base md:text-2xl font-extrabold md:font-bold leading-tight md:leading-snug tracking-tight text-[#F8A91F]">
-                    Riwayat<br>Sampling
+                    Riwayat &amp;<br>Hasil QC
                 </h2>
                 <div class="mt-2.5 md:mt-4 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#F8A91F]">{{ qc_home.sample_total|idnum }}</span>
+                    <span class="text-xl sm:text-3xl md:text-4xl font-black font-mono tracking-tight leading-none text-[#F8A91F]">{{ qc_home.qc_history_total|idnum }}</span>
                     <span class="text-[9.5px] sm:text-xs font-medium text-[#FDE3CF]/90 leading-tight">dokumen</span>
                 </div>
             </div>

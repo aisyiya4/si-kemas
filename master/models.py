@@ -240,11 +240,36 @@ class Pallet(TimeStampedModel):
     }
 
     COLOR_STYLES = {
-        "PK": {"badge": "bg-amber-100 text-amber-900 border-amber-300", "dot": "bg-amber-500", "label": "Kuning"},
-        "PB": {"badge": "bg-blue-100 text-blue-900 border-blue-300", "dot": "bg-blue-500", "label": "Biru"},
-        "PM": {"badge": "bg-red-100 text-red-900 border-red-300", "dot": "bg-red-500", "label": "Merah"},
-        "PA": {"badge": "bg-gray-200 text-gray-800 border-gray-400", "dot": "bg-gray-500", "label": "Abu-abu"},
-        "PH": {"badge": "bg-emerald-100 text-emerald-900 border-emerald-300", "dot": "bg-emerald-500", "label": "Hijau"},
+        "PK": {
+            "badge": "bg-amber-200/80 text-amber-950 border-amber-400",
+            "dot": "bg-amber-500",
+            "card": "bg-amber-50 border-amber-200 border-l-4 border-l-amber-500 hover:bg-amber-100/70",
+            "label": "Kuning",
+        },
+        "PB": {
+            "badge": "bg-blue-200/80 text-blue-950 border-blue-400",
+            "dot": "bg-blue-500",
+            "card": "bg-blue-50 border-blue-200 border-l-4 border-l-blue-500 hover:bg-blue-100/70",
+            "label": "Biru",
+        },
+        "PM": {
+            "badge": "bg-red-200/80 text-red-950 border-red-400",
+            "dot": "bg-red-500",
+            "card": "bg-red-50 border-red-200 border-l-4 border-l-red-500 hover:bg-red-100/70",
+            "label": "Merah",
+        },
+        "PA": {
+            "badge": "bg-slate-300/80 text-slate-900 border-slate-400",
+            "dot": "bg-slate-600",
+            "card": "bg-slate-200/65 border-slate-300 border-l-4 border-l-slate-600 hover:bg-slate-200/90",
+            "label": "Abu-abu",
+        },
+        "PH": {
+            "badge": "bg-emerald-200/80 text-emerald-950 border-emerald-400",
+            "dot": "bg-emerald-500",
+            "card": "bg-emerald-50 border-emerald-200 border-l-4 border-l-emerald-500 hover:bg-emerald-100/70",
+            "label": "Hijau",
+        },
     }
 
     barcode = models.CharField(max_length=50, unique=True)
@@ -277,8 +302,9 @@ class Pallet(TimeStampedModel):
     @property
     def color_style(self) -> dict:
         return self.COLOR_STYLES.get(self.prefix, {
-            "badge": "bg-purple-100 text-purple-900 border-purple-300",
+            "badge": "bg-purple-200/80 text-purple-950 border-purple-400",
             "dot": "bg-purple-500",
+            "card": "bg-purple-50 border-purple-200 border-l-4 border-l-purple-500 hover:bg-purple-100/70",
             "label": self.prefix,
         })
 

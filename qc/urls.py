@@ -40,6 +40,7 @@ urlpatterns = [
     path("qc/retur-sampel/<int:pk>/tolak", sample.sample_return_reject, name="qc.sample.return.reject"),
 
     # --- rute per dokumen / per pemeriksaan
+    path("qc/periksa", views.inspect_next, name="qc.inspect.next"),
     path("qc/<int:pk>/periksa", views.form, name="qc.form"),
     path("qc/<int:pk>/approval", views.decide, name="qc.decide"),
     path("qc/<int:pk>/print", views.print_form, name="qc.print"),

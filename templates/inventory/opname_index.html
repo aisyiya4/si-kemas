@@ -15,15 +15,15 @@
         </a>
     </div>
 {% else %}
-    <form method="POST" action="{% url 'opname.index' %}" class="ui-card flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 !rounded-2xl !p-3.5 sm:!p-4 shadow-xs">{% csrf_token %}
-        <input type="text" name="notes" placeholder="Catatan opname (opsional), misal: Audit rutin akhir bulan..."
-               class="h-10 w-full sm:flex-1 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-utama focus:ring-2 focus:ring-utama/15 outline-none transition">
+    <form method="POST" action="{% url 'opname.index' %}" class="ui-card flex flex-row items-center gap-2 sm:gap-2.5 !rounded-2xl !p-3 sm:!p-4 shadow-xs">{% csrf_token %}
+        <input type="text" name="notes" placeholder="Catatan opname (opsional)..."
+               class="h-10 min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-utama focus:ring-2 focus:ring-utama/15 outline-none transition">
         <button type="button"
                 data-wms-confirm="Bekukan stok dan mulai stock opname?"
                 data-wms-confirm-sub="Selama sesi opname berlangsung, seluruh transaksi masuk dan keluar akan dijeda sementara."
                 data-wms-confirm-ok="Ya, Mulai Opname"
                 data-wms-confirm-level="warn"
-                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-utama px-5 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer shrink-0">
+                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-utama px-3.5 sm:px-5 text-xs sm:text-sm font-bold text-white shadow-xs hover:brightness-110 active:scale-95 transition cursor-pointer shrink-0 whitespace-nowrap">
             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
             <span>Mulai Opname</span>
         </button>

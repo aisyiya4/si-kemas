@@ -141,7 +141,7 @@ def sample_form(request, receipt_pk=None):
     """Form Pengambilan Sampling QC (scan barcode muatan, ambil sampel, potong stok)."""
     sampled_receipt_ids = set(SampleHandover.objects.values_list("receipt_id", flat=True))
     waiting = [
-        r for r in Receipt.objects.filter(status__in=SAMPLEABLE)
+        r for r in Receipt.objects.filter(status__in=SAMPLEABLE, qc_inspections__isnull=True)
         .exclude(id__in=sampled_receipt_ids)
         .select_related("material", "supplier")
         .order_by("created_at", "id")

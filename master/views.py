@@ -350,7 +350,8 @@ def pallets_index(request):
             ids = ",".join(str(pk) for pk in Pallet.objects.filter(barcode__in=codes).values_list("pk", flat=True))
             return redirect(f"{reverse('master.pallets.labels')}?ids={ids}")
 
-    qs = Pallet.objects.annotate(load=Count("boxes", filter=Q(boxes__status__in=PHYSICAL))).order_by("barcode")
+    all_pallets_qs = Pallet.objects.annotate(load=Count("boxes", filter=Q(boxes__status__in=PHYSICAL)))
+    qs = all_pallets_qs.order_by("barcode")
     q = (request.GET.get("q") or "").strip()
     color_filter = (request.GET.get("color") or "").strip().upper()
     if q:
@@ -360,17 +361,31 @@ def pallets_index(request):
 
     page = Paginator(qs, 30).get_page(request.GET.get("page"))
 
-    # Hitung jumlah palet per warna
-    all_barcodes = list(Pallet.objects.values_list("barcode", flat=True))
+    # Hitung jumlah palet per warna & statistik KPI palet
+    all_pallet_rows = list(all_pallets_qs.values("barcode", "is_active", "load"))
     color_counts = {}
-    for bc in all_barcodes:
+    pallets_occupied = 0
+    pallets_empty = 0
+    pallets_inactive = 0
+    for row in all_pallet_rows:
+        bc = row["barcode"]
         p = bc.split("-")[0].upper() if "-" in bc else "LAIN"
         color_counts[p] = color_counts.get(p, 0) + 1
+        if not row["is_active"]:
+            pallets_inactive += 1
+        elif row["load"] > 0:
+            pallets_occupied += 1
+        else:
+            pallets_empty += 1
 
     return render(request, "master/pallets.html", {
         "type": "palet", "tabs": _tabs(), "page_obj": page, "pallets": page.object_list,
         "q": q, "color_filter": color_filter, "color_counts": color_counts,
-        "total": len(all_barcodes), "max_generate": MAX_GENERATE,
+        "total": len(all_pallet_rows),
+        "pallets_occupied": pallets_occupied,
+        "pallets_empty": pallets_empty,
+        "pallets_inactive": pallets_inactive,
+        "max_generate": MAX_GENERATE,
         "color_choices": Pallet.COLOR_CHOICES,
     })
 

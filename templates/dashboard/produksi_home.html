@@ -16,9 +16,9 @@
 /* Kartu Cutout dengan lekukan sudut kanan bawah (inverted corner) */
 .prod-cutout-card {
     position: relative;
-    border-radius: 1.75rem;
-    padding: 1.75rem 1.75rem 5.5rem 1.75rem;
-    min-height: 295px;
+    border-radius: 1.5rem;
+    padding: 1.35rem 1.35rem 4.25rem 1.35rem;
+    min-height: 210px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -27,8 +27,8 @@
     overflow: hidden;
 }
 .prod-cutout-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 22px 40px -18px rgba(15, 23, 42, 0.25);
+    transform: translateY(-4px);
+    box-shadow: 0 18px 32px -16px rgba(15, 23, 42, 0.24);
 }
 
 /* Ruang lekukan (notch) pojok kanan bawah */
@@ -36,14 +36,14 @@
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 5.25rem;
-    height: 5.25rem;
+    width: 4.35rem;
+    height: 4.35rem;
     background: var(--prod-canvas);
-    border-top-left-radius: 2.15rem;
+    border-top-left-radius: 1.75rem;
     display: flex;
     align-items: flex-end;
     justify-content: flex-end;
-    padding: 0.35rem;
+    padding: 0.3rem;
     z-index: 2;
 }
 
@@ -52,31 +52,31 @@
     content: "";
     position: absolute;
     right: 0;
-    top: -1.6rem;
-    width: 1.6rem;
-    height: 1.6rem;
+    top: -1.35rem;
+    width: 1.35rem;
+    height: 1.35rem;
     background: transparent;
-    border-bottom-right-radius: 1.6rem;
-    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--prod-canvas);
+    border-bottom-right-radius: 1.35rem;
+    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--prod-canvas);
     pointer-events: none;
 }
 .prod-notch::after {
     content: "";
     position: absolute;
-    left: -1.6rem;
+    left: -1.35rem;
     bottom: 0;
-    width: 1.6rem;
-    height: 1.6rem;
+    width: 1.35rem;
+    height: 1.35rem;
     background: transparent;
-    border-bottom-right-radius: 1.6rem;
-    box-shadow: 0.55rem 0.55rem 0 0.55rem var(--prod-canvas);
+    border-bottom-right-radius: 1.35rem;
+    box-shadow: 0.45rem 0.45rem 0 0.45rem var(--prod-canvas);
     pointer-events: none;
 }
 
 /* Tombol lingkaran panah ↗ di dalam lekukan */
 .prod-arrow-btn {
-    width: 4.1rem;
-    height: 4.1rem;
+    width: 3.4rem;
+    height: 3.4rem;
     border-radius: 9999px;
     border: 1.5px solid #87BBD7;
     background: var(--prod-canvas);
@@ -145,7 +145,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-5xl px-2 py-6 sm:py-10">
+<div class="mx-auto max-w-4xl px-2 py-4 sm:py-7">
 
     {# ===== HEADER RINGKAS DI TENGAH ===== #}
     <div class="prod-stagger text-center max-w-lg mx-auto mb-7 sm:mb-8">
